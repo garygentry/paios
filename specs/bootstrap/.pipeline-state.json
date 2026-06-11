@@ -29,7 +29,7 @@
       "artifacts": ["specs/bootstrap/tech-spec.md"],
       "startedAt": "2026-06-11T20:01:17Z",
       "completedAt": "2026-06-11T21:30:00Z",
-      "commitHash": "662a0fa",
+      "commitHash": "1f9028f",
       "basedOnVersions": { "forge-1-prd": 2 }
     },
     "forge-3-specs": { "status": "pending" },

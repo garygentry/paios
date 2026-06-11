@@ -1,7 +1,7 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-11T23:00:00Z",
+  "updatedAt": "2026-06-11T23:30:00Z",
   "pipelineStatus": "active",
   "currentStage": "forge-3-specs",
   "notes": "PRD v3 + tech-spec v2: folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / \u00a76). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Tech-spec: new \u00a73.11 operating model, \u00a73.12 future-spec addendum, \u00a73.13 roadmap gates, \u00a73.14 observability; pillar template gains ## Stability marker + per-pillar authoring rules; \u00a73.9 sensitivity expanded to security-posture (threat categories + approval boundaries); memory.py explicitly labeled replaceable bootstrap glue; meta/ scaffold docs added to layout+migration (spec-addendum, glossary, observability, security-posture supersedes sensitivity); traceability relies on forge's TRACEABILITY.md (no bespoke mechanism). Research grounding: GPT 'five runtime planes' + Claude OS analogy; routing dims, LongMemEval/DMR, indirect-injection/HITL all cited. The new meta/*.md docs are SPECIFIED here but authored later (forge-3/forge-5). Prior verifications (verify-prd, verify-tech) marked stale: both base artifacts changed; re-verify needed. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
@@ -18,13 +18,12 @@
       "basedOnVersions": {}
     },
     "forge-verify-prd": {
-      "status": "stale",
-      "findingsFile": "specs/bootstrap/.verification/VERIFY-prd-2026-06-11.md",
-      "findingsCount": 6,
-      "verifiedAt": "2026-06-11T19:15:49Z",
-      "fixedAt": "2026-06-11T20:01:17Z",
-      "commitHash": "f63be63",
-      "note": "Stale: PRD revised to v3 (codex foundation requirements) after this verification. Re-verify in prd mode."
+      "status": "findings-reported",
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-prd-2026-06-11-r2.md",
+      "findingsCount": 3,
+      "verifiedAt": "2026-06-11T23:30:00Z",
+      "basedOnVersions": { "forge-1-prd": 3 },
+      "note": "Round 2 re-verify of PRD v3. 15/15 checks, 12 pass 3 fail. Findings: V-001 typo (callable->called out), V-002 SC-7 observability home unnamed, V-003 define-criteria floor. No scope creep. Round-1 record: VERIFY-prd-2026-06-11.md (f63be63)."
     },
     "forge-2-tech": {
       "status": "complete",
@@ -40,12 +39,12 @@
       }
     },
     "forge-verify-tech": {
-      "status": "stale",
-      "findingsFile": "specs/bootstrap/.verification/VERIFY-tech-2026-06-11.md",
+      "status": "findings-reported",
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-tech-2026-06-11-r2.md",
       "findingsCount": 6,
-      "verifiedAt": "2026-06-11T22:00:00Z",
-      "fixedAt": "2026-06-11T22:30:00Z",
-      "note": "Stale: tech-spec revised to v2 (codex foundation structure) after this verification. Re-verify in tech mode."
+      "verifiedAt": "2026-06-11T23:30:00Z",
+      "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2 },
+      "note": "Round 2 re-verify of tech-spec v2 vs PRD v3. 17/17 checks, 12 pass 4 fail. Clean bidirectional traceability of all new reqs. Findings: V-001/V-004/V-005 latent template/lifecycle issues (forge-5 normalization), V-002 plans/ no longer empty (introduced), V-003 .gitkeep/02-notes migration completeness, V-006 glossary lacks §3 decision. Round-1 record: VERIFY-tech-2026-06-11.md (1f9028f)."
     },
     "forge-3-specs": {
       "status": "pending"

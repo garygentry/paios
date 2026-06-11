@@ -1,0 +1,24 @@
+{
+  "feature": "bootstrap",
+  "createdAt": "2026-06-11T18:23:47Z",
+  "updatedAt": "2026-06-11T18:23:47Z",
+  "pipelineStatus": "active",
+  "currentStage": "forge-2-tech",
+  "notes": "Bootstrap = stage 0: turn this repo into the canonical, version-controlled home of Gary's Personal AI OS. Deliverable is definition + scaffold + ONE minimal runnable glue capability (memory layer). Key constraints: pragmatic frontier/cloud-first model posture; Linux server host/dev + Windows desktop UX + phone/multi-machine eventual (one machine now); integrate-with (not absorb) the ~/.claude ecosystem; repo stays Obsidian-openable. Memory/knowledge is the deepest pillar (spec + hand-usable conventions + build plan). Definition structured as master overview + vault-native linked deep-dives per pillar, opinionated (decision + alternatives), grounded in the 3 deep-research reports in 01-sources/reports/. Roadmap: each future pillar = its own forge feature. Open questions for tech spec: OQ-2 which minimal glue (capture/recall/both) + runtime; OQ-3 exact substrate folder layout (propose here); OQ-1 system name.",
+  "stages": {
+    "forge-1-prd": {
+      "status": "in-progress",
+      "version": 1,
+      "artifacts": ["specs/bootstrap/PRD.md"],
+      "startedAt": "2026-06-11T18:23:47Z",
+      "completedAt": "2026-06-11T18:23:47Z",
+      "commitHash": null,
+      "basedOnVersions": {}
+    },
+    "forge-2-tech": { "status": "pending" },
+    "forge-3-specs": { "status": "pending" },
+    "forge-4-backlog": { "status": "pending" },
+    "forge-5-loop": { "status": "pending" },
+    "forge-6-docs": { "status": "pending" }
+  }
+}

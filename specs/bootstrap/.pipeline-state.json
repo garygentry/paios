@@ -1,7 +1,7 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-11T21:30:00Z",
+  "updatedAt": "2026-06-11T22:30:00Z",
   "pipelineStatus": "active",
   "currentStage": "forge-3-specs",
   "notes": "Tech spec v1 complete. Decisions: substrate layout A (domain split: architecture/ + knowledge/ + tools/ + meta/ + specs/); AGENTS.md canonical conventions + CLAUDE.md stub; per-pillar fixed decision template with inline [[wikilink]] provenance (not ADRs); memory lifecycle = folder-stage + status/* tag (inbox=seed, notes=developing|stable, archive=archived); unified frontmatter, required core title/type/tags/created, filename = identity; minimal glue = single-file Python 3 stdlib tools/memory.py with capture/recall/verify subcommands (verify doubles as the SC-3 predicate); 3-tier documented sensitivity posture open/sensitive/secret (no enforcement). Name (OQ-1) resolved descriptive 'Personal AI OS (PAI-OS)', codename deferred. OQ-2/3/4 resolved in tech spec; OQ-5 deferred to roadmap. forge-3-specs authoring TODO: per-pillar rejected-alternatives + report citations (SC-1), the is/is-not boundary wording, and naming the first concrete next forge feature with a scope sketch (SC-5). forge.config.json created (stack=markdown-docs+python).",
@@ -31,6 +31,13 @@
       "completedAt": "2026-06-11T21:30:00Z",
       "commitHash": "1f9028f",
       "basedOnVersions": { "forge-1-prd": 2 }
+    },
+    "forge-verify-tech": {
+      "status": "findings-applied",
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-tech-2026-06-11.md",
+      "findingsCount": 6,
+      "verifiedAt": "2026-06-11T22:00:00Z",
+      "fixedAt": "2026-06-11T22:30:00Z"
     },
     "forge-3-specs": { "status": "pending" },
     "forge-4-backlog": { "status": "pending" },

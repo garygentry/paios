@@ -129,10 +129,18 @@ This satisfies REQ-NFR-AGENT-01's "exactly one authoritative home per rule."
 ## Decision
 ## Why
 ## Alternatives Considered     # ≥1 credible rejected alternative + rationale
+## Constraints Honored         # which C-n / posture this decision satisfies (REQ-DEF-04)
 ## Sources                     # ≥1 [[wikilink]] to the grounding report(s)
 ## Open Questions
 ## Build Plan                  # MEMORY PILLAR ONLY (REQ-MEM-03)
 ```
+
+**Constraint binding (REQ-DEF-04, P0).** The `## Constraints Honored` section is mandatory and
+must name the governing constraint(s) so the captured constraints are pushed into the relevant
+pillar docs (the same way the fixed template guarantees SC-1): **model-routing** → C-1 (pragmatic
+cloud-first frontier default); **deployment/interface** → C-2 (single-machine now, multi-machine /
+phone directional); **orchestration** → C-3 (integrate-with-not-absorb the ~/.claude ecosystem);
+every pillar additionally cites C-1 wherever model posture bears on the decision.
 
 `overview.md` additionally carries the **is / is-not** boundary (REQ-DEF-03 — PAI-OS vs chatbot
 vs agent framework vs traditional OS) and a 5-pillar summary table (REQ-DEF-02).
@@ -177,11 +185,20 @@ makes the glue's placement decision ambiguous).
 
 **Decision.** One schema across all note types, keyed by `type:`, with a small required core; the
 **filename is the note's identity** (Obsidian-native). See §4 for the full schema. Required core
-= `title`, `type`, `tags` (≥1 `status/*`), `created`. The existing three templates are aligned to
-this schema and a fourth `Capture Note` template is added for the glue.
+= `type`, `tags` (≥1 `status/*`), `created`. The **title is the note's H1 heading**, which equals
+the filename slug (§4.4) — it is *not* a frontmatter field, avoiding duplication of the identity
+(the same anti-duplication rationale that rejected a `tier:` field in §3.4). The existing three
+templates already express the title as an H1 and are aligned to this schema; a fourth `Capture
+Note` template is added for the glue.
 
 **Rationale.** A single required-field set makes the SC-3 predicate unambiguous and easy to
-machine-check; filename-as-identity avoids minting/uniqueness-checking a separate `id`.
+machine-check; filename/H1-as-identity avoids minting/uniqueness-checking a separate `id` and
+avoids carrying the title twice.
+
+**Domain neutrality (REQ-MEM-04).** No field, note type, folder, or tag is specialized to any one
+of the three domains (coding, work, personal). Domain is expressed *only* via optional `theme/*`
+tags, which span all three. `knowledge/CONVENTIONS.md` states this property explicitly and
+includes at least one example `theme/*` tag per domain so the neutrality is concrete.
 
 **Alternatives considered.** Keep the 3 templates' divergent frontmatter and add a 4th
 (per-type required sets complicate the SC-3 predicate); a richer schema with `id`/`updated`
@@ -217,6 +234,12 @@ storage/retrieval phase can leverage. Each item is framed so it can become a fut
 (`[[aois-deep-research-claude]]` Open Second Brain / Contextual Retrieval;
 `[[aois-deep-research-gpt]]` consolidation/decay).
 
+**Default first roadmap feature (SC-5 tiebreaker).** Unless Gary directs otherwise, `roadmap.md`
+should name as the first follow-on forge feature the phase that most directly unblocks **automated
+recall** over the already-hand-captured vault — i.e. build-plan item (2), local full-text recall
+(SQLite FTS5). It delivers the soonest leverage on the existing notes and is the smallest credible
+step beyond the bootstrap glue. forge-3 may override with explicit rationale.
+
 ### 3.8 SC-3 harness — `verify` subcommand (SC-3, REQ-NFR-AGENT-01)
 
 **Decision.** `tools/memory.py verify <note>` machine-checks a note against the convention spec.
@@ -225,9 +248,10 @@ source → it writes a note → run `verify` → assert **zero violations** and 
 the convention. The PRD's fixed pass/fail predicate becomes an automated check that reuses the
 glue rather than a separate harness.
 
-**Checks performed by `verify`** (§5.3): frontmatter parses; all required fields present and
-non-empty; `type` in enum; `tags` contains ≥1 `status/*`; folder ↔ status consistency; filename
-equals the canonical slug of `title`.
+**Checks performed by `verify`** (§5.3, scoped to lifecycle folders per §4.1): frontmatter parses;
+all required fields (`type`, `tags`, `created`) present and non-empty; `type` in enum; `tags`
+contains ≥1 `status/*`; folder ↔ status consistency; an H1 title is present and its slug equals the
+filename.
 
 **Alternatives considered.** Manual by-hand check (no machine predicate, lower repeatability);
 a separate `check_sc3.py` (duplicates frontmatter parsing).
@@ -259,8 +283,7 @@ future source-of-truth path; no config is migrated now (§6 Out of Scope). Detai
 
 ```yaml
 ---
-# ---- REQUIRED CORE ----
-title:    <human title; also the basis for the filename slug>
+# ---- REQUIRED CORE (frontmatter) ----
 type:     <source | concept | question | capture>
 tags:     [<type-tag>, status/<seed|developing|stable|open|archived>, theme/<topic>...]
 created:  <YYYY-MM-DD>
@@ -270,10 +293,19 @@ source:    "[[aois-deep-research-…]]" # provenance link
 source-url:                           # external URL when applicable
 # (Source Notes additionally use: source-kind, author, date-published, date-ingested, raw-file)
 ---
+# <Note Title>                        # the title is the H1 heading == filename slug (§4.4)
 ```
 
-**Required-field predicate (the SC-3 bar):** a note is conformant iff `title`, `type`, `tags`,
-`created` are all present and non-empty; `type` ∈ enum; `tags` contains ≥1 `status/*` tag.
+**Required-field predicate (the SC-3 bar):** a *lifecycle-folder* note (see scope below) is
+conformant iff `type`, `tags`, `created` are all present and non-empty; `type` ∈ enum; `tags`
+contains ≥1 `status/*` tag; the note has an H1 title whose slug equals its filename (§4.4).
+
+**Predicate scope (REQ-NFR-AGENT-01, SC-3).** This predicate — and the `verify` checks in §5.3 —
+apply only to notes in the **lifecycle folders** (`knowledge/inbox/`, `knowledge/notes/`,
+`knowledge/archive/`). Notes in `knowledge/sources/` and `knowledge/maps/` are exempt (§4.3): the
+relocated research reports carry no frontmatter, and legacy MOC/seed titles may contain spaces or
+emoji. Because `capture` always writes into a lifecycle folder, the SC-3 check (an agent-captured
+note) is unaffected by this scoping.
 
 ### 4.2 Tag taxonomy
 
@@ -282,20 +314,26 @@ source-url:                           # external URL when applicable
   `status/open` (questions), `status/archived`.
 - **Theme tags (topic):** `theme/memory`, `theme/agents`, … (free, optional).
 
-### 4.3 Folder ↔ status invariant (enforced by `verify`)
+### 4.3 Folder ↔ status invariant (enforced by `verify` on lifecycle folders)
 
 | Folder | Allowed `status/*` |
 |---|---|
 | `knowledge/inbox/`   | `status/seed` |
 | `knowledge/notes/`   | `status/developing`, `status/stable` |
 | `knowledge/archive/` | `status/archived` |
-| `knowledge/sources/`, `knowledge/maps/` | not lifecycle-constrained (source/moc notes) |
+| `knowledge/sources/`, `knowledge/maps/` | **exempt** — not lifecycle-constrained |
+
+`sources/` and `maps/` notes are exempt from `verify`'s required-field, folder↔status, and
+filename-slug checks (§4.1 scope): the relocated reports have no frontmatter, and MOC/source titles
+may use spaces/emoji. `verify` skips these folders rather than reporting violations on them.
 
 ### 4.4 Filename / identity rule
 
-Filename = `slug(title) + ".md"`, where `slug` = lowercase, non-alphanumeric runs → single `-`,
-trimmed. The filename is the note's stable identity; wikilinks reference it by title/name. The
-glue refuses to overwrite an existing file (errors with the colliding path).
+Filename = `slug(H1 title) + ".md"`, where `slug` = lowercase, non-alphanumeric runs → single `-`,
+trimmed. The note's title is its H1 heading (not a frontmatter field); the filename is the note's
+stable identity and wikilinks reference it by name. `capture` derives the slug from its `--title`
+argument, which it also writes as the H1. The glue refuses to overwrite an existing file (errors
+with the colliding path).
 
 ### 4.5 Storage
 
@@ -315,9 +353,10 @@ capture --type {source|concept|question|capture} --title TITLE
         [--tags T[,T...]] [--source "[[..]]"] [--up "[[..]]"]
         [BODY ...]   # positional body text; or --stdin to read body from stdin
 ```
-Behavior: builds required frontmatter (`created` = today; `tags` = given theme/type tags +
-auto-added `status/seed`), writes `knowledge/inbox/<slug>.md`, prints the written path. Refuses to
-overwrite. The written note is guaranteed to pass `verify`.
+Behavior: builds required frontmatter (`type`; `created` = today; `tags` = given theme/type tags +
+auto-added `status/seed`) — **no `title:` field** — writes the `--title` text as the note's H1
+heading, and writes `knowledge/inbox/<slug>.md` where `<slug>` = `slug(--title)`. Prints the
+written path. Refuses to overwrite. The written note is guaranteed to pass `verify`.
 
 ### 5.2 `recall` (REQ-GLUE-01)
 
@@ -334,10 +373,11 @@ body). Prints one line per hit: `path  [type, status]` (+ optional snippet). No 
 ```
 verify NOTE_PATH
 ```
-Behavior: validates one note against §4: frontmatter parses; required fields present/non-empty;
-`type` ∈ enum; ≥1 `status/*` tag; folder↔status invariant (§4.3); filename == `slug(title)`.
-Prints each check with ✓/✗; on any failure exits non-zero and lists violations. Zero violations →
-exit 0 (**SC-3 PASS**).
+Behavior: if the note is in an exempt folder (`sources/`, `maps/` — §4.1/§4.3), `verify` reports
+`exempt` and exits 0. Otherwise it validates against §4: frontmatter parses; required fields
+(`type`, `tags`, `created`) present/non-empty; `type` ∈ enum; ≥1 `status/*` tag; folder↔status
+invariant (§4.3); an H1 title is present and `slug(H1) == filename`. Prints each check with ✓/✗; on
+any failure exits non-zero and lists violations. Zero violations → exit 0 (**SC-3 PASS**).
 
 ### 5.4 Frontmatter parser (internal)
 
@@ -389,19 +429,27 @@ exists under `specs/`).
 
 ### 6.5 Restructure / migration steps (REQ-SCAF-04/05)
 
-Executed during implementation (forge-5), via `git mv` to preserve history:
-- `01-sources/reports/*` → `knowledge/sources/reports/`
-- `00-inbox/` → `knowledge/inbox/`; `02-notes/**` → `knowledge/notes/` (non-seed); `templates/*`
-  → `knowledge/templates/`
+Executed during implementation (forge-5), via `git mv` to preserve history. Every currently-tracked
+file has an explicit destination below:
+- `01-sources/reports/*` → `knowledge/sources/reports/` (the 3 research reports)
+- `00-inbox/` → `knowledge/inbox/`; `templates/*` → `knowledge/templates/`
+- **Folder READMEs:** `00-inbox/README.md` → rewritten as `knowledge/inbox/README.md`, and
+  `01-sources/README.md` → rewritten as `knowledge/sources/README.md` (adapted to the new layout,
+  not archived — they document their folder).
+- **`02-notes/` holds only the seed note** `concepts/What is an AI OS.md` (archived below). After it
+  moves, `02-notes/` is empty; `knowledge/notes/` therefore starts empty, seeded with a brief
+  `README.md` (there are no "non-seed" `02-notes` files to migrate).
 - **Archive seed notes** (author new definition fresh, REQ-SCAF-05):
   `03-maps/AI-OS — Master MOC.md`, `04-vision/Vision — One Pager.md`,
   `02-notes/concepts/What is an AI OS.md` → `meta/archive/`
 - New dirs: `architecture/`, `architecture/pillars/`, `roadmap/`, `tools/`, `meta/`,
-  `meta/archive/`, `knowledge/{archive,maps}/`
+  `meta/archive/`, `knowledge/{notes,archive,maps}/`
 - New files: `AGENTS.md`, `CLAUDE.md` (stub), `knowledge/CONVENTIONS.md`,
-  `architecture/overview.md` + 5 pillar docs, `roadmap/roadmap.md`, `meta/integration.md`,
-  `meta/sensitivity.md`, `meta/sc3-check.md`, `tools/memory.py`, `tools/test_memory.py`
-- Remove empty `plans/`.
+  `knowledge/notes/README.md`, `architecture/overview.md` + 5 pillar docs, `roadmap/roadmap.md`,
+  `meta/integration.md`, `meta/sensitivity.md`, `meta/sc3-check.md`, `tools/memory.py`,
+  `tools/test_memory.py`
+- Remove empty `plans/` and (after their contents move) the emptied `00-inbox/`, `01-sources/`,
+  `02-notes/`, `03-maps/`, `04-vision/` directories.
 
 ## 7. Error Handling
 
@@ -451,6 +499,6 @@ drivers).
   question, deferred to `roadmap/roadmap.md` (REQ-ROAD), not a code decision.
 - **Remaining for authoring (forge-3 specs, not blockers here):** the exact rejected alternatives
   and citations per pillar; the precise wording of the is/is-not boundary; which concrete "next
-  forge feature" the roadmap names first (SC-5) — expected to be the storage/retrieval automation
-  or memory-automation phase, to be fixed when `roadmap.md` is authored.
+  forge feature" the roadmap names first (SC-5) — **default = build-plan item (2) local FTS5 recall**
+  per §3.7, to be confirmed/overridden when `roadmap.md` is authored.
 ```

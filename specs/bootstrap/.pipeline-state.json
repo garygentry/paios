@@ -1,43 +1,45 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-11T22:30:00Z",
+  "updatedAt": "2026-06-11T23:00:00Z",
   "pipelineStatus": "active",
   "currentStage": "forge-3-specs",
-  "notes": "Tech spec v1 complete. Decisions: substrate layout A (domain split: architecture/ + knowledge/ + tools/ + meta/ + specs/); AGENTS.md canonical conventions + CLAUDE.md stub; per-pillar fixed decision template with inline [[wikilink]] provenance (not ADRs); memory lifecycle = folder-stage + status/* tag (inbox=seed, notes=developing|stable, archive=archived); unified frontmatter, required core title/type/tags/created, filename = identity; minimal glue = single-file Python 3 stdlib tools/memory.py with capture/recall/verify subcommands (verify doubles as the SC-3 predicate); 3-tier documented sensitivity posture open/sensitive/secret (no enforcement). Name (OQ-1) resolved descriptive 'Personal AI OS (PAI-OS)', codename deferred. OQ-2/3/4 resolved in tech spec; OQ-5 deferred to roadmap. forge-3-specs authoring TODO: per-pillar rejected-alternatives + report citations (SC-1), the is/is-not boundary wording, and naming the first concrete next forge feature with a scope sketch (SC-5). forge.config.json created (stack=markdown-docs+python).",
+  "notes": "PRD v3 + tech-spec v2: folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / §6). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Tech-spec: new §3.11 operating model, §3.12 future-spec addendum, §3.13 roadmap gates, §3.14 observability; pillar template gains ## Stability marker + per-pillar authoring rules; §3.9 sensitivity expanded to security-posture (threat categories + approval boundaries); memory.py explicitly labeled replaceable bootstrap glue; meta/ scaffold docs added to layout+migration (spec-addendum, glossary, observability, security-posture supersedes sensitivity); traceability relies on forge's TRACEABILITY.md (no bespoke mechanism). Research grounding: GPT 'five runtime planes' + Claude OS analogy; routing dims, LongMemEval/DMR, indirect-injection/HITL all cited. The new meta/*.md docs are SPECIFIED here but authored later (forge-3/forge-5). Prior verifications (verify-prd, verify-tech) marked stale: both base artifacts changed; re-verify needed. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
   "stages": {
     "forge-1-prd": {
       "status": "complete",
-      "version": 2,
+      "version": 3,
       "artifacts": ["specs/bootstrap/PRD.md"],
       "startedAt": "2026-06-11T18:23:47Z",
-      "completedAt": "2026-06-11T20:01:17Z",
-      "commitHash": "6dc611a",
+      "completedAt": "2026-06-11T23:00:00Z",
+      "commitHash": "1f9028f",
       "basedOnVersions": {}
     },
     "forge-verify-prd": {
-      "status": "findings-applied",
+      "status": "stale",
       "findingsFile": "specs/bootstrap/.verification/VERIFY-prd-2026-06-11.md",
       "findingsCount": 6,
       "verifiedAt": "2026-06-11T19:15:49Z",
       "fixedAt": "2026-06-11T20:01:17Z",
-      "commitHash": "f63be63"
+      "commitHash": "f63be63",
+      "note": "Stale: PRD revised to v3 (codex foundation requirements) after this verification. Re-verify in prd mode."
     },
     "forge-2-tech": {
       "status": "complete",
-      "version": 1,
+      "version": 2,
       "artifacts": ["specs/bootstrap/tech-spec.md"],
       "startedAt": "2026-06-11T20:01:17Z",
-      "completedAt": "2026-06-11T21:30:00Z",
+      "completedAt": "2026-06-11T23:00:00Z",
       "commitHash": "1f9028f",
-      "basedOnVersions": { "forge-1-prd": 2 }
+      "basedOnVersions": { "forge-1-prd": 3 }
     },
     "forge-verify-tech": {
-      "status": "findings-applied",
+      "status": "stale",
       "findingsFile": "specs/bootstrap/.verification/VERIFY-tech-2026-06-11.md",
       "findingsCount": 6,
       "verifiedAt": "2026-06-11T22:00:00Z",
-      "fixedAt": "2026-06-11T22:30:00Z"
+      "fixedAt": "2026-06-11T22:30:00Z",
+      "note": "Stale: tech-spec revised to v2 (codex foundation structure) after this verification. Re-verify in tech mode."
     },
     "forge-3-specs": { "status": "pending" },
     "forge-4-backlog": { "status": "pending" },

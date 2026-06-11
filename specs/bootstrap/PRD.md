@@ -1,6 +1,6 @@
 # Bootstrap — Product Requirements Document
 
-> Feature: `bootstrap` · Forge pipeline stage 0 · Status: draft v1
+> Feature: `bootstrap` · Forge pipeline stage 0 · Status: v3
 > Working title for the system: **AI OS / Personal AI OS (PAI-OS)** — final name is an open question.
 
 ## 1. Problem Statement
@@ -55,6 +55,9 @@ the next phases from being built on sand.
 - As a pragmatic frontier-model user, I want the architecture to reflect that I default to
   hosted frontier models (Claude etc.), so the design fits how I actually work rather than
   a privacy-first ideal I won't follow.
+- As the operator, I want defined day-to-day workflows (capture a thought, ask for recall,
+  review proposed memory writes, distinguish working vs durable notes), so the system
+  optimizes for how I actually use it, not only for agent readability.
 
 **Secondary actor — AI agents (Claude Code and others) reading the repo as context:**
 - As an agent, I want the repo's conventions and structure to be machine-legible,
@@ -91,6 +94,19 @@ the next phases from being built on sand.
   linked deep-dive notes** per pillar (Obsidian style, `[[wikilinks]]`), not a single
   monolith or formal ADRs.
   - Priority: P1
+- **REQ-DEF-07**: The architecture must include an **operating-model view** that maps the five
+  pillars onto the system's planes and shows **how authority and data flow** — where context is
+  assembled, where actions are approved (human-in-the-loop boundaries), where state changes are
+  logged, and what distinguishes "OS-like" behavior from a helper script. Reconcile the research
+  reports' own framing (the GPT report's "five runtime planes"; the Claude report's OS analogy of
+  brain/filesystem/kernel/CPU/syscall) rather than inventing a new taxonomy. Strengthens REQ-DEF-03.
+  - Priority: P1
+- **REQ-DEF-08**: The **model-routing** pillar decision must enumerate the routing **policy
+  dimensions** an agent can inspect — task type, sensitivity tier, tool access required,
+  context/cost/latency budget, reliability/eval history, fallback behavior, and human-approval
+  before sending sensitive context to hosted models. The concrete deterministic routing table is
+  deferred to the routing implementation feature.
+  - Priority: P1
 
 ### 3.2 Repo Scaffold & Conventions
 
@@ -116,6 +132,11 @@ the next phases from being built on sand.
 - **REQ-SCAF-06**: The repo must remain openable as an Obsidian vault (Markdown + wikilinks
   continue to work) after restructuring.
   - Priority: P1
+- **REQ-SCAF-07**: Provide a short **glossary** (`meta/glossary.md`) defining the recurring domain
+  terms (e.g., kernel, harness, MCP, substrate, vault, memory tiers, RAG/GraphRAG, router, glue,
+  forge feature) so contributors and agents share vocabulary. Single canonical home, consistent
+  with REQ-NFR-AGENT-01.
+  - Priority: P2
 
 ### 3.3 Knowledge / Memory Layer (priority pillar)
 
@@ -133,6 +154,16 @@ the next phases from being built on sand.
   - Priority: P1
 - **REQ-MEM-04**: The memory conventions must serve all three domains (coding, work,
   personal) without being specialized to any one of them.
+  - Priority: P1
+- **REQ-MEM-05**: The memory pillar must define **quality / evaluation criteria** for recall before
+  any automated recall is built: recall *usefulness* (helps answer the task, not mere text-match),
+  precision/noise, provenance (answers point back to source notes/reports), freshness/staleness,
+  conflict handling (contradictory notes surfaced, not silently merged), retention/decay, and
+  **negative memory** — what must *not* be remembered (secrets, credentials, transient chat,
+  sensitive personal data; ties to the §4.5 sensitivity tiers). Carries a **roadmap gate**: no
+  semantic/vector recall until local text recall has a small evaluation set with expected results
+  and failure examples (see REQ-ROAD-03). Grounded in the research reports (LongMemEval, Deep Memory
+  Retrieval, decay models, validity windows).
   - Priority: P1
 
 ### 3.4 Minimal Working Glue
@@ -158,6 +189,13 @@ the next phases from being built on sand.
 - **REQ-ROAD-02**: The roadmap must record what is explicitly deferred (see §6) as future
   phases rather than permanent non-goals, so nothing is silently walled off.
   - Priority: P1
+- **REQ-ROAD-03**: Each future roadmap phase must carry **entry/exit gates** so the roadmap is not a
+  list of aspirations: entry prerequisites, a concrete deliverable / runnable capability, an
+  acceptance test, a security/trust review, a required documentation update, and a "next phase
+  unblocked when…" statement. (Example: automated local recall is "done" only when a documented
+  command indexes the vault, returns cited results for a test set, avoids exempt folders, and passes
+  the REQ-MEM-05 recall-quality evaluation.)
+  - Priority: P1
 
 ### 3.6 Integration Boundary (existing ~/.claude ecosystem)
 
@@ -169,6 +207,27 @@ the next phases from being built on sand.
 - **REQ-INT-02**: Note the *future* path by which the repo could become source-of-truth for
   that config (without performing any migration now).
   - Priority: P2
+- **REQ-INT-03**: Document a **precedence / ownership model** for when behavior differs between
+  repo conventions, `AGENTS.md`, `CLAUDE.md`, global Claude Code config, skills/plugins, and future
+  MCP servers: repo-local conventions govern this repository's substrate and artifacts; `~/.claude`
+  provides reusable agent capabilities and global defaults; **agent tools may assist but must not
+  silently rewrite repo conventions or memory schemas**; a future source-of-truth migration must
+  specify sync direction and conflict handling. Also define **approval boundaries** — which agents
+  may write to `knowledge/`, `architecture/`, `roadmap/`, `meta/`, and which actions require human
+  approval even for a single-user system.
+  - Priority: P1
+
+### 3.7 Future Implementation Spec Contract
+
+- **REQ-SPEC-01**: Every future executable pillar feature must satisfy a project-level
+  **spec addendum** (`meta/spec-addendum.md`) **layered on the feature-forge pipeline**. Forge
+  already mandates public interfaces, tests, error handling, and bidirectional requirement-ID
+  traceability (`TRACEABILITY.md`); the addendum adds only what forge lacks: a **minimum threat
+  model + trust/approval boundaries** (REQ-SEC-02), an **eval / acceptance plan beyond unit tests**
+  (the REQ-MEM-05 pattern), **stable-vs-volatile stability markers** (REQ-MAINT-03), and the
+  **roadmap entry/exit gates** (REQ-ROAD-03). The addendum is forge-complementary; its
+  forge-independent content is called out so it survives if OQ-5 resolves away from feature-forge.
+  - Priority: P1
 
 ## 4. Non-Functional Requirements
 
@@ -191,12 +250,25 @@ the next phases from being built on sand.
 - **REQ-MAINT-02**: Decisions carry enough rationale ("why") that they can be revisited
   later without re-running the original research.
   - Priority: P1
+- **REQ-MAINT-03**: Each architecture decision must be marked **"stable principle" vs "volatile
+  implementation detail"**; the architecture must define a periodic review cadence for
+  model/provider/MCP/tool assumptions; and future provider-specific specs must cite *current
+  official docs*, not only the original research reports. Operationalizes C-7 (the reports'
+  named tools/models are a volatile mid-2026 snapshot; the durable bets are the patterns).
+  - Priority: P1
 
-### 4.3 Provenance
+### 4.3 Provenance & Observability
 - **REQ-OBS-01** (traceability): Definition claims and decisions are traceable to their
   source (the research reports or Gary's stated constraints), so the reasoning trail is
   auditable.
   - Priority: P1
+- **REQ-OBS-02** (operational audit): Future executable capabilities must **plan** lightweight
+  audit/observability for agent actions — which model was called, what context was sent, which
+  tools were exposed, which tool calls ran, what files changed, what memory was read/written, and
+  which approvals were requested or bypassed. Lightweight Markdown/JSONL logs are sufficient;
+  **planned now, not enforced in bootstrap**. Grounded in the reports (trace/eval tooling) and the
+  NIST GenAI profile.
+  - Priority: P2
 
 ### 4.4 Portability
 - **REQ-PORT-01**: Authoring/hosting happens on a headless Linux server while day-to-day
@@ -208,14 +280,37 @@ the next phases from being built on sand.
 - **REQ-SEC-01**: The architecture must state the data-sensitivity / privacy posture
   explicitly (pragmatic frontier/cloud-first), including a documented stance on what classes
   of data may or may not be sent to hosted models — even though enforcement mechanisms are
-  future work.
+  future work. This includes the **negative-memory** stance (REQ-MEM-05): what must never be
+  persisted or sent (secrets, credentials, sensitive personal data). Cross-references REQ-SEC-02.
   - Priority: P1
+- **REQ-SEC-02**: Future executable / tooling pillar specs must include a **minimum threat model**
+  as a first-class acceptance dimension, covering: prompt injection (direct and indirect — from
+  retrieved notes, web pages, emails, documents, and tool outputs); tool poisoning / malicious or
+  changed tool descriptors; confused-deputy and token/authorization-code misuse in remote
+  integrations; secret handling, storage, and redaction; local MCP-server trust, command execution,
+  and filesystem scope; approval boundaries for file writes, shell execution, network calls, and
+  external data sharing; and audit logging for tool calls and state mutations. **Documented as a
+  requirement on future specs; no enforcement is built in bootstrap.** Grounded in the reports
+  (the May-2026 CVSS-10 indirect-injection incident, semantic firewall / taint-aware memory,
+  human-in-the-loop gates, microVM isolation), MCP security guidance, and the NIST GenAI profile.
+  - Priority: P1
+  - References: MCP spec (modelcontextprotocol.io/specification/2025-06-18); MCP security best
+    practices (modelcontextprotocol.io/docs/tutorials/security/security_best_practices); NIST AI
+    RMF Generative AI Profile (NIST.AI.600-1).
 
 ### 4.6 Performance, Scalability, Accessibility
 - **REQ-NFR-NA-01**: Runtime performance and multi-user scalability are **not** drivers for
   bootstrap (single user, documents + one minimal script). Accessibility beyond
   readable-Markdown is out of scope. Recorded here to make the non-applicability explicit.
   - Priority: P2
+
+### 4.7 Human Operator Experience
+- **REQ-UX-01**: The deployment/interface pillar must define **workflow-level acceptance criteria**
+  for the human operator (not only agent-legibility): how Gary starts a session, captures a thought,
+  asks for recall, reviews proposed memory writes, distinguishes working from durable notes, and how
+  Windows/phone access should feel once those phases arrive. No UI design now — workflow acceptance
+  criteria only. Supports the operator user story (§2).
+  - Priority: P1
 
 ## 5. Constraints
 
@@ -267,7 +362,8 @@ of bootstrap but are sequenced as future forge phases (§3.5):
   only requires that homes exist, are documented, and are stable.
 - **OQ-4:** Granularity of the **data-sensitivity tiers** under the cloud-first posture.
 - **OQ-5:** Whether **feature-forge** is the permanent mechanism for subsequent pillars or
-  just the current one.
+  just the current one. (Interacts with REQ-SPEC-01: the future-spec addendum layers on forge but
+  must keep its forge-independent content callable out if this resolves away from feature-forge.)
 
 ## 8. Success Criteria
 
@@ -289,6 +385,14 @@ Bootstrap is **done** when (the "agent-actionable" bar):
 - **SC-4:** The **one minimal glue capability runs successfully** on the Linux host.
 - **SC-5:** The **roadmap names the next forge feature** to run **and** gives it a
   one-paragraph scope sketch sufficient to start its `forge-1-prd` (per REQ-ROAD-01's
-  "concrete next-action path").
+  "concrete next-action path"), **and every roadmap phase carries the REQ-ROAD-03 gate fields**
+  (entry prerequisites, deliverable, acceptance test, security/trust review, docs update,
+  "next phase unblocked when…").
 - **SC-6:** The three **research reports are relocated and referenced**, and the **seed notes
   are archived**.
+- **SC-7:** The **foundation artifacts exist and are linked** — an operating-model section in the
+  architecture overview (REQ-DEF-07), `meta/spec-addendum.md` (REQ-SPEC-01), `meta/glossary.md`
+  (REQ-SCAF-07), the data-sensitivity/security-posture doc covering the threat categories
+  (REQ-SEC-01/02), and the observability stance (REQ-OBS-02). This is an **existence/structure**
+  check (each is present, in its single canonical home, and structurally conformant) — not a
+  content-completeness bar; their full elaboration belongs to later phases.

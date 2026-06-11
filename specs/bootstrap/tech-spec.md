@@ -1,6 +1,6 @@
 # Bootstrap — Technical Specification
 
-> Feature: `bootstrap` · Forge pipeline stage 0 · Based on PRD v2
+> Feature: `bootstrap` · Forge pipeline stage 0 · Based on PRD v3
 > System identity: **Personal AI OS (PAI-OS)** — descriptive working name; codename deferred (resolves OQ-1).
 
 ## 1. Overview
@@ -25,6 +25,13 @@ Key architectural decisions made in this spec:
    `verify` subcommands; `verify` doubles as the automated **SC-3** predicate.
 5. **Documented data-sensitivity posture = 3 tiers** (`open`/`sensitive`/`secret`), no
    enforcement (OQ-4, REQ-SEC-01).
+6. **Foundation contracts for stage-1+** (definition/scaffold only, no implementation): an
+   operating-model view of the pillars (§3.11, REQ-DEF-07); a thin **future-spec addendum** layered
+   on feature-forge (§3.12, REQ-SPEC-01); per-decision **stability markers** and roadmap **phase
+   gates** (§3.3, §3.13, REQ-MAINT-03/REQ-ROAD-03); an expanded **security posture** documenting the
+   minimum-threat-model requirement (§3.9, REQ-SEC-02); **observability** expectations (§3.14,
+   REQ-OBS-02); a **`~/.claude` precedence model** (§6.1, REQ-INT-03); and a **glossary**
+   (REQ-SCAF-07).
 
 Every decision below traces to a PRD requirement. Where this spec records a choice the PRD left
 open, the resolving open-question ID (OQ-n) is noted.
@@ -39,7 +46,7 @@ ai-os/
 ├── AGENTS.md                       # CANONICAL agent/convention entry (REQ-SCAF-03)
 ├── CLAUDE.md                       # 2-line stub → "read AGENTS.md"
 ├── architecture/                   # the opinionated definition (REQ-DEF-*)
-│   ├── overview.md                 #   master overview: is/is-not + 5-pillar table (REQ-DEF-03/06)
+│   ├── overview.md                 #   master overview: is/is-not + 5-pillar table + operating model (REQ-DEF-03/06/07)
 │   └── pillars/                    #   one decision deep-dive per pillar
 │       ├── 1-memory.md             #     (deepest; includes ## Build Plan) (REQ-MEM-*)
 │       ├── 2-storage-retrieval.md
@@ -61,8 +68,11 @@ ai-os/
 │   ├── memory.py                   # THE minimal glue: capture/recall/verify (REQ-GLUE-*)
 │   └── test_memory.py              # stdlib unittest for parser/verify/capture
 ├── meta/
-│   ├── integration.md              # ~/.claude boundary + future source-of-truth path (REQ-INT-*)
-│   ├── sensitivity.md              # documented data-sensitivity posture (REQ-SEC-01)
+│   ├── integration.md              # ~/.claude boundary + precedence/approval model (REQ-INT-*)
+│   ├── security-posture.md         # 3 sensitivity tiers + threat categories + approval boundaries (REQ-SEC-01/02)
+│   ├── observability.md            # lightweight audit/observability stance for agent actions (REQ-OBS-02)
+│   ├── spec-addendum.md            # project future-spec contract layered on forge (REQ-SPEC-01)
+│   ├── glossary.md                 # recurring domain terms (REQ-SCAF-07)
 │   ├── sc3-check.md                # the SC-3 procedure that drives `memory.py verify` (SC-3)
 │   └── archive/                    # archived seed notes (history preserved) (REQ-SCAF-05)
 └── specs/                          # forge pipeline artifacts (UNCHANGED)
@@ -130,10 +140,29 @@ This satisfies REQ-NFR-AGENT-01's "exactly one authoritative home per rule."
 ## Why
 ## Alternatives Considered     # ≥1 credible rejected alternative + rationale
 ## Constraints Honored         # which C-n / posture this decision satisfies (REQ-DEF-04)
+## Stability                   # stable principle vs volatile detail, per claim (REQ-MAINT-03)
 ## Sources                     # ≥1 [[wikilink]] to the grounding report(s)
 ## Open Questions
 ## Build Plan                  # MEMORY PILLAR ONLY (REQ-MEM-03)
 ```
+
+**Per-pillar authoring rules (push PRD obligations into the relevant pillar docs):**
+- **`## Stability` is mandatory (REQ-MAINT-03):** each decision marks which claims are *stable
+  principles* (e.g., harness-as-kernel, MCP-as-syscall, local-default routing, tiered memory) vs
+  *volatile implementation details* (specific tool/model names — a mid-2026 snapshot per C-7).
+  Volatile claims note the review cadence and that future provider-specific specs cite current
+  official docs.
+- **Model-routing pillar (REQ-DEF-08):** must enumerate the routing *policy dimensions* (task type,
+  sensitivity tier, tool access, context/cost/latency, reliability, fallback, human-approval before
+  sensitive egress); the deterministic table is deferred to its implementation feature.
+- **Memory pillar (REQ-MEM-05):** must state the recall *evaluation criteria* (usefulness,
+  precision/noise, provenance, freshness/conflict, retention/decay, negative memory) and the
+  eval-gate before automated recall (§3.7).
+- **Deployment/interface pillar (REQ-UX-01):** must state workflow-level *human-operator acceptance
+  criteria* (start session, capture, recall, review proposed memory writes, working-vs-durable;
+  Windows/phone later).
+- **Orchestration & deployment pillars (REQ-DEF-07/REQ-INT-03):** reference the operating-model
+  planes (§3.11) and the precedence/approval boundaries (§6.1).
 
 **Constraint binding (REQ-DEF-04, P0).** The `## Constraints Honored` section is mandatory and
 must name the governing constraint(s) so the captured constraints are pushed into the relevant
@@ -220,7 +249,14 @@ full lifecycle loop; `verify` provides the SC-3 predicate (§3.8).
 Windows desktop, though REQ-GLUE-02 only requires the Linux host); Python + PyYAML (robust YAML
 but adds an install step, breaking the one-command/no-setup goal).
 
-### 3.7 Automated-memory build plan (REQ-MEM-03)
+**Bootstrap glue, not the permanent memory-engine contract (C-6).** `tools/memory.py`'s parser,
+slug logic, and flat-frontmatter handling are a **conventions proof**, not a durable engine
+contract. A future memory implementation may replace the CLI internals, parser, or index backend
+(e.g., SQLite FTS5, an embedded vector store) **as long as it preserves the documented vault
+conventions (§4) or migrates them deliberately**. The durable contract is the §4 convention and the
+`verify` predicate — not this script's implementation.
+
+### 3.7 Automated-memory build plan (REQ-MEM-03, REQ-MEM-05)
 
 **Decision.** `architecture/pillars/1-memory.md`'s `## Build Plan` records the ordered,
 *deferred* automation work (implementation out of scope for bootstrap, §6): e.g.
@@ -233,6 +269,14 @@ storage/retrieval phase can leverage. Each item is framed so it can become a fut
 **Rationale / provenance.** Sequencing mirrors the reports' hand-first→automate progression
 (`[[aois-deep-research-claude]]` Open Second Brain / Contextual Retrieval;
 `[[aois-deep-research-gpt]]` consolidation/decay).
+
+**Memory-eval gate (REQ-MEM-05).** Before any semantic/vector recall is built (build-plan item 3),
+the memory pillar must define recall **evaluation criteria** — usefulness (not text-match),
+precision/noise, provenance, freshness/staleness, conflict handling, retention/decay, and **negative
+memory** (secrets/credentials/transient/sensitive data never indexed) — and local text recall
+(item 2) must ship with a small **eval set** (expected results + failure examples). This is also a
+roadmap phase gate (§3.13, REQ-ROAD-03). Grounded in `[[aois-deep-research-claude]]` (LongMemEval,
+Deep Memory Retrieval) and `[[aois-deep-research-gpt]]` (temporal/conflict failure modes).
 
 **Default first roadmap feature (SC-5 tiebreaker).** Unless Gary directs otherwise, `roadmap.md`
 should name as the first follow-on forge feature the phase that most directly unblocks **automated
@@ -256,26 +300,101 @@ filename.
 **Alternatives considered.** Manual by-hand check (no machine predicate, lower repeatability);
 a separate `check_sc3.py` (duplicates frontmatter parsing).
 
-### 3.9 Data-sensitivity posture — 3 documented tiers (REQ-SEC-01, OQ-4)
+### 3.9 Security posture — sensitivity tiers + minimum threat model (REQ-SEC-01/02, OQ-4)
 
-**Decision.** `meta/sensitivity.md` documents three tiers, **posture only, no enforcement** (§6):
+**Decision.** `meta/security-posture.md` (superset of the former `sensitivity.md`) documents three
+sensitivity tiers **and** the minimum-threat-model requirement for future executable specs —
+**posture only, no enforcement in bootstrap** (§6):
 
 | Tier | Meaning |
 |---|---|
 | `open`      | fine to send to any hosted model |
 | `sensitive` | personal/business; trusted frontier providers only; no retention/training |
-| `secret`    | credentials/keys; never leaves the host; local-only |
+| `secret`    | credentials/keys; never leaves the host; local-only (the **negative-memory** floor, REQ-MEM-05) |
 
 A future `sensitivity:` frontmatter field + enforcement are noted as roadmap work.
 
-**Rationale.** Three tiers are actionable later without over-engineering now; a 2-tier split would
-lump personal-sensitive data with secret credentials. Consistent with the cloud-first mandate
-(C-1) and `[[aois-deep-research-*]]` "local-default, frontier opt-in and audited" framing.
+**Minimum threat model for future executable pillars (REQ-SEC-02).** The doc records — as an
+*acceptance dimension* every future tooling/MCP/automation spec must address — the threat categories:
+prompt injection (direct + **indirect** from retrieved notes/web/email/docs/tool output); tool
+poisoning / changed descriptors; confused-deputy + token/authz misuse; secret handling + redaction;
+local MCP/command-exec trust + filesystem scope; **approval boundaries** for file writes, shell,
+network, and external sharing; and audit logging (→ §3.14). Enforcement (semantic firewall /
+taint-aware memory / microVM isolation / HITL gates the reports describe) is future work.
 
-### 3.10 Integration boundary (REQ-INT-01/02) — see §6 of this spec / `meta/integration.md`
+**Rationale / provenance.** Three tiers are actionable later without over-engineering; a 2-tier
+split would lump personal-sensitive data with secret credentials. Threat categories grounded in
+`[[aois-deep-research-claude]]`/`[[aois-deep-research-gemini]]` (CVSS-10 indirect-injection incident,
+semantic firewall, microVM) and `[[aois-deep-research-gpt]]` (confused-deputy / approval tiers),
+plus MCP security guidance and the NIST GenAI profile. Consistent with the cloud-first mandate (C-1)
+and the reports' "local-default, frontier opt-in and audited" framing.
 
-**Decision.** `meta/integration.md` documents the seam to the `~/.claude` ecosystem and the
-future source-of-truth path; no config is migrated now (§6 Out of Scope). Detail in §6 below.
+### 3.10 Integration boundary (REQ-INT-01/02/03) — see §6 of this spec / `meta/integration.md`
+
+**Decision.** `meta/integration.md` documents the seam to the `~/.claude` ecosystem, the
+precedence/approval model (REQ-INT-03), and the future source-of-truth path; no config is migrated
+now (§6 Out of Scope). Detail in §6.1 below.
+
+### 3.11 Operating model — planes & authority flow (REQ-DEF-07)
+
+**Decision.** `architecture/overview.md` carries an **operating-model** section that maps the five
+pillars onto the system's planes and shows **how authority and data flow**: where context is
+assembled, where actions are approved (HITL boundaries), where state changes are logged (→ §3.14),
+and what makes behavior "OS-like" vs a helper script. It reconciles the reports' own framings rather
+than inventing a taxonomy: the GPT report's **"five runtime planes"** (memory · retrieval ·
+orchestration · routing · deployment ≈ the five pillars) and the Claude report's **OS analogy**
+(memory = brain/RAM+disk; storage/retrieval = filesystem; orchestration = kernel; routing =
+CPU/scheduler; MCP = syscall). It adds an explicit **authority/approval lens** on top (which actions
+auto-run, which require approval). This is a *definitional* section authored in forge-3 — bootstrap
+only fixes that it exists and its required shape (SC-7).
+
+**Provenance.** `[[aois-deep-research-gpt]]` (five runtime planes); `[[aois-deep-research-claude]]`
+(OS-component analogy); HITL/approval framing across all three.
+
+### 3.12 Future-spec contract — thin addendum on feature-forge (REQ-SPEC-01)
+
+**Decision.** `meta/spec-addendum.md` is a **thin project layer on the feature-forge pipeline**, not
+a standalone template. Forge already mandates (verified): fixed spec archetypes
+(`00-core-definitions`, `01-architecture-layout`, `NN-testing-strategy` + conditional
+subsystem/integration/migration docs), per-doc Dependencies + Verification sections, and
+**bidirectional REQ-ID traceability** (`TRACEABILITY.md`, per-doc Requirement Coverage tables,
+`validate-traceability.py`). The addendum adds **only what forge lacks** for executable pillar
+features:
+1. a **minimum threat model + trust/approval boundaries** (REQ-SEC-02, §3.9);
+2. an **eval / acceptance plan beyond unit tests** (the REQ-MEM-05 pattern);
+3. **stability markers** — stable principle vs volatile detail (REQ-MAINT-03, §3.3);
+4. **roadmap entry/exit gates** (REQ-ROAD-03, §3.13).
+
+**Rationale.** Avoids duplicating (and drifting from) forge. The addendum's forge-independent content
+(items 1–4 are pipeline-agnostic) is called out so it survives if OQ-5 resolves away from forge.
+
+### 3.13 Roadmap phase gates (REQ-ROAD-03)
+
+**Decision.** `roadmap/roadmap.md` frames each phase as a future forge feature **and** carries a
+fixed gate block so the roadmap is executable, not aspirational:
+
+```markdown
+### Phase N — {pillar / capability}
+- Entry prerequisites: …
+- Deliverable / runnable capability: …
+- Acceptance test: …
+- Security / trust review: …  (ties REQ-SEC-02)
+- Docs update required: …
+- Next phase unblocked when: …
+```
+
+Worked example (the default first feature, §3.7): *local recall* is "done" only when a documented
+command indexes the vault, returns **cited** results for a test set, **avoids exempt folders**
+(§4.3), and passes the REQ-MEM-05 recall-quality eval.
+
+### 3.14 Observability & audit (REQ-OBS-02)
+
+**Decision.** `meta/observability.md` records the **planned** (not enforced) audit/observability
+stance for future executable capabilities: log which model was called, what context was sent, which
+tools were exposed, which tool calls ran, what files changed, what memory was read/written, and which
+approvals were requested/bypassed. Lightweight **Markdown/JSONL** logs suffice at personal scale —
+no enterprise telemetry. Nothing is built in bootstrap. Grounded in the reports' trace/eval tooling
+and the NIST GenAI profile.
 
 ## 4. Data Model
 
@@ -391,7 +510,7 @@ the flat schema; a parse failure is surfaced as a `verify` violation (or a skipp
 This feature is mostly documents + one stdlib script, so integration surface is small but
 explicit.
 
-### 6.1 `~/.claude` ecosystem — integrate, not absorb (REQ-INT-01/02, C-3)
+### 6.1 `~/.claude` ecosystem — integrate, not absorb (REQ-INT-01/02/03, C-3)
 
 Documented in `meta/integration.md`. The seams (verified from `~/.claude`):
 - **Skills** (`~/.claude/skills/`: `graphify`, `diagram-generator`, `playwright-cli`,
@@ -410,6 +529,13 @@ Documented in `meta/integration.md`. The seams (verified from `~/.claude`):
   relationship; the schemas intentionally do **not** merge.
 - **Future source-of-truth path (REQ-INT-02):** `meta/integration.md` notes how the repo *could*
   later host `~/.claude` config — documented only, **no migration now** (§ Out of Scope).
+- **Precedence & approval model (REQ-INT-03):** `meta/integration.md` states which source wins on
+  conflict — **repo-local conventions govern this repository's substrate and artifacts**; `~/.claude`
+  provides reusable agent capabilities and global defaults; **agent tools may assist but must not
+  silently rewrite repo conventions or memory schemas**; a future source-of-truth migration must
+  specify sync direction + conflict handling. It also records **approval boundaries**: which agents
+  may write to `knowledge/`, `architecture/`, `roadmap/`, `meta/`, and which actions need human
+  approval even for a single-user system.
 
 ### 6.2 Python runtime
 
@@ -445,9 +571,10 @@ file has an explicit destination below:
 - New dirs: `architecture/`, `architecture/pillars/`, `roadmap/`, `tools/`, `meta/`,
   `meta/archive/`, `knowledge/{notes,archive,maps}/`
 - New files: `AGENTS.md`, `CLAUDE.md` (stub), `knowledge/CONVENTIONS.md`,
-  `knowledge/notes/README.md`, `architecture/overview.md` + 5 pillar docs, `roadmap/roadmap.md`,
-  `meta/integration.md`, `meta/sensitivity.md`, `meta/sc3-check.md`, `tools/memory.py`,
-  `tools/test_memory.py`
+  `knowledge/notes/README.md`, `architecture/overview.md` (incl. operating-model section) + 5 pillar
+  docs, `roadmap/roadmap.md`, `meta/integration.md`, `meta/security-posture.md` (supersedes the
+  former `sensitivity.md`), `meta/observability.md`, `meta/spec-addendum.md`, `meta/glossary.md`,
+  `meta/sc3-check.md`, `tools/memory.py`, `tools/test_memory.py`
 - Remove empty `plans/` and (after their contents move) the emptied `00-inbox/`, `01-sources/`,
   `02-notes/`, `03-maps/`, `04-vision/` directories.
 
@@ -480,6 +607,12 @@ drivers).
   matches. This is the agent-actionable done-bar.
 - No CI is set up in bootstrap (none exists; out of proportion for this stage). The test command
   is recorded in `forge.config.json` for later use.
+- **Traceability (no bespoke mechanism added).** Future pillar specs rely on feature-forge's existing
+  traceability — `TRACEABILITY.md`, per-doc Requirement Coverage tables, and
+  `feature-forge/scripts/validate-traceability.py` (REQ-ID ↔ spec linkage, both directions). This
+  bootstrap spec already does inline REQ traceability, so the project adds no parallel
+  traceability-table format; `meta/spec-addendum.md` (REQ-SPEC-01) simply points future specs at
+  forge's mechanism.
 
 ## 9. Dependencies
 
@@ -496,7 +629,11 @@ drivers).
   be chosen later without rework.
 - **OQ-2 (glue), OQ-3 (layout), OQ-4 (sensitivity tiers):** resolved in §3.6, §3.1, §3.9.
 - **OQ-5 (is feature-forge the permanent pillar mechanism):** unresolved — a roadmap/process
-  question, deferred to `roadmap/roadmap.md` (REQ-ROAD), not a code decision.
+  question, deferred to `roadmap/roadmap.md` (REQ-ROAD), not a code decision. The future-spec
+  addendum (§3.12) is forge-complementary; its four additions are pipeline-agnostic so they survive
+  if this resolves away from forge.
+- **Operating-model framing (§3.11):** reconciles the GPT report's "five runtime planes" with the
+  Claude report's OS analogy; the precise authority/approval-flow wording is forge-3 authoring.
 - **Remaining for authoring (forge-3 specs, not blockers here):** the exact rejected alternatives
   and citations per pillar; the precise wording of the is/is-not boundary; which concrete "next
   forge feature" the roadmap names first (SC-5) — **default = build-plan item (2) local FTS5 recall**

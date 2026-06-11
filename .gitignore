@@ -1,0 +1,20 @@
+# --- Obsidian ---
+# Keep shared vault settings (appearance, plugins, hotkeys) version-controlled,
+# but ignore per-machine workspace + cache state.
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.obsidian/.cache
+.trash/
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# --- Optional: large/binary research artifacts ---
+# Uncomment if you'd rather keep big PDFs out of git history and store them
+# elsewhere (e.g. cloud drive, git-lfs). For now we version everything.
+# 01-sources/**/*.pdf

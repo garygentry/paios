@@ -29,6 +29,10 @@ version-controlled **home (substrate) of the Personal AI OS** by producing:
 4. **one minimal, runnable piece of "glue"** that exercises the memory layer, proving the
    conventions work in practice rather than only on paper.
 
+Bootstrap therefore ships **exactly one piece of running software** — that minimal glue
+proof — and **no other executable pillar implementation** (see C-6, REQ-GLUE-01, SC-4, and
+§6). Everything else in this version is definition and scaffold.
+
 **Why now.** The research is in hand and the field has converged on a recognizable
 "assembly" pattern (memory · retrieval · orchestration · routing · deployment, stitched
 by MCP, often with a coding-agent harness as the kernel). Gary already operates a heavy
@@ -174,6 +178,10 @@ the next phases from being built on sand.
   correctly on its conventions (the "agent-actionable" done bar). Stable paths, explicit
   rules, no reliance on tacit knowledge.
   - Priority: P0
+  - Acceptance: satisfied by the **SC-3 check** (§8). Additionally, every convention an
+    agent must follow is stated as an explicit rule with a single canonical location (a
+    stable, documented path) and no contradictory statement elsewhere — verifiable by
+    enumerating the convention rules and confirming each has exactly one authoritative home.
 
 ### 4.2 Maintainability
 - **REQ-MAINT-01**: Artifacts are living documents expected to change; the structure must
@@ -212,23 +220,28 @@ the next phases from being built on sand.
 ## 5. Constraints
 
 These are accepted constraints (organizational/existing-infrastructure), not preferences to
-be re-derived:
+be re-derived. Each is tagged `[mandate]` (inviolable for this version),
+`[directional]` (design-toward intent, not required to function now), `[preference]`
+(soft lean), or `[context]` (background, not a constraint to satisfy). Note that
+**requirement-level** must/should/nice-to-have is carried by the P0/P1/P2 labels in §3–§4,
+not by this section.
 
-- **C-1 — Model posture:** Pragmatic **frontier/cloud-first** (hosted Claude et al. are the
-  default); privacy/local is secondary and handled case-by-case.
-- **C-2 — Environment:** Host and develop on a **headless Linux server**; primary
-  desktop/UI-UX is **Windows**; **phone/remote reach** and **multi-machine** are
-  near-/medium-term but v1 runs on one machine.
+- **C-1 — Model posture:** Pragmatic **frontier/cloud-first** — hosted Claude et al. are the
+  default `[mandate]`; privacy/local is secondary and handled case-by-case `[preference]`.
+- **C-2 — Environment:** Host and develop on a **headless Linux server**, and **v1 runs on
+  one machine** `[mandate]`; primary desktop/UI-UX is **Windows** `[mandate]`;
+  **phone/remote reach** and **multi-machine** are near-/medium-term `[directional]`.
 - **C-3 — Ecosystem:** Must **integrate with, not absorb,** the existing ~/.claude Claude
-  Code ecosystem (skills, plugins, agents, memory, graphify).
+  Code ecosystem (skills, plugins, agents, memory, graphify). `[mandate]`
 - **C-4 — Obsidian:** The repo is opened as an **Obsidian vault**; Markdown + `[[wikilinks]]`
-  must keep working.
+  must keep working. `[mandate]`
 - **C-5 — Pipeline/VCS:** Work proceeds via the **feature-forge** pipeline on git branch
   `forge/bootstrap`; `gitCommitAfterStage` is enabled; commits use the `forge` prefix.
+  `[mandate]`
 - **C-6 — Minimalism of glue:** Any running glue must remain minimal (a conventions proof),
-  not a pillar implementation.
+  not a pillar implementation. `[mandate]`
 - **C-7 — Research basis:** The three reports in the repo are the grounding evidence; their
-  named tools/models are a mid-2026 snapshot and may be volatile.
+  named tools/models are a mid-2026 snapshot and may be volatile. `[context]`
 
 ## 6. Out of Scope (deferred to roadmap, not permanent non-goals)
 
@@ -261,13 +274,21 @@ of bootstrap but are sequenced as future forge phases (§3.5):
 Bootstrap is **done** when (the "agent-actionable" bar):
 
 - **SC-1:** Reading the repo, Gary can unambiguously state what his PAI-OS is and is not,
-  and **every one of the five pillars has a documented decision** (with alternatives).
+  and **every one of the five pillars has a documented decision**. Each pillar decision
+  records (a) the chosen approach, (b) at least one credible rejected alternative with
+  rationale, and (c) at least one citation/link to a source report (per REQ-DEF-05).
 - **SC-2:** The **memory/knowledge conventions are usable by hand today** — Gary can capture
   and recall a real note following only the written conventions.
 - **SC-3:** An **AI agent can read the repo and correctly act on its conventions** without
-  extra prompting (verified by a concrete check, e.g., an agent adding a note in the right
-  place with correct metadata).
+  extra prompting. **Concrete check:** a fresh AI agent, given only the repo's root context
+  document and a sample source, places a new note at the path the conventions dictate and
+  populates all required metadata/frontmatter fields — and the result matches the convention
+  doc's spec with **zero deviations** in both path and required fields. (The exact harness
+  for running this check may be finalized in the tech spec; the pass/fail predicate above is
+  fixed here.)
 - **SC-4:** The **one minimal glue capability runs successfully** on the Linux host.
-- **SC-5:** The **roadmap names the next forge feature** to run.
+- **SC-5:** The **roadmap names the next forge feature** to run **and** gives it a
+  one-paragraph scope sketch sufficient to start its `forge-1-prd` (per REQ-ROAD-01's
+  "concrete next-action path").
 - **SC-6:** The three **research reports are relocated and referenced**, and the **seed notes
   are archived**.

@@ -163,7 +163,8 @@ the next phases from being built on sand.
   sensitive personal data; ties to the §4.5 sensitivity tiers). Carries a **roadmap gate**: no
   semantic/vector recall until local text recall has a small evaluation set with expected results
   and failure examples (see REQ-ROAD-03). Grounded in the research reports (LongMemEval, Deep Memory
-  Retrieval, decay models, validity windows).
+  Retrieval, decay models, validity windows). **Substance floor:** each criterion must state a
+  concrete observable signal and at least one failure example (not a one-line gesture).
   - Priority: P1
 
 ### 3.4 Minimal Working Glue
@@ -194,7 +195,8 @@ the next phases from being built on sand.
   acceptance test, a security/trust review, a required documentation update, and a "next phase
   unblocked when…" statement. (Example: automated local recall is "done" only when a documented
   command indexes the vault, returns cited results for a test set, avoids exempt folders, and passes
-  the REQ-MEM-05 recall-quality evaluation.)
+  the REQ-MEM-05 recall-quality evaluation.) Each gate field must be a verifiable statement, not a
+  placeholder.
   - Priority: P1
 
 ### 3.6 Integration Boundary (existing ~/.claude ecosystem)
@@ -309,7 +311,8 @@ the next phases from being built on sand.
   for the human operator (not only agent-legibility): how Gary starts a session, captures a thought,
   asks for recall, reviews proposed memory writes, distinguishes working from durable notes, and how
   Windows/phone access should feel once those phases arrive. No UI design now — workflow acceptance
-  criteria only. Supports the operator user story (§2).
+  criteria only. **Substance floor:** each workflow is expressed as a Given/When/Then-style
+  acceptance criterion, not a narrative. Supports the operator user story (§2).
   - Priority: P1
 
 ## 5. Constraints
@@ -363,7 +366,7 @@ of bootstrap but are sequenced as future forge phases (§3.5):
 - **OQ-4:** Granularity of the **data-sensitivity tiers** under the cloud-first posture.
 - **OQ-5:** Whether **feature-forge** is the permanent mechanism for subsequent pillars or
   just the current one. (Interacts with REQ-SPEC-01: the future-spec addendum layers on forge but
-  must keep its forge-independent content callable out if this resolves away from feature-forge.)
+  must keep its forge-independent content called out if this resolves away from feature-forge.)
 
 ## 8. Success Criteria
 
@@ -393,6 +396,7 @@ Bootstrap is **done** when (the "agent-actionable" bar):
 - **SC-7:** The **foundation artifacts exist and are linked** — an operating-model section in the
   architecture overview (REQ-DEF-07), `meta/spec-addendum.md` (REQ-SPEC-01), `meta/glossary.md`
   (REQ-SCAF-07), the data-sensitivity/security-posture doc covering the threat categories
-  (REQ-SEC-01/02), and the observability stance (REQ-OBS-02). This is an **existence/structure**
+  (REQ-SEC-01/02), and the observability stance (REQ-OBS-02) in its single canonical home
+  (`meta/observability.md`). This is an **existence/structure**
   check (each is present, in its single canonical home, and structurally conformant) — not a
   content-completeness bar; their full elaboration belongs to later phases.

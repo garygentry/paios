@@ -128,3 +128,18 @@ All other fixes (V-001, V-003, V-004, V-006) can be applied directly.
 Non-defects: 3 reports untracked (forge-5 relocation); `meta/*.md` specified-but-authored-later
 (SC-7 is an existence check satisfied at forge-3/5); forge.config.json present, commands match §8.
 validate-traceability.py not run (it scans `##-*.md` specs; none exist yet — traceability done by hand).
+
+## User Decisions (resolved 2026-06-11)
+- V-002: provenance files (forge plan + codex feedback) → `meta/archive/`; `plans/` removed after relocation.
+- V-005: `status/open` question notes home = `knowledge/notes/` (durable).
+
+## Fix Progress (applied 2026-06-11)
+- V-001 + V-004: [APPLIED] §3.5 replaced the "already aligned" claim with a per-template normalization
+  delta (Source +created; Concept +type+created; Question +type+created and drop ❓ from H1); §6.5 now
+  documents template normalization as part of the `templates/*` migration.
+- V-002: [APPLIED] §2.1 Notes + §6.5 — `plans/` no longer called empty; forge plan + codex feedback
+  relocate to `meta/archive/`; dir removed after.
+- V-003: [APPLIED] §6.5 — `.gitkeep` placeholders dropped with their dirs (assets/.gitkeep retained);
+  corrected the "02-notes holds only the seed note" wording (now notes the placeholder subdirs).
+- V-005: [APPLIED] §4.3 — `status/open` added to the `knowledge/notes/` allowed-status row.
+- V-006: [APPLIED] §3.2 — added the glossary canonical-home decision + required term set (REQ-SCAF-07).

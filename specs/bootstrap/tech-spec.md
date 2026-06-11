@@ -80,8 +80,9 @@ ai-os/
 
 Notes:
 - `assets/` (Obsidian attachments) stays at repo root to preserve Obsidian's default attachment
-  resolution; it currently holds only `.gitkeep`. The empty `plans/` directory is removed (its
-  role is superseded by `roadmap/`).
+  resolution; it currently holds only `.gitkeep` (retained). `plans/` is **not** empty — it holds
+  the forge plan(s); its contents are archived to `meta/archive/` and then the directory is removed
+  (its role is superseded by `roadmap/`).
 - `specs/` and the repo-level `.claude/` (forge agent-memory) are infrastructure zones, not
   Obsidian content; they remain where they are.
 
@@ -129,6 +130,13 @@ This satisfies REQ-NFR-AGENT-01's "exactly one authoritative home per rule."
 **Alternatives considered.** *`AGENTS.md` only* — clean, but Claude Code won't auto-load it.
 *`CLAUDE.md` primary* — Claude-Code-specific and collides conceptually with the global
 `~/.claude/CLAUDE.md`.
+
+**Glossary canonical home (REQ-SCAF-07, REQ-NFR-AGENT-01).** `meta/glossary.md` is the **single
+authoritative home** for the project's domain vocabulary; other docs link to it rather than
+redefining terms (the same one-authoritative-home discipline as `AGENTS.md`). It must cover at least
+the recurring terms: kernel, harness, MCP, substrate, vault, the memory tiers (working/durable/
+archival), RAG/GraphRAG, router, glue, and "forge feature". Content elaboration is forge-3 authoring;
+this fixes the contract and term set.
 
 ### 3.3 Definition document architecture (REQ-DEF-01/03/06, REQ-OBS-01, SC-1)
 
@@ -217,8 +225,12 @@ makes the glue's placement decision ambiguous).
 = `type`, `tags` (≥1 `status/*`), `created`. The **title is the note's H1 heading**, which equals
 the filename slug (§4.4) — it is *not* a frontmatter field, avoiding duplication of the identity
 (the same anti-duplication rationale that rejected a `tier:` field in §3.4). The existing three
-templates already express the title as an H1 and are aligned to this schema; a fourth `Capture
-Note` template is added for the glue.
+templates express the title as an H1 but are **not yet aligned** to the required core and must be
+**normalized during migration** (§6.5) so notes authored from them pass `verify`: `Source Note`
+adds `created`; `Concept Note` adds `type: concept` + `created`; `Question Note` adds
+`type: question` + `created` **and drops the `❓` emoji from its H1** (`# {{title}}`) so
+`slug(H1) == filename` holds (§4.4). A fourth `Capture Note` template (already conformant) is added
+for the glue.
 
 **Rationale.** A single required-field set makes the SC-3 predicate unambiguous and easy to
 machine-check; filename/H1-as-identity avoids minting/uniqueness-checking a separate `id` and
@@ -438,7 +450,7 @@ note) is unaffected by this scoping.
 | Folder | Allowed `status/*` |
 |---|---|
 | `knowledge/inbox/`   | `status/seed` |
-| `knowledge/notes/`   | `status/developing`, `status/stable` |
+| `knowledge/notes/`   | `status/developing`, `status/stable`, `status/open` (questions are durable) |
 | `knowledge/archive/` | `status/archived` |
 | `knowledge/sources/`, `knowledge/maps/` | **exempt** — not lifecycle-constrained |
 
@@ -562,9 +574,16 @@ file has an explicit destination below:
 - **Folder READMEs:** `00-inbox/README.md` → rewritten as `knowledge/inbox/README.md`, and
   `01-sources/README.md` → rewritten as `knowledge/sources/README.md` (adapted to the new layout,
   not archived — they document their folder).
-- **`02-notes/` holds only the seed note** `concepts/What is an AI OS.md` (archived below). After it
-  moves, `02-notes/` is empty; `knowledge/notes/` therefore starts empty, seeded with a brief
-  `README.md` (there are no "non-seed" `02-notes` files to migrate).
+- **`02-notes/` holds the seed note** `concepts/What is an AI OS.md` (archived below) plus empty
+  `architecture/` and `questions/` placeholder subdirs (each just a `.gitkeep`). There are no
+  "non-seed" content files to migrate; `knowledge/notes/` starts empty, seeded with a brief
+  `README.md`.
+- **Provenance files → `meta/archive/`:** `plans/review-specs-bootstrap-codex-prd-spec-fe-squishy-teapot.md`
+  (the forge plan) and `specs/bootstrap/codex-prd-spec-feedback.md` (the external review that drove
+  the v3/v2 changes) move to `meta/archive/` as feedback provenance.
+- **Placeholder `.gitkeep` files** in the emptied source dirs (`01-sources/reports/`,
+  `02-notes/{architecture,concepts,questions}/`) are dropped when those dirs are removed (the new
+  `knowledge/*` dirs are seeded with `README.md` instead); `assets/.gitkeep` is retained.
 - **Archive seed notes** (author new definition fresh, REQ-SCAF-05):
   `03-maps/AI-OS — Master MOC.md`, `04-vision/Vision — One Pager.md`,
   `02-notes/concepts/What is an AI OS.md` → `meta/archive/`
@@ -575,8 +594,9 @@ file has an explicit destination below:
   docs, `roadmap/roadmap.md`, `meta/integration.md`, `meta/security-posture.md` (supersedes the
   former `sensitivity.md`), `meta/observability.md`, `meta/spec-addendum.md`, `meta/glossary.md`,
   `meta/sc3-check.md`, `tools/memory.py`, `tools/test_memory.py`
-- Remove empty `plans/` and (after their contents move) the emptied `00-inbox/`, `01-sources/`,
-  `02-notes/`, `03-maps/`, `04-vision/` directories.
+- Remove (after their contents move per the steps above) the emptied `plans/`, `00-inbox/`,
+  `01-sources/`, `02-notes/` (incl. its `architecture/`/`questions/` placeholders), `03-maps/`,
+  `04-vision/` directories.
 
 ## 7. Error Handling
 

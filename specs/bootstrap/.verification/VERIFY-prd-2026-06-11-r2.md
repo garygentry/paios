@@ -72,3 +72,10 @@ SC-7→its 5 artifacts).
 - Files: PRD.md §3.3/§3.5/§4.7 (and optionally §8). Action: apply the V-003 decision.
 
 Non-defects: 3 reports untracked (forge-5 relocation); `meta/*.md` specified-but-authored-later.
+
+## Fix Progress (applied 2026-06-11)
+- V-001: [APPLIED] §7 OQ-5 "callable out" → "called out".
+- V-002: [APPLIED] §8 SC-7 now names the observability stance's canonical home `meta/observability.md`.
+- V-003: [APPLIED] Substance floors added — REQ-MEM-05 ("each criterion states a concrete observable
+  signal and ≥1 failure example"), REQ-UX-01 ("each workflow expressed as Given/When/Then, not a
+  narrative"), REQ-ROAD-03 ("each gate field is a verifiable statement, not a placeholder").

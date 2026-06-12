@@ -152,6 +152,40 @@ GOOD_NOTE = (
 # (status/seed is legal in inbox/; slug('Memory tiers') == 'memory-tiers').
 ```
 
+Mutation factory for the `verify` per-violation tests — avoids duplicating the conformant
+scaffold 11 times across `§2.6`:
+
+```python
+def mutate_good_note(
+    drop: tuple[str, ...] = (),
+    set_: dict[str, object] | None = None,
+    body: str | None = None,
+) -> str:
+    """Return GOOD_NOTE with frontmatter fields dropped or overridden.
+
+    Args:
+        drop: Field names to remove from the frontmatter.
+        set_: Field names + new values to override (replaces existing line).
+        body: If provided, replaces the body section after the closing ``---``.
+
+    Usage:
+        mutate_good_note(drop=("type",))               # MISSING_TYPE
+        mutate_good_note(set_={"type": "journal"})     # BAD_TYPE
+        mutate_good_note(set_={"tags": "[concept]"})   # NO_STATUS_TAG
+    """
+    ...
+```
+
+The `§2.6` test table references `mutate_good_note(...)` for each violation case rather
+than inlining a full frontmatter block — each test expresses only its one deviation.
+
+**Date-dependent assertions** in `§2.5` (e.g. `test_capture_writes_required_core` checks
+`created == datetime.date.today().isoformat()`) must evaluate `datetime.date.today().isoformat()`
+**within the test body** — not a hard-coded literal. This avoids a test that passes on the
+day it was written but fails every subsequent day. No date mocking is used, consistent with
+the zero-third-party-dependency rule (§2.1). The negligible midnight-boundary race
+(date sampled before vs. after the capture call) is accepted.
+
 Subcommand handlers are invoked the way the CLI dispatches them (per `02-memory-cli.md` §6):
 tests call the handler functions directly with parsed args (preferred — lets the test read the
 return/exit code and captured output without spawning a subprocess), capturing stdout/stderr
@@ -213,6 +247,7 @@ Targets the `capture` handler (`02-memory-cli.md` §5.1). Each test runs against
 | `test_capture_path_is_inbox_slug` | The output path is exactly `knowledge/inbox/<slug(--title)>.md`. |
 | `test_capture_refuses_overwrite` | Calling `capture` twice with the same `--title` → second call returns **exit 1** and prints the colliding path to stderr; the original file is unchanged (`00 §4.2`). |
 | `test_capture_output_passes_verify` | The note produced by `capture` passes `verify` with **zero** violations (the §5.1 guarantee — capture's output is conformant by construction). This is the unit-level mirror of SC-3/SC-4. |
+| `test_capture_with_source_and_up_links` | Invoke `capture` with `--source "[[aois-deep-research-gpt]]"` and `--up "[[Some MOC]]"`; assert the written frontmatter contains `source:` and `up:` keys with quote-stripped wikilink values (via `parse_note`); assert the note still passes `verify`. Exercises the conditional optional-link branch in `_render_note` (`02 §3`). |
 
 ### 2.6 `verify` tests (SC-3, REQ-NFR-AGENT-01)
 
@@ -224,7 +259,8 @@ asserting (a) `verify` returns **exit 1**, and (b) the emitted violations includ
 | Test method | Note constructed | Expected `ViolationCode` / outcome | Exit |
 |---|---|---|---|
 | `test_verify_good_note_passes` | `GOOD_NOTE` in `inbox/memory-tiers.md` | none (zero violations) | 0 |
-| `test_verify_parse_error` | File with no frontmatter block | `PARSE_ERROR` (predicate #1) | 1 |
+| `test_verify_parse_error` | File with no frontmatter block (no leading `---`) | `PARSE_ERROR` (predicate #1 — source path c) | 1 |
+| `test_verify_malformed_fence_parse_error` | Opening `---` with no closing fence (unterminated block) | `PARSE_ERROR` (predicate #1 — source path b: `parse_error is not None`) | 1 |
 | `test_verify_missing_type` | Frontmatter omits `type` | `MISSING_TYPE` (#2) | 1 |
 | `test_verify_bad_type` | `type: journal` (not in `NoteType`) | `BAD_TYPE` (#2) | 1 |
 | `test_verify_missing_tags` | Frontmatter omits `tags` (or empty list) | `MISSING_TAGS` (#3) | 1 |
@@ -244,10 +280,14 @@ Notes on the assertions:
   the report has no frontmatter yet must **not** produce `PARSE_ERROR` (`00 §1.1`).
 - `test_verify_reports_all_violations` pins the "enumerate all violations" contract
   (`00 §7`, tech-spec §5.3) so a partial-report regression is caught.
+- `PARSE_ERROR` has three source paths in `verify_note` (`02 §5`): (a) `OSError` reading the
+  file; (b) `parse_error is not None` — malformed/unterminated block; (c) no leading `---` —
+  empty frontmatter. Tests cover paths (b) and (c). Path (a) (unreadable file) is out of
+  scope for this suite; a future test could point `verify` at a directory to trigger it.
 
 ### 2.7 `recall` tests (REQ-GLUE-01)
 
-Targets the `recall` handler (`02-memory-cli.md` §5.2). Tests seed the temp vault with a few
+Targets the `recall` handler (`02-memory-cli.md` §4). Tests seed the temp vault with a few
 notes across folders, then assert on which paths appear in stdout and on the exit code.
 
 | Test method | Asserts |
@@ -255,13 +295,16 @@ notes across folders, then assert on which paths appear in stdout and on the exi
 | `test_recall_matches_query_in_title` | `recall "tiers"` returns the note whose H1 is `Memory tiers` (substring match over title). |
 | `test_recall_matches_query_in_tags` | `recall "memory"` returns a note tagged `theme/memory` (match over tags). |
 | `test_recall_matches_query_in_body` | `recall "archival"` returns a note whose body contains "archival" (match over body). |
-| `test_recall_case_insensitive` | `recall "TIERS"` matches the same note (case-insensitive substring — `02 §5.2`). |
+| `test_recall_case_insensitive` | `recall "TIERS"` matches the same note (case-insensitive substring — `02 §4`). |
 | `test_recall_filter_by_tag` | `recall --tag status/seed` returns only seed-tagged notes. |
 | `test_recall_filter_by_type` | `recall --type concept` returns only `type: concept` notes. |
 | `test_recall_filter_by_status` | `recall --status stable` returns only `status/stable` notes. |
 | `test_recall_no_match_exit_zero` | A query that matches nothing → **exit 0** with a "no matches" note on **stderr** (no match is not an error — `00 §7`). |
 | `test_recall_skips_unparseable_note` | A malformed note in the vault is **skipped with a stderr warning**; the run still returns the other matches and exits 0 (does not abort — `00 §7`, tech-spec §7). |
 | `test_recall_walks_exempt_folders` | `recall` walks `sources/` and `maps/` too (`RECALL_FOLDERS`, `00 §6`), so a report body is findable even though `verify` exempts those folders. |
+| `test_recall_output_line_format` | A known vault note of `type: concept`, `status/seed`; assert each hit line matches `r".+  \[concept, status/seed\]"` (two-space separator, bracketed type+status). |
+| `test_recall_output_no_status_shows_question_mark` | A parseable note without a `status/*` tag; assert the output line ends `[concept, ?]` (the `?`-fallback when `_first_status` returns `None` — `02 §4`). |
+| `test_recall_output_path_is_repo_relative` | Set `AI_OS_REPO_ROOT` to the temp vault root (as in §2.2 setUp); run `recall` with a query matching one note; assert the output line's path is **repo-relative** (does not start with `/` or `~`). Exercises `_display_path` against `repo_root()` and fails loudly if `REPO_ROOT` is undefined or cached pre-override. |
 
 ### 2.8 Exit-code assertions (cross-cutting)
 
@@ -283,6 +326,13 @@ fixes its required shape and pass/fail predicate). SC-3 is the **agent-actionabl
 sample source, must produce a note that conforms with **zero deviations** in both path and
 required fields. The check **reuses the glue** (`tools/memory.py verify`) as the machine
 predicate rather than a separate harness (tech-spec §3.8).
+
+**Required sections for `meta/sc3-check.md`** (these five steps form the file's section floor):
+1. Setup
+2. Task
+3. Run (the predicate)
+4. Assert (path)
+5. Pass / fail predicate (fixed, normative)
 
 `meta/sc3-check.md` must document **exactly** these steps:
 
@@ -318,6 +368,18 @@ half of the PRD predicate. Because `verify` already checks `slug(H1) == filename
 folder↔status invariant, a passing `verify` on a note inside a lifecycle folder establishes both
 halves — but `meta/sc3-check.md` states the path assertion explicitly so the done-bar is
 self-contained and an evaluator never has to infer it.
+
+**Worked FAIL example** (include in `meta/sc3-check.md` to help evaluators distinguish tooling
+error from a real failure):
+
+> Agent produces `knowledge/notes/my-capture.md` with `tags: [capture, status/seed]` but no
+> `type:` field. Running `python3 tools/memory.py verify knowledge/notes/my-capture.md` prints:
+> ```
+> ✗ MISSING_TYPE — 'type' field absent or empty
+> ✗ FOLDER_STATUS — status/seed is not legal in notes/ (allowed: developing, stable, open)
+> ```
+> Exit code 1. Path assertion also fails — `inbox/` is the correct lifecycle folder for a fresh
+> capture, not `notes/`. Result: **FAIL** (≥1 violation + wrong folder).
 
 `meta/sc3-check.md` must also state that the check is **repeatable** (re-runnable against any
 agent-produced note) and that it adds **no new rules** — it only points at `AGENTS.md` /
@@ -368,6 +430,21 @@ temp vault.)
 
 ## 5. Coverage Targets (proportional)
 
+### 5.1 Document-level success criteria (SC-1, SC-2, SC-5, SC-6, SC-7)
+
+These five success criteria are structural/content checks, not exercised by `test_memory.py`.
+They are verified during the forge-5 authoring pass, not by the unit suite.
+
+| SC | Concrete check | Verified by | When | Pass predicate |
+|----|---------------|-------------|------|----------------|
+| SC-1 | Every architecture pillar doc has ≥1 rejected alternative + ≥1 citation | Human/agent reviewer | forge-5 authoring | Each pillar in `architecture/pillars/` has `## Alternatives Considered` (≥1 entry) and `## Sources` (≥1 citation) — see `04-architecture-definition.md` §3.2 |
+| SC-2 | Memory conventions usable by hand: capture and recall a real note following only written conventions | Human operator or agent | forge-5 smoke | Reproduce the §1.8 worked example from `03-knowledge-conventions.md` using only `knowledge/CONVENTIONS.md`; note passes `verify` and is findable via `recall`. Overlaps with SC-4 smoke run (§4 / §2.7 recall tests). |
+| SC-5 | Roadmap names the next forge feature with a one-paragraph scope sketch and gate fields | Human reviewer | forge-5 authoring | `meta/roadmap.md` Phase 1 gate block has all 6 fields (Name, Goal, Entry criteria, Exit criteria, Artifacts, Next-feature sketch) — see `05-meta-foundation-roadmap.md` §9.3 |
+| SC-6 | Reports relocated to `knowledge/sources/reports/`; seed notes moved to `meta/archive/` | Reviewer or `git log` | post-migration | `git mv` history confirms the moves; original paths no longer exist |
+| SC-7 | Foundation artifacts exist in single canonical homes | Reviewer | forge-5 authoring | Each artifact in `01-architecture-layout.md` §4.2 exists at the named path; existence check per §4.3 |
+
+These checks are **out of scope** for `test_memory.py`; passing the unit suite does not satisfy them.
+
 Coverage is expressed as **obligations**, not a percentage gate (REQ-NFR-NA-01 — no
 coverage-percentage gate, no CI in bootstrap; those are out of proportion for stage 0). The
 suite is complete when:
@@ -382,6 +459,10 @@ suite is complete when:
       violation vs. exempt).
 - [ ] **All four `slug()` normative vectors** asserted exactly (§2.4).
 - [ ] **Exit-code taxonomy** (`00 §7`: 0 / 1 / 2) asserted across subcommands (§2.8).
+- [ ] **Frontmatter parser** behaviors exercised: list parse, quote stripping, missing-block
+      vs. malformed-block both produce `parse_error` (§2.3).
+- [ ] **`recall` filters** exercised individually: each of `--tag`/`--type`/`--status` and at
+      least one query+filter combination (§2.7).
 
 The test command is recorded in `forge.config.json` (`python3 -m unittest tools.test_memory`)
 for a later CI phase; no CI is configured now.
@@ -435,6 +516,8 @@ persists past bootstrap (REQ-SPEC-01 layers on forge; it does not replace forge'
 - [ ] The four `slug()` normative vectors (`00 §4.1`) are asserted **exactly** (§2.4).
 - [ ] The SC-3 procedure is documented as the content contract for `meta/sc3-check.md`, with the
       fixed zero-violations + correct-path pass/fail predicate (§3).
+- [ ] `meta/sc3-check.md` **exists at that path** and contains the §3 procedure (sections:
+      Setup → Task → Run → Assert → Pass/fail predicate).
 - [ ] The SC-4 smoke sequence (`capture → recall → verify`, all exit 0) is documented and
       runnable on the Linux host with no install step (§4).
 - [ ] **No third-party test dependency** is introduced — stdlib `unittest`, `tempfile`,

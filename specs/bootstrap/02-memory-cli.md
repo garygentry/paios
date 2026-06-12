@@ -86,7 +86,7 @@ The names this module binds to (all defined normatively in `00` §6 / §6.1):
 |------|------|---------------|---------|
 | `NoteType` | `str, Enum` | §6 | `verify` (type-in-enum check) |
 | `SensitivityTier` | `str, Enum` | §6 | unused by glue (no `sensitivity:` field yet) |
-| `STATUS_TAGS` | `frozenset[str]` | §6 | `verify` (status-tag membership) |
+| `STATUS_TAGS` | `frozenset[str]` | §6 | documented constant, not consumed by glue (`verify` uses `t.startswith("status/")` prefix match) |
 | `FOLDER_STATUS` | `dict[str, frozenset[str]]` | §6 | `verify` (folder↔status invariant) |
 | `EXEMPT_FOLDERS` | `frozenset[str]` | §6 | `verify` (exempt skip) |
 | `RECALL_FOLDERS` | `tuple[str, ...]` | §6 | `recall` (walk set) |
@@ -570,6 +570,10 @@ recall [QUERY] [--tag TAG] [--type TYPE] [--status STATUS]
   and its first `status/*` tag). No matches → print `no matches` to **stderr**, exit `0`.
 - An **unparseable** note (`parse_error` set, or an `OSError` reading it) is **skipped** with
   a stderr warning; it does **not** abort the run (`00` §7).
+- **Exempt-folder asymmetry:** `recall` walks `sources/` and `maps/` and parses their files for
+  body-substring matching; a malformed frontmatter note in those folders is *skipped with a
+  warning*. `verify`, by contrast, never inspects exempt-folder frontmatter — the exemption is a
+  `verify`-only contract, not a `recall` filter (deliberate design).
 
 ```python
 def cmd_recall(args: argparse.Namespace) -> int:
@@ -720,7 +724,7 @@ def _display_path(abs_path: str) -> str:
         otherwise ``abs_path`` unchanged.
     """
     try:
-        return str(Path(abs_path).resolve().relative_to(REPO_ROOT))
+        return str(Path(abs_path).resolve().relative_to(repo_root()))
     except ValueError:
         return abs_path
 ```
@@ -916,6 +920,11 @@ def _lifecycle_folder(path: Path) -> str:
     is not under the vault root, the immediate parent directory name is used as a
     best effort (so a note passed by relative path still resolves its folder).
 
+    ``verify`` is contractually defined for notes inside ``knowledge/``; for paths
+    outside ``vault_root()``, folder classification is best-effort by parent-directory
+    name. The SC-3 procedure (``06-testing-strategy.md`` §3 step 4) requires the note
+    to be placed in a lifecycle folder, closing this gap for agent-produced captures.
+
     Args:
         path: The note path (absolute or relative).
 
@@ -1072,9 +1081,10 @@ if __name__ == "__main__":
 
 - **`00-core-definitions.md`** — the **only** spec dependency. This module binds to its
   data types (`NoteType`, `SensitivityTier`, `ParsedNote`, `Violation`, `VerifyResult`),
-  constants (`STATUS_TAGS`, `FOLDER_STATUS`, `EXEMPT_FOLDERS`, `RECALL_FOLDERS`), the
-  `slug()` algorithm (§4.1), the SC-3 predicate (§1.3), the `ViolationCode` set (§6.1), and
-  the exit-code taxonomy (§7). It does **not** redefine any of them.
+  constants (`FOLDER_STATUS`, `EXEMPT_FOLDERS`, `RECALL_FOLDERS`; `STATUS_TAGS` is declared
+  here but not consumed — `verify` uses `t.startswith("status/")` prefix matching rather
+  than set membership), the `slug()` algorithm (§4.1), the SC-3 predicate (§1.3), the
+  `ViolationCode` set (§6.1), and the exit-code taxonomy (§7). It does **not** redefine any.
 - **Runtime:** CPython 3 standard library only — `argparse`, `pathlib`, `re`, `datetime`,
   `sys`, `os`, `dataclasses`, `enum`. **No third-party packages** (no PyYAML), no
   `requirements.txt`, no venv. Python ≥ 3.8 (host: 3.10.12).

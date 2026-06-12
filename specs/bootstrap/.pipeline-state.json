@@ -1,7 +1,7 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-12T01:30:00Z",
+  "updatedAt": "2026-06-11T00:00:00Z",
   "pipelineStatus": "active",
   "currentStage": "forge-4-backlog",
   "notes": "forge-3-specs complete: 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2. Method: foundation-first (00 core-definitions = convention contract + memory.py internal types + ViolationCodes + SC-3 predicate; 01 layout + git-mv migration map) authored in-session, then 5 parallel writer subagents for 02 (memory CLI) / 03 (knowledge conventions + 4 normalized templates) / 04 (architecture overview + 5 pillar docs) / 05 (meta/* foundation + roadmap gates) / 06 (testing). Cross-validated: every REQ + all 7 SCs homed (no orphans). Reconciled a 02/06 inconsistency by adding an OPTIONAL AI_OS_REPO_ROOT env override to memory.py vault-root resolution (default stays script-relative -> REQ-GLUE-02 no-setup preserved) so temp-vault unit tests never touch real knowledge/. REQ-MAINT-01 given explicit home in 04 (linked deep-dives). Default next forge feature named in roadmap = build-plan item (2) local FTS5 recall. NOTE: specs are the authoring CONTRACT; the actual meta/*, architecture/*, CONVENTIONS.md, templates, memory.py are authored later (forge-5). Prior context: PRD v3 + tech-spec v2 folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / §6). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
@@ -65,6 +65,15 @@
         "specs/bootstrap/TRACEABILITY.md"
       ],
       "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2 }
+    },
+    "forge-verify-specs": {
+      "status": "findings-applied",
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-specs-2026-06-11.md",
+      "findingsCount": 27,
+      "verifiedAt": "2026-06-11T00:00:00Z",
+      "fixedAt": "2026-06-11T02:00:00Z",
+      "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2, "forge-3-specs": 1 },
+      "note": "5 parallel verifier agents (types/contracts, architecture/layout, cross-ref/traceability, testing strategy, integration). 42 checks executed. 27 findings: 2 errors, 7 gaps, 5 inconsistencies, 13 improvements. All 12 fix steps applied. User decisions: V-003 → folder READMEs never passed to verify (option b); V-010 → keep prefix matching, STATUS_TAGS documented-only (option b). Traceability script: valid=true, 0 uncovered reqs, 0 orphaned refs."
     },
     "forge-4-backlog": {
       "status": "pending"

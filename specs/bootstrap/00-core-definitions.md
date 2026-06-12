@@ -60,6 +60,12 @@ titles may contain spaces or emoji. `verify` reports `exempt` (exit 0) for any n
 an exempt folder rather than flagging violations. Because `capture` always writes into a
 lifecycle folder (`inbox/`), the SC-3 agent-capture check is never affected by exemption.
 
+**Folder READMEs** (`knowledge/inbox/README.md`, `knowledge/notes/README.md`,
+`knowledge/archive/README.md`) carry `tags: [folder-readme]` and no `type:` or `status/*`
+fields. They are **never passed to `verify`** — they are structural scaffold, not lifecycle
+notes. Running `verify` on a folder README would emit false violations; this is expected
+and irrelevant. The SC-3 CI check (`meta/sc3-check.md`) must not glob these files.
+
 ### 1.2 Term definitions used throughout this suite
 
 These terms are defined here once and used by all later docs. The user-facing glossary is
@@ -177,7 +183,7 @@ capture → inbox/ (status/seed)
         → distill: promote to notes/, bump status (developing → stable)
         → age: move to archive/ (status/archived)
 recall  → by hand: Obsidian tag/text search + MOC traversal + wikilink following
-        → automated: memory.py recall  (02-memory-cli.md §5.2)
+        → automated: memory.py recall  (02-memory-cli.md §4)
 ```
 
 The invariant is enforced by `verify` on lifecycle folders only (check #7 of §1.3).
@@ -274,11 +280,17 @@ class SensitivityTier(str, Enum):
     SECRET = "secret"
 
 
-# Closed status-tag set and the folder->allowed-status invariant (§3).
+# Closed status-tag set (§2.2) and the folder->allowed-status invariant (§3).
+# NOTE: STATUS_TAGS is a documented constant; tools/memory.py verify uses
+# t.startswith("status/") prefix matching rather than STATUS_TAGS membership
+# (open design — the prefix check is more permissive than the closed set).
 STATUS_TAGS: frozenset[str] = frozenset(
     {"status/seed", "status/developing", "status/stable", "status/open", "status/archived"}
 )
 
+# NOTE: The dict constant FOLDER_STATUS and the ViolationCode string "FOLDER_STATUS"
+# (§6.1) share a name but occupy different namespaces (one is the module-level dict;
+# the other is a string literal on Violation.code). The name collision is cosmetic only.
 FOLDER_STATUS: dict[str, frozenset[str]] = {
     "inbox": frozenset({"status/seed"}),
     "notes": frozenset({"status/developing", "status/stable", "status/open"}),
@@ -406,7 +418,7 @@ Each convention rule has exactly one canonical home; other docs **link**, never 
 | Rule | Canonical home | Restated (link-only) in |
 |------|----------------|--------------------------|
 | Frontmatter schema, tags, folder↔status, filename | `knowledge/CONVENTIONS.md` | `AGENTS.md`, this spec |
-| Sensitivity tiers + negative-memory floor | `meta/security-posture.md` | this spec §5 |
+| Sensitivity tiers + negative-memory floor | `meta/security-posture.md §5.1` (user-facing canonical) | this spec §5 (forge-internal normative mirror — must agree with `meta/security-posture.md`) |
 | Domain vocabulary | `meta/glossary.md` | all docs link |
 | SC-3 predicate (machine form) | `tools/memory.py verify` + this spec §1.3 | `meta/sc3-check.md` |
 

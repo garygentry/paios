@@ -15,12 +15,12 @@
 
 | REQ ID | Requirement | Section |
 |--------|-------------|---------|
-| REQ-MEM-01 | Memory model + capture→distill→recall lifecycle, hand-usable | 1.3, 1.5 |
+| REQ-MEM-01 | Memory model + capture→distill→recall lifecycle, hand-usable | 1.3, 1.4, 1.5 |
 | REQ-MEM-02 | Hand-usable conventions: folder schema, templates, tagging/linking, recall | 1, 2, 3 |
 | REQ-MEM-04 | Conventions serve all three domains, specialized to none | 1.6 |
 | REQ-SCAF-02 | Conventions written down; human + machine legible; stable paths | 1 |
 | REQ-SCAF-06 | Repo remains an Obsidian vault (wikilinks/templates keep working) | 2, 3 |
-| SC-2 | Memory conventions usable by hand today: capture + recall a real note | 1.5, 1.7 |
+| SC-2 | Memory conventions usable by hand today: capture + recall a real note | 1.7, 1.8 |
 
 ## knowledge/CONVENTIONS.md
 
@@ -122,7 +122,7 @@ capture → inbox/ (status/seed)
         → distill: promote to notes/, bump status (developing → stable)
         → age:     move to archive/ (status/archived)
 recall  → by hand:    Obsidian tag/text search + MOC traversal + wikilink following
-        → automated:  python3 tools/memory.py recall   (02-memory-cli.md §5.2)
+        → automated:  python3 tools/memory.py recall   (02-memory-cli.md §4)
 ```
 
 Prose requirements: *capture* lands a raw thought in `inbox/` as `status/seed` (by hand or via

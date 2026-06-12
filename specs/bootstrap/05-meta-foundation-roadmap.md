@@ -183,7 +183,9 @@ to the doc that elaborates it. Definitions are crisp and shared-vocabulary-grade
 | **forge feature** | A unit of work driven through the feature-forge pipeline (`forge-1-prd → …`); each future pillar/capability is framed as its own forge feature (`roadmap/roadmap.md`). |
 
 The glossary **may** add further terms (e.g., *pillar*, *operating model / runtime planes*,
-*negative memory*, *sensitivity tier*) but the eleven above are mandatory. Where a term has a
+*negative memory*, *sensitivity tier*) but the eleven above are mandatory. Note: the
+eleven mandatory terms expand PRD REQ-SCAF-07's `"RAG/GraphRAG"` pair into two separate
+entries (`RAG` and `GraphRAG`); all PRD-listed terms are covered. Where a term has a
 deeper canonical home (sensitivity tiers → `meta/security-posture.md`; convention rules →
 `knowledge/CONVENTIONS.md`), the glossary entry gives a short gloss **and links**, not a
 competing definition.
@@ -205,11 +207,11 @@ only — no enforcement is built in bootstrap** (PRD §6).
 Reproduce the tiers table **verbatim with `00-core-definitions.md` §5** (this doc is the
 user-facing canonical home; `00` §5 is the forge-internal normative mirror — they must agree):
 
-| Tier | Meaning |
-|------|---------|
-| `open` | Fine to send to any hosted model. |
-| `sensitive` | Personal/business; trusted frontier providers only; no retention/training. |
-| `secret` | Credentials/keys; never leaves the host; local-only — the **negative-memory floor** (REQ-MEM-05). |
+| Tier | `SensitivityTier` enum | Meaning |
+|------|------------------------|---------|
+| `open` | `SensitivityTier.OPEN` | Fine to send to any hosted model. |
+| `sensitive` | `SensitivityTier.SENSITIVE` | Personal/business; trusted frontier providers only; no retention/training. |
+| `secret` | `SensitivityTier.SECRET` | Credentials/keys; never leaves the host; local-only — the **negative-memory floor** (REQ-MEM-05). |
 
 State explicitly: the **`secret` tier IS the negative-memory floor** — the class of data that
 must never be persisted to the vault or sent to hosted models (secrets, credentials,
@@ -258,8 +260,10 @@ microVM via `[[aois-deep-research-claude]]` / `[[aois-deep-research-gemini]]`; c
 Profile (NIST.AI.600-1). (PRD §4.5 REQ-SEC-02 references.)
 
 **Substance floor.** The three-tier table (verbatim with `00` §5), the explicit
-negative-memory-floor statement, and **all seven threat categories** present with their
-acceptance question and at least the cited provenance. Verified in `06`.
+negative-memory-floor statement, **all seven threat categories** present with their
+acceptance question and at least the cited provenance, and the **three REQ-SEC-02 named
+references** (MCP spec URL `modelcontextprotocol.io`, MCP security best-practices URL, and
+`NIST.AI.600-1`) present in the provenance section. Verified in `06`.
 
 ---
 
@@ -540,11 +544,14 @@ phases, not walled off (REQ-ROAD-02). Verified in `06`.
 - [ ] **meta/glossary.md** is the single canonical vocabulary home and defines **all eleven**
       mandatory terms (§4); no other doc redefines a glossary term (one authoritative home).
 - [ ] **meta/security-posture.md** reproduces the three-tier table **verbatim with `00` §5**,
-      states the `secret` tier as the negative-memory floor (REQ-MEM-05), and records **all
-      seven** threat categories (§5.2) with provenance; notes a future `sensitivity:` field +
-      enforcement are roadmap, none now.
-- [ ] **meta/observability.md** lists **all seven** audit events, states the Markdown/JSONL
-      proportionality call, and the "planned, not enforced in bootstrap" disclaimer (§6).
+      states the `secret` tier as the negative-memory floor (REQ-MEM-05), records **all
+      seven** threat categories (§5.2) with provenance, and includes the **three REQ-SEC-02
+      named references** (MCP spec URL, MCP security best-practices URL, `NIST.AI.600-1`);
+      notes a future `sensitivity:` field + enforcement are roadmap, none now.
+- [ ] **meta/observability.md** lists exactly the **seven REQ-OBS-02 audit events from PRD §4.3**
+      (model, context, tools exposed, tool calls ran, files changed, memory read/written,
+      approvals requested/bypassed), states the Markdown/JSONL proportionality call, and the
+      "planned, not enforced in bootstrap" disclaimer (§6).
 - [ ] **meta/integration.md** documents the `~/.claude` seams (incl. "data flows INTO forge"
       and "agent memory vs vault schema do not merge"), the future source-of-truth path
       (documented only), the **four** precedence rules, and the **approval-boundaries table**

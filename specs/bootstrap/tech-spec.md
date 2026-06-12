@@ -474,7 +474,7 @@ indexing is deferred — §3.7.)
 ## 5. API Design — `tools/memory.py`
 
 Invocation: `python3 tools/memory.py <subcommand> [args]`. Stdlib only
-(`argparse`, `pathlib`, `re`, `datetime`, `sys`). Vault root resolved relative to the script
+(`argparse`, `datetime`, `os`, `re`, `sys`, `dataclasses`, `enum`, `pathlib`; plus `from __future__ import annotations`). Vault root resolved relative to the script
 (`<repo>/knowledge`). All commands exit `0` on success, non-zero on error (§7).
 
 ### 5.1 `capture` (REQ-GLUE-01)
@@ -636,8 +636,9 @@ drivers).
 
 ## 9. Dependencies
 
-- **Runtime:** CPython 3 standard library only (host: 3.10.12). Modules: `argparse`, `pathlib`,
-  `re`, `datetime`, `sys`, `os`. **No external packages**, no `requirements.txt`, no venv.
+- **Runtime:** CPython 3 standard library only (host: 3.10.12). Modules: `argparse`, `datetime`,
+  `os`, `re`, `sys`, `dataclasses`, `enum`, `pathlib` (plus `from __future__ import annotations`).
+  **No external packages**, no `requirements.txt`, no venv.
 - **Authoring/UX:** Obsidian (desktop) for reading/editing the vault; git for VCS.
 - **External (referenced, not depended on):** `~/.claude` skills/plugins, notably `graphify`
   (cited in the build plan, not invoked by bootstrap).

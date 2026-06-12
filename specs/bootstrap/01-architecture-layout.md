@@ -127,10 +127,12 @@ Names are already slug-clean so wikilinks `[[aois-deep-research-claude]]` resolv
 
 ### 2.3 Directory removals (after contents moved)
 
-Remove the emptied legacy dirs: `plans/`, `00-inbox/`, `01-sources/`,
-`02-notes/` (incl. its `architecture/`, `concepts/`, `questions/` subdirs), `03-maps/`,
-`04-vision/`. The `.gitkeep` placeholders inside them are dropped with the dirs (the new
-`knowledge/*` lifecycle dirs are seeded with `README.md` instead of `.gitkeep`).
+Remove the emptied legacy dirs: `plans/`, `00-inbox/`, `01-sources/` (including
+`01-sources/reports/` — the `.gitkeep` there is dropped; the reports themselves were
+moved to `knowledge/sources/reports/` in step 2), `02-notes/` (incl. its `architecture/`,
+`concepts/`, `questions/` subdirs), `03-maps/`, `04-vision/`. The `.gitkeep` placeholders
+inside them are dropped with the dirs (the new `knowledge/*` lifecycle dirs are seeded
+with `README.md` instead of `.gitkeep`).
 
 ### 2.4 Migration ordering (avoid clobbering)
 
@@ -140,8 +142,15 @@ Remove the emptied legacy dirs: `plans/`, `00-inbox/`, `01-sources/`,
    step, `03`).
 4. `git mv` seed notes + provenance files into `meta/archive/`.
 5. `git mv` + rewrite the two folder READMEs.
-6. Author all new artifacts (§4).
-7. Remove emptied legacy dirs (§2.3).
+6. Author new artifacts in dependency order:
+   a. `tools/memory.py` (spec `02`) — the executable glue; tests cannot run without it.
+   b. `knowledge/CONVENTIONS.md`, templates, `architecture/*`, `meta/*`, `AGENTS.md`,
+      `README.md` and folder READMEs (specs `03`/`04`/`05`) — human-facing artifacts;
+      SC-3 procedure cannot run without `AGENTS.md` + `CONVENTIONS.md`.
+   c. `tools/test_memory.py` (spec `06`) — runnable only after (a) exists.
+   d. SC-3 and SC-4 acceptance runs — only after both (a) and (b) are complete.
+7. Remove emptied legacy dirs (§2.3). Do **not** remove `assets/` — it is a retained
+   Obsidian attachment zone (§5), not a legacy dir, even though it holds only `.gitkeep`.
 8. Rewrite `README.md`.
 
 > **Invariant after migration:** `git status` shows only renames/additions (no deletions of
@@ -213,7 +222,7 @@ is the existence checklist for SC-7 and the verification pass (`06`).
 | `meta/observability.md` | `05` | REQ-OBS-02, SC-7 |
 | `meta/spec-addendum.md` | `05` | REQ-SPEC-01, SC-7 |
 | `meta/glossary.md` | `05` | REQ-SCAF-07, SC-7 |
-| `meta/sc3-check.md` | `06` | SC-3 |
+| `meta/sc3-check.md` | `06` | SC-3 | structure = `06 §3` steps 1–4 + fixed pass/fail predicate |
 | `tools/memory.py` | `02` | REQ-GLUE-01/02, SC-3, SC-4 |
 | `tools/test_memory.py` | `06` | testing |
 | `README.md` (rewrite) | `05` (human entry point) | REQ-SCAF-01 |

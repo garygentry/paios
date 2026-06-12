@@ -78,9 +78,11 @@
       "note": "Round-2 re-verify (after 27 findings applied). 5 parallel verifier agents. 38/38 checks executed. 8 findings after dedup: 2 errors (V-002 SC-5 gate fields/path, V-004 wrong section ref in 04), 2 gaps (V-006 empty-slug test missing, V-008 degenerate inputs unspecified), 1 inconsistency (V-001 sources/README.md absent from tech-spec tree), 3 improvements (V-003 public-API statement, V-005 TRACEABILITY.md SC-5 partial ref, V-007 graphify contract unnamed). All 7 fix steps applied. V-008 → Option A (full vault dump). Traceability script: valid=true, 0 uncovered reqs, 0 orphaned refs. Round-1 record: VERIFY-specs-2026-06-11.md."
     },
     "forge-4-backlog": {
-      "status": "in-progress",
+      "status": "complete",
       "version": 1,
       "startedAt": "2026-06-12T02:00:00Z",
+      "completedAt": "2026-06-12T02:30:00Z",
+      "commitHash": "7a5dc26",
       "artifacts": [
         "specs/bootstrap/backlog.json"
       ],

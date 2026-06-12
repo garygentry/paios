@@ -220,6 +220,11 @@ empty `frontmatter` with the whole file as `body` (the missing-frontmatter case 
 `PARSE_ERROR` in `verify` via predicate #1, and a no-frontmatter note in `recall`). This
 keeps the parser total and pushes the "is frontmatter required?" decision into `verify`.
 
+An **empty or whitespace-only file** (no frontmatter fence found) follows the same path:
+`parse_note` returns empty frontmatter + empty body with `parse_error=None`, then `verify`
+yields `PARSE_ERROR` (no frontmatter block) and `NO_H1` (no H1 heading). This is the expected
+behavior for stub files an agent may write before populating content.
+
 ```python
 def parse_note(path: Path) -> ParsedNote:
     """Parse one Markdown note's frontmatter and body (tech-spec §5.4).
@@ -561,7 +566,9 @@ recall [QUERY] [--tag TAG] [--type TYPE] [--status STATUS]
 ```
 
 - `QUERY` (positional, optional): case-insensitive substring; matched against H1 title, each
-  tag, and the body. Absent QUERY → no text filter (structured filters still apply).
+  tag, and the body. Absent QUERY → no text filter (structured filters still apply). `recall`
+  with neither QUERY nor any filter lists every parseable note in `RECALL_FOLDERS` (full dump);
+  an empty or absent lifecycle folder contributes no hits and is not an error.
 - `--tag TAG`: keep only notes whose `tags` contains `TAG` exactly.
 - `--type TYPE`: keep only notes whose `type` equals `TYPE`.
 - `--status STATUS`: keep only notes carrying that `status/*` tag (accepts either

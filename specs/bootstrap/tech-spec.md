@@ -60,6 +60,7 @@ ai-os/
 │   ├── archive/                    #   archival tier  (status/archived)
 │   ├── maps/                       #   MOCs / indexes (incl. Sources index)
 │   ├── sources/
+│   │   ├── README.md               #   rewritten for new layout
 │   │   └── reports/                #   the 3 research reports relocated (REQ-SCAF-04)
 │   └── templates/                  #   note templates (Source/Concept/Question/Capture)
 ├── roadmap/

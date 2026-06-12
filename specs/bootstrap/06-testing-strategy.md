@@ -246,6 +246,7 @@ Targets the `capture` handler (`02-memory-cli.md` §5.1). Each test runs against
 | `test_capture_writes_h1_equals_title` | The body's first H1 line is `# <--title>` and `slug(H1) == <filename without .md>`. |
 | `test_capture_path_is_inbox_slug` | The output path is exactly `knowledge/inbox/<slug(--title)>.md`. |
 | `test_capture_refuses_overwrite` | Calling `capture` twice with the same `--title` → second call returns **exit 1** and prints the colliding path to stderr; the original file is unchanged (`00 §4.2`). |
+| `test_capture_empty_slug_title_exit_1` | Invoke `capture` with `--title "???"` (produces empty slug via `slug()` → `""`); assert exit 1, error message on stderr naming the empty-slug cause, and no file written to `knowledge/inbox/` (`02` §3). |
 | `test_capture_output_passes_verify` | The note produced by `capture` passes `verify` with **zero** violations (the §5.1 guarantee — capture's output is conformant by construction). This is the unit-level mirror of SC-3/SC-4. |
 | `test_capture_with_source_and_up_links` | Invoke `capture` with `--source "[[aois-deep-research-gpt]]"` and `--up "[[Some MOC]]"`; assert the written frontmatter contains `source:` and `up:` keys with quote-stripped wikilink values (via `parse_note`); assert the note still passes `verify`. Exercises the conditional optional-link branch in `_render_note` (`02 §3`). |
 
@@ -269,6 +270,7 @@ asserting (a) `verify` returns **exit 1**, and (b) the emitted violations includ
 | `test_verify_no_h1` | Conformant frontmatter, **no** `# H1` line in body | `NO_H1` (#6) | 1 |
 | `test_verify_slug_mismatch` | H1 `# Memory tiers` but filename `wrong-name.md` | `SLUG_MISMATCH` (#6) | 1 |
 | `test_verify_folder_status` | `status/seed` note placed in `notes/` (illegal for that folder) | `FOLDER_STATUS` (#7) | 1 |
+| `test_verify_empty_file` | An empty file (0 bytes) in `inbox/empty-file.md`; assert exit 1, violations include `PARSE_ERROR` and `NO_H1` (no frontmatter fence → `PARSE_ERROR` via predicate #1; no H1 in empty body → `NO_H1`) (`02` §2, `00` §1.3). |  `PARSE_ERROR` + `NO_H1` | 1 |
 | `test_verify_exempt_folder` | A frontmatter-less report in `sources/` (and a spaced-title MOC in `maps/`) | reported `exempt`, no violations | 0 |
 | `test_verify_reports_all_violations` | A note that fails multiple checks at once | violations list contains **every** applicable code (verify enumerates all, not just the first — `00 §7`) | 1 |
 
@@ -305,6 +307,8 @@ notes across folders, then assert on which paths appear in stdout and on the exi
 | `test_recall_output_line_format` | A known vault note of `type: concept`, `status/seed`; assert each hit line matches `r".+  \[concept, status/seed\]"` (two-space separator, bracketed type+status). |
 | `test_recall_output_no_status_shows_question_mark` | A parseable note without a `status/*` tag; assert the output line ends `[concept, ?]` (the `?`-fallback when `_first_status` returns `None` — `02 §4`). |
 | `test_recall_output_path_is_repo_relative` | Set `AI_OS_REPO_ROOT` to the temp vault root (as in §2.2 setUp); run `recall` with a query matching one note; assert the output line's path is **repo-relative** (does not start with `/` or `~`). Exercises `_display_path` against `repo_root()` and fails loudly if `REPO_ROOT` is undefined or cached pre-override. |
+| `test_recall_no_args_lists_all` | Seed the temp vault with 2 notes in different lifecycle folders; invoke `recall` with no QUERY and no filters; assert **both** notes appear in stdout and exit 0 (full-dump behavior — `02` §4). |
+| `test_recall_empty_vault_exit_zero` | Temp vault with all lifecycle folders present but empty (no `.md` files); invoke `recall` with no args; assert exit 0 and `no matches` on stderr (empty vault is not an error — `02` §4). |
 
 ### 2.8 Exit-code assertions (cross-cutting)
 
@@ -439,7 +443,7 @@ They are verified during the forge-5 authoring pass, not by the unit suite.
 |----|---------------|-------------|------|----------------|
 | SC-1 | Every architecture pillar doc has ≥1 rejected alternative + ≥1 citation | Human/agent reviewer | forge-5 authoring | Each pillar in `architecture/pillars/` has `## Alternatives Considered` (≥1 entry) and `## Sources` (≥1 citation) — see `04-architecture-definition.md` §3.2 |
 | SC-2 | Memory conventions usable by hand: capture and recall a real note following only written conventions | Human operator or agent | forge-5 smoke | Reproduce the §1.8 worked example from `03-knowledge-conventions.md` using only `knowledge/CONVENTIONS.md`; note passes `verify` and is findable via `recall`. Overlaps with SC-4 smoke run (§4 / §2.7 recall tests). |
-| SC-5 | Roadmap names the next forge feature with a one-paragraph scope sketch and gate fields | Human reviewer | forge-5 authoring | `meta/roadmap.md` Phase 1 gate block has all 6 fields (Name, Goal, Entry criteria, Exit criteria, Artifacts, Next-feature sketch) — see `05-meta-foundation-roadmap.md` §9.3 |
+| SC-5 | Roadmap names the next forge feature with a one-paragraph scope sketch and gate fields | Human reviewer | forge-5 authoring | `roadmap/roadmap.md` Phase 1 gate block has all 6 fields (Entry prerequisites, Deliverable/runnable capability, Acceptance test, Security/trust review, Docs update required, Next phase unblocked when) — see `05-meta-foundation-roadmap.md` §9.2 (gate-field list) and §9.3 (next-feature sketch) |
 | SC-6 | Reports relocated to `knowledge/sources/reports/`; seed notes moved to `meta/archive/` | Reviewer or `git log` | post-migration | `git mv` history confirms the moves; original paths no longer exist |
 | SC-7 | Foundation artifacts exist in single canonical homes | Reviewer | forge-5 authoring | Each artifact in `01-architecture-layout.md` §4.2 exists at the named path; existence check per §4.3 |
 
@@ -454,9 +458,9 @@ suite is complete when:
 - [ ] **Every `ViolationCode`** in `00 §6.1` has a dedicated failing-case test that asserts the
       code is emitted (§2.6) — `PARSE_ERROR`, `MISSING_TYPE`, `BAD_TYPE`, `MISSING_TAGS`,
       `NO_STATUS_TAG`, `MISSING_CREATED`, `NO_H1`, `SLUG_MISMATCH`, `FOLDER_STATUS`.
-- [ ] **Happy + error path** for each subcommand: `capture` (writes vs. refuse-overwrite/missing
-      field), `recall` (match vs. no-match vs. unparseable-skip), `verify` (pass vs. each
-      violation vs. exempt).
+- [ ] **Happy + error path** for each subcommand: `capture` (writes vs. refuse-overwrite vs.
+      empty-slug), `recall` (match vs. no-match vs. unparseable-skip vs. no-args vs. empty-vault),
+      `verify` (pass vs. each violation vs. exempt vs. empty-file).
 - [ ] **All four `slug()` normative vectors** asserted exactly (§2.4).
 - [ ] **Exit-code taxonomy** (`00 §7`: 0 / 1 / 2) asserted across subcommands (§2.8).
 - [ ] **Frontmatter parser** behaviors exercised: list parse, quote stripping, missing-block

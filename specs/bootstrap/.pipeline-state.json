@@ -68,12 +68,12 @@
     },
     "forge-verify-specs": {
       "status": "findings-applied",
-      "findingsFile": "specs/bootstrap/.verification/VERIFY-specs-2026-06-11.md",
-      "findingsCount": 27,
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-specs-2026-06-11-r2.md",
+      "findingsCount": 8,
       "verifiedAt": "2026-06-11T00:00:00Z",
-      "fixedAt": "2026-06-11T02:00:00Z",
+      "fixedAt": "2026-06-11T00:00:00Z",
       "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2, "forge-3-specs": 1 },
-      "note": "5 parallel verifier agents (types/contracts, architecture/layout, cross-ref/traceability, testing strategy, integration). 42 checks executed. 27 findings: 2 errors, 7 gaps, 5 inconsistencies, 13 improvements. All 12 fix steps applied. User decisions: V-003 → folder READMEs never passed to verify (option b); V-010 → keep prefix matching, STATUS_TAGS documented-only (option b). Traceability script: valid=true, 0 uncovered reqs, 0 orphaned refs."
+      "note": "Round-2 re-verify (after 27 findings applied). 5 parallel verifier agents. 38/38 checks executed. 8 findings after dedup: 2 errors (V-002 SC-5 gate fields/path, V-004 wrong section ref in 04), 2 gaps (V-006 empty-slug test missing, V-008 degenerate inputs unspecified), 1 inconsistency (V-001 sources/README.md absent from tech-spec tree), 3 improvements (V-003 public-API statement, V-005 TRACEABILITY.md SC-5 partial ref, V-007 graphify contract unnamed). All 7 fix steps applied. V-008 → Option A (full vault dump). Traceability script: valid=true, 0 uncovered reqs, 0 orphaned refs. Round-1 record: VERIFY-specs-2026-06-11.md."
     },
     "forge-4-backlog": {
       "status": "pending"

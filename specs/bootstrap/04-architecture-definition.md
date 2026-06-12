@@ -269,7 +269,7 @@ sufficient here; the gated roadmap entry is authored in `roadmap/roadmap.md` (`0
 **Memory-eval GATE (REQ-MEM-05, cross-ref REQ-ROAD-03).** State explicitly: **no
 semantic/vector recall (build-plan item 3) is built until local text recall (item 2) ships
 with a small eval set** — expected results **and** failure examples — exercising the recall
-evaluation criteria above. This is also a **roadmap phase gate** (`05`, §3.13/REQ-ROAD-03);
+evaluation criteria above. This is also a **roadmap phase gate** (`05` §9.2/§9.3, REQ-ROAD-03);
 the pillar doc states the gate and cross-references the roadmap (`[[roadmap]]`).
 
 ### 4.2 `2-storage-retrieval.md` — Storage & Retrieval ("filesystem")

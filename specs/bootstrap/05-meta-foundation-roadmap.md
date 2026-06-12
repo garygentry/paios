@@ -322,7 +322,11 @@ by convention; it does **not** copy them in:
   `specs/`) — data flows **INTO** forge, not out. No import risk; documented for clarity.
 - **`graphify`**: can write into an Obsidian vault (`--obsidian`) and serve a graph over MCP
   (`--mcp`). Cited in the storage/retrieval **build plan** (`04`) as an existing tool to
-  leverage later — **not** wired up in bootstrap.
+  leverage later — **not** wired up in bootstrap. If later wired up, graphify reads the vault
+  under the `00-core-definitions.md` §1–§4 convention contract (frontmatter schema +
+  folder↔status lifecycle + exempt-folder boundary); it MUST honor the exempt-folder rule
+  (`sources/`, `maps/`) and the negative-memory floor (`secret`-tier data must never be
+  indexed or served over MCP).
 - **Per-project agent memory vs. the vault schema — DISTINCT LAYERS THAT DO NOT MERGE.**
   `~/.claude/projects/-home-gary-workspace-ai-os/memory/` and the in-repo
   `.claude/agent-memory/` (forge verifier) use a `name` / `description` / `metadata.type`

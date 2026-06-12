@@ -110,7 +110,7 @@
 | SC-2 | `03` | §1.7 (recall by hand), §1.8 (worked capture→recall example) |
 | SC-3 | `00`, `02`, `06` | `00` §1.3 (predicate), `02` §5 (verify), `06` §3 (procedure / `meta/sc3-check.md`) |
 | SC-4 | `02`, `06` | `02` §0.3/Verification (smoke), `06` §4 (capture→recall→verify, exit 0) |
-| SC-5 | `05` | §9.3 (next forge feature named + one-paragraph scope sketch) |
+| SC-5 | `05` | §9.2 (fixed gate block), §9.3 (next forge feature named + one-paragraph scope sketch) |
 | SC-6 | `01` | §2 (reports relocated + referenced; seed notes archived) |
 | SC-7 | `01`, `04`, `05` | `01` §4.3 (existence check), `04` §2.3 (operating model), `05` §1–§9 (meta/* homes) |
 

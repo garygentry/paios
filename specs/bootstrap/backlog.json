@@ -21,7 +21,7 @@
       "status": "pending",
       "completedAt": null,
       "dependsOn": [],
-      "notes": "Source of truth is spec 01 §2 (migration map) and §2.4 (ordering). Use `git mv` for every move so history is preserved (SC-6). The reports are untracked — add before mv. Do not touch the repo-level .claude/ (forge agent-memory) or specs/ (other than moving codex-prd-spec-feedback.md). This is the foundation item every other item builds on.",
+      "notes": "Source of truth is spec 01 §2 (migration map) and §2.4 (ordering). Use `git mv` for every move so history is preserved (SC-6). The reports are untracked — add before mv. Do not touch the repo-level .claude/ (forge agent-memory) or specs/ (other than moving codex-prd-spec-feedback.md). This is the foundation item every other item builds on. After step 3 moves the 3 templates out, legacy templates/ is empty; git does not track empty directories, so it disappears from version control automatically (it is intentionally NOT in the step-7 removal list and needs no explicit rm) — do not flag the empty templates/ dir as incomplete work.",
       "estimatedIterations": 1,
       "specReferences": ["specs/bootstrap/01-architecture-layout.md"]
     },
@@ -44,7 +44,7 @@
       "status": "pending",
       "completedAt": null,
       "dependsOn": ["001"],
-      "notes": "Spec 02 contains the full reference implementation — follow it closely; do not redefine the spec 00 types, reproduce them verbatim. The AI_OS_REPO_ROOT override (§0.3) is what lets the test suite (item 003) target a temp vault — implement it via functions, never a frozen module constant. SensitivityTier and STATUS_TAGS are declared but unused by the glue (verify uses t.startswith('status/') prefix matching). tools/ must be importable as a package root for `-m unittest tools.test_memory`.",
+      "notes": "Spec 02 contains the full reference implementation — follow it closely; do not redefine the spec 00 types, reproduce them verbatim. The AI_OS_REPO_ROOT override (§0.3) is what lets the test suite (item 003) target a temp vault — implement it via functions, never a frozen module constant. SensitivityTier and STATUS_TAGS are declared but unused by the glue (verify uses t.startswith('status/') prefix matching). tools/ must be importable as a package root for `-m unittest tools.test_memory`. The estimatedIterations:2 reflects the volume of reference code in spec 02, not multiple independent sub-deliverables — this is one cohesive single-file artifact; do not split it (splitting would create same-file contention).",
       "estimatedIterations": 2,
       "specReferences": ["specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
     },
@@ -66,7 +66,7 @@
       "status": "pending",
       "completedAt": null,
       "dependsOn": ["002"],
-      "notes": "Spec 06 §2 enumerates every test method and what it asserts — implement the full table. Assert on the stable Violation.code string, never on human-readable message text. test_verify_exempt_folder must confirm exemption short-circuits BEFORE field checks (a frontmatter-less report must NOT yield PARSE_ERROR). The canonical test command in forge.config.json is `python3 -m unittest tools.test_memory`.",
+      "notes": "Spec 06 §2 enumerates every test method and what it asserts — implement the full table. Assert on the stable Violation.code string, never on human-readable message text. test_verify_exempt_folder must confirm exemption short-circuits BEFORE field checks (a frontmatter-less report must NOT yield PARSE_ERROR). The canonical test command in forge.config.json is `python3 -m unittest tools.test_memory`. The estimatedIterations:2 reflects the volume of test methods in spec 06 §2, not multiple independent sub-deliverables — keep it as one cohesive file; do not split it.",
       "estimatedIterations": 2,
       "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
     },
@@ -100,7 +100,8 @@
         "All four files exist at knowledge/templates/: Source Note.md, Concept Note.md, Question Note.md, Capture Note.md",
         "Each template's frontmatter and section structure match spec 03 §2.1–§2.4",
         "Capture Note.md is newly created per §2.4",
-        "Each template uses {{title}} as its H1 and carries a conformant frontmatter core (type, tags incl. a status/* tag, created)"
+        "Each template uses {{title}} as its H1 and carries a conformant frontmatter core (type, tags incl. a status/* tag, created)",
+        "A note instantiated from Capture Note.md (with {{title}} resolved to a real title) passes `python3 tools/memory.py verify <path>` with zero violations (exit 0); the Source/Concept/Question templates carry {{title}} placeholders and are template scaffold — they are not themselves required to pass verify"
       ],
       "status": "pending",
       "completedAt": null,
@@ -447,14 +448,15 @@
         "`python3 -m unittest tools.test_memory` runs green",
         "The SC-4 three-command smoke (capture → recall → verify) all exit 0, and the smoke note is not left as an accidental artifact",
         "The SC-3 procedure passes (verify zero violations + correct convention-dictated path)",
+        "SC-2 hand-usability: following only knowledge/CONVENTIONS.md (no tooling), manually capture one note into the correct lifecycle folder with conformant frontmatter/H1/slug and locate it by hand (Obsidian tag/text search or MOC traversal); the resulting note passes `python3 tools/memory.py verify <path>` with zero violations as an independent cross-check",
         "The SC-7 existence check passes: every artifact in spec 01 §4.2 exists at its named path and the §4.3 structural checks hold"
       ],
       "status": "pending",
       "completedAt": null,
       "dependsOn": ["003", "005", "006", "009", "010", "011", "012", "013", "016", "017", "018", "020", "021", "022"],
-      "notes": "This is the final gate. It depends on the test suite (003), the SC-3 procedure doc (020), the roadmap (021), the README (022), and the remaining authored artifacts so the SC-7 existence checklist is complete. Items 002/004/007/008/014/015/019 are pulled in transitively via these deps. Spec 01 §4.2 is the existence checklist; spec 06 §4 is the smoke sequence.",
+      "notes": "This is the final gate. It depends on the test suite (003), the SC-3 procedure doc (020), the roadmap (021), the README (022), and the remaining authored artifacts so the SC-7 existence checklist is complete. Items 002/004/007/008/014/015/019 are pulled in transitively via these deps. Spec 01 §4.2 is the existence checklist; spec 06 §4 is the smoke sequence. Priority note: this P1 final gate intentionally depends on six P2 items (005/006/013/016/017/018) — they are required for the SC-7 existence check, so the P1-gate-on-P2-deps ordering is by design (an aggregating acceptance sink), not a priority error.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/01-architecture-layout.md"]
+      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/01-architecture-layout.md", "specs/bootstrap/03-knowledge-conventions.md"]
     }
   ]
 }

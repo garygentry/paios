@@ -1,10 +1,10 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-12T00:00:00Z",
+  "updatedAt": "2026-06-12T01:30:00Z",
   "pipelineStatus": "active",
-  "currentStage": "forge-3-specs",
-  "notes": "PRD v3 + tech-spec v2: folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / \u00a76). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Tech-spec: new \u00a73.11 operating model, \u00a73.12 future-spec addendum, \u00a73.13 roadmap gates, \u00a73.14 observability; pillar template gains ## Stability marker + per-pillar authoring rules; \u00a73.9 sensitivity expanded to security-posture (threat categories + approval boundaries); memory.py explicitly labeled replaceable bootstrap glue; meta/ scaffold docs added to layout+migration (spec-addendum, glossary, observability, security-posture supersedes sensitivity); traceability relies on forge's TRACEABILITY.md (no bespoke mechanism). Research grounding: GPT 'five runtime planes' + Claude OS analogy; routing dims, LongMemEval/DMR, indirect-injection/HITL all cited. The new meta/*.md docs are SPECIFIED here but authored later (forge-3/forge-5). Prior verifications (verify-prd, verify-tech) marked stale: both base artifacts changed; re-verify needed. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
+  "currentStage": "forge-4-backlog",
+  "notes": "forge-3-specs complete: 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2. Method: foundation-first (00 core-definitions = convention contract + memory.py internal types + ViolationCodes + SC-3 predicate; 01 layout + git-mv migration map) authored in-session, then 5 parallel writer subagents for 02 (memory CLI) / 03 (knowledge conventions + 4 normalized templates) / 04 (architecture overview + 5 pillar docs) / 05 (meta/* foundation + roadmap gates) / 06 (testing). Cross-validated: every REQ + all 7 SCs homed (no orphans). Reconciled a 02/06 inconsistency by adding an OPTIONAL AI_OS_REPO_ROOT env override to memory.py vault-root resolution (default stays script-relative -> REQ-GLUE-02 no-setup preserved) so temp-vault unit tests never touch real knowledge/. REQ-MAINT-01 given explicit home in 04 (linked deep-dives). Default next forge feature named in roadmap = build-plan item (2) local FTS5 recall. NOTE: specs are the authoring CONTRACT; the actual meta/*, architecture/*, CONVENTIONS.md, templates, memory.py are authored later (forge-5). Prior context: PRD v3 + tech-spec v2 folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / §6). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
   "stages": {
     "forge-1-prd": {
       "status": "complete",
@@ -49,7 +49,21 @@
       "note": "Round 2 re-verify of tech-spec v2 vs PRD v3. 17/17 checks, 12 pass 4 fail. Clean bidirectional traceability of all new reqs. Findings: V-001/V-004/V-005 latent template/lifecycle issues (forge-5 normalization), V-002 plans/ no longer empty (introduced), V-003 .gitkeep/02-notes migration completeness, V-006 glossary lacks §3 decision. Round-1 record: VERIFY-tech-2026-06-11.md (1f9028f)."
     },
     "forge-3-specs": {
-      "status": "pending"
+      "status": "complete",
+      "version": 1,
+      "startedAt": "2026-06-12T00:30:00Z",
+      "completedAt": "2026-06-12T01:30:00Z",
+      "artifacts": [
+        "specs/bootstrap/00-core-definitions.md",
+        "specs/bootstrap/01-architecture-layout.md",
+        "specs/bootstrap/02-memory-cli.md",
+        "specs/bootstrap/03-knowledge-conventions.md",
+        "specs/bootstrap/04-architecture-definition.md",
+        "specs/bootstrap/05-meta-foundation-roadmap.md",
+        "specs/bootstrap/06-testing-strategy.md",
+        "specs/bootstrap/TRACEABILITY.md"
+      ],
+      "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2 }
     },
     "forge-4-backlog": {
       "status": "pending"

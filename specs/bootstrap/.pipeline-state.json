@@ -1,10 +1,11 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-11T00:00:00Z",
+  "updatedAt": "2026-06-12T02:30:00Z",
   "pipelineStatus": "active",
-  "currentStage": "forge-4-backlog",
-  "notes": "forge-3-specs complete: 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2. Method: foundation-first (00 core-definitions = convention contract + memory.py internal types + ViolationCodes + SC-3 predicate; 01 layout + git-mv migration map) authored in-session, then 5 parallel writer subagents for 02 (memory CLI) / 03 (knowledge conventions + 4 normalized templates) / 04 (architecture overview + 5 pillar docs) / 05 (meta/* foundation + roadmap gates) / 06 (testing). Cross-validated: every REQ + all 7 SCs homed (no orphans). Reconciled a 02/06 inconsistency by adding an OPTIONAL AI_OS_REPO_ROOT env override to memory.py vault-root resolution (default stays script-relative -> REQ-GLUE-02 no-setup preserved) so temp-vault unit tests never touch real knowledge/. REQ-MAINT-01 given explicit home in 04 (linked deep-dives). Default next forge feature named in roadmap = build-plan item (2) local FTS5 recall. NOTE: specs are the authoring CONTRACT; the actual meta/*, architecture/*, CONVENTIONS.md, templates, memory.py are authored later (forge-5). Prior context: PRD v3 + tech-spec v2 folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / §6). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
+  "currentStage": "forge-5-loop",
+  "notes": "forge-4-backlog complete: backlog.json authored with 23 items (18 chore/docs, 1 feature=tools/memory.py, 2 test=test_memory.py+final acceptance, 2 P-tiers: 18 P1 / 5 P2) from specs 00-06, dependency-ordered foundation-first. Root = 001 repo-migration (git mv, history-preserving, moves-only); 007 overview fans out to 5 pillar docs (008-012); 019 AGENTS depends on canonical homes 004/014/015; 023 final-acceptance is the sink (SC-3/SC-4 runs + SC-7 existence check). Longest dependency chain depth 6 (001->007->008->021->022->023). No agentDelegation (parallel work already split into independent items; same-file items would conflict). rauf 0.3.0 backlog validate: valid=true, 0 findings (ran clean even pre-install). PRIOR (forge-3-specs): 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2; foundation-first; every REQ + all 7 SCs homed; OPTIONAL AI_OS_REPO_ROOT env override added to memory.py for temp-vault tests; next forge feature = local FTS5 recall. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
+  "_priorNotes": "forge-3-specs complete: 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2. Method: foundation-first (00 core-definitions = convention contract + memory.py internal types + ViolationCodes + SC-3 predicate; 01 layout + git-mv migration map) authored in-session, then 5 parallel writer subagents for 02 (memory CLI) / 03 (knowledge conventions + 4 normalized templates) / 04 (architecture overview + 5 pillar docs) / 05 (meta/* foundation + roadmap gates) / 06 (testing). Cross-validated: every REQ + all 7 SCs homed (no orphans). Reconciled a 02/06 inconsistency by adding an OPTIONAL AI_OS_REPO_ROOT env override to memory.py vault-root resolution (default stays script-relative -> REQ-GLUE-02 no-setup preserved) so temp-vault unit tests never touch real knowledge/. REQ-MAINT-01 given explicit home in 04 (linked deep-dives). Default next forge feature named in roadmap = build-plan item (2) local FTS5 recall. NOTE: specs are the authoring CONTRACT; the actual meta/*, architecture/*, CONVENTIONS.md, templates, memory.py are authored later (forge-5). Prior context: PRD v3 + tech-spec v2 folded in external (codex) foundation feedback as definition/contract/scaffold additions only (no implementation, preserves C-6 / §6). New PRD requirements: REQ-DEF-07 (operating model), REQ-DEF-08 (routing policy dimensions), REQ-SCAF-07 (glossary), REQ-MEM-05 (memory quality/eval + negative memory + recall eval-gate), REQ-SPEC-01 (thin future-spec addendum layered on feature-forge), REQ-ROAD-03 (roadmap phase gates), REQ-INT-03 (~/.claude precedence + approval boundaries), REQ-SEC-02 (minimum threat model) + amended REQ-SEC-01, REQ-OBS-02 (observability/audit), REQ-MAINT-03 (stable-vs-volatile + research aging), REQ-UX-01 (human operator UX) + operator user story; amended SC-5, added SC-7. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
   "stages": {
     "forge-1-prd": {
       "status": "complete",
@@ -77,7 +78,17 @@
       "note": "Round-2 re-verify (after 27 findings applied). 5 parallel verifier agents. 38/38 checks executed. 8 findings after dedup: 2 errors (V-002 SC-5 gate fields/path, V-004 wrong section ref in 04), 2 gaps (V-006 empty-slug test missing, V-008 degenerate inputs unspecified), 1 inconsistency (V-001 sources/README.md absent from tech-spec tree), 3 improvements (V-003 public-API statement, V-005 TRACEABILITY.md SC-5 partial ref, V-007 graphify contract unnamed). All 7 fix steps applied. V-008 → Option A (full vault dump). Traceability script: valid=true, 0 uncovered reqs, 0 orphaned refs. Round-1 record: VERIFY-specs-2026-06-11.md."
     },
     "forge-4-backlog": {
-      "status": "pending"
+      "status": "in-progress",
+      "version": 1,
+      "startedAt": "2026-06-12T02:00:00Z",
+      "artifacts": [
+        "specs/bootstrap/backlog.json"
+      ],
+      "basedOnVersions": {
+        "forge-1-prd": 3,
+        "forge-2-tech": 2,
+        "forge-3-specs": 1
+      }
     },
     "forge-5-loop": {
       "status": "pending"

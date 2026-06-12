@@ -1,0 +1,460 @@
+{
+  "project": "ai-os — bootstrap",
+  "description": "Stage-0 bootstrap of PAI-OS: reorganize the repo from a numbered-folder layout into a substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/), author the opinionated architecture definition + memory-layer conventions, ship one stdlib-only capture/recall/verify glue script with tests, and write the meta foundation + phased roadmap. Built foundation-first per the forge implementation specs (specs/bootstrap/00–06). Each item runs in a fresh loop context and is self-contained.",
+  "items": [
+    {
+      "id": "001",
+      "type": "chore",
+      "priority": 1,
+      "title": "Migrate repo to the substrate layout (git mv, history-preserving)",
+      "description": "Reorganize the repo from the legacy numbered-folder layout into the substrate layout per spec 01 §1–§2. This item performs MOVES ONLY — do NOT rewrite any moved file's content (later items handle rewrites).\n\n1. Create the target directories: architecture/, architecture/pillars/, roadmap/, tools/, meta/, meta/archive/, knowledge/inbox/, knowledge/notes/, knowledge/archive/, knowledge/maps/, knowledge/sources/, knowledge/sources/reports/, knowledge/templates/.\n2. The 3 research reports are currently UNTRACKED — `git add` them first, then `git mv` 01-sources/reports/aois-deep-research-claude.md, -gemini.md, -gpt.md → knowledge/sources/reports/ (names are already slug-clean).\n3. `git mv` the templates: templates/Source Note.md, templates/Concept Note.md, templates/Question Note.md → knowledge/templates/ (normalization happens in a later item, not here).\n4. `git mv` the two folder READMEs: 01-sources/README.md → knowledge/sources/README.md; 00-inbox/README.md → knowledge/inbox/README.md.\n5. `git mv` the seed notes (preserve history, do NOT delete): 02-notes/concepts/What is an AI OS.md, 03-maps/AI-OS — Master MOC.md, 04-vision/Vision — One Pager.md → meta/archive/.\n6. `git mv` provenance files: plans/review-specs-bootstrap-codex-prd-spec-fe-squishy-teapot.md → meta/archive/; specs/bootstrap/codex-prd-spec-feedback.md → meta/archive/.\n7. Drop the .gitkeep placeholders inside emptied legacy dirs, then remove the now-empty legacy dirs: plans/, 00-inbox/, 01-sources/ (incl. reports/), 02-notes/ (incl. architecture/, concepts/, questions/), 03-maps/, 04-vision/.\n8. RETAIN assets/.gitkeep in place (Obsidian attachment zone — not a legacy dir). Leave forge.config.json, .gitignore, and specs/ untouched.\n\nFollow the ordering in spec 01 §2.4 to avoid clobbering. After this item the new tree exists but most new content files do not yet (they are authored in later items).",
+      "acceptanceCriteria": [
+        "All target directories from step 1 exist on disk",
+        "knowledge/sources/reports/ contains the 3 aois-deep-research-{claude,gemini,gpt}.md reports (now tracked)",
+        "knowledge/templates/ contains Source Note.md, Concept Note.md, Question Note.md (moved, not yet normalized)",
+        "knowledge/inbox/README.md and knowledge/sources/README.md exist (moved from legacy paths)",
+        "meta/archive/ contains the 3 seed notes and the 2 provenance files",
+        "Legacy dirs plans/, 00-inbox/, 01-sources/, 02-notes/, 03-maps/, 04-vision/ no longer exist",
+        "assets/.gitkeep is retained at the repo root",
+        "`git status` shows renames/additions only — no content deletions (seed notes archived, not deleted)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Source of truth is spec 01 §2 (migration map) and §2.4 (ordering). Use `git mv` for every move so history is preserved (SC-6). The reports are untracked — add before mv. Do not touch the repo-level .claude/ (forge agent-memory) or specs/ (other than moving codex-prd-spec-feedback.md). This is the foundation item every other item builds on.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/01-architecture-layout.md"]
+    },
+    {
+      "id": "002",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement tools/memory.py (capture/recall/verify, stdlib-only)",
+      "description": "Author the one executable artifact: tools/memory.py — a single-file, Python-3-standard-library-only CLI with three subcommands (capture, recall, verify), per spec 02. It binds to spec 00 §6–§7: inline the data types/constants VERBATIM from spec 00 §6 (NoteType + SensitivityTier str-Enums, STATUS_TAGS, FOLDER_STATUS, EXEMPT_FOLDERS={sources,maps}, RECALL_FOLDERS=(inbox,notes,archive,sources,maps), the ParsedNote/Violation/VerifyResult frozen dataclasses) into this single file (no internal package to import from).\n\nImplement, following spec 02's reference code:\n- repo_root()/vault_root()/inbox_dir() resolving the vault relative to the script, honoring the OPTIONAL AI_OS_REPO_ROOT env override (§0.3). Every subcommand resolves paths through these functions (no cached module-level constant).\n- slug(title): lowercase → replace each run of non-alphanumerics with a single '-' → strip leading/trailing '-' (spec 00 §4.1).\n- parse_note(path) + helpers: a hand-rolled flat frontmatter reader (NO PyYAML). No leading '---' → empty frontmatter, whole file as body, parse_error=None. Opening '---' with no closing fence → parse_error set. `tags: [a, b]` → list[str]; strip surrounding quotes from scalars. extract_h1(body) returns the first ATX H1.\n- cmd_capture: build required core (type, created=datetime.date.today().isoformat(), tags = user --tags + type tag + auto status/seed, de-duped order-preserving), NO title: field, --title becomes the H1, write to knowledge/inbox/<slug>.md. Empty slug → stderr + exit 1. Target exists → refuse overwrite, print colliding path, exit 1. Optional --source/--up written as quoted wikilink lines.\n- cmd_recall: walk RECALL_FOLDERS, parse each note, apply --tag/--type/--status filters (status accepts 'seed' or 'status/seed'), then case-insensitive substring QUERY over title+tags+body. Print one `path  [type, status]` line per hit (repo-relative path; '?' fallback for missing type/status). Skip unparseable/unreadable notes with a stderr warning. No matches → 'no matches' on stderr. Always exit 0.\n- cmd_verify: exempt sources/ and maps/ notes (print 'exempt', exit 0). Otherwise run the 7-check SC-3 predicate (spec 00 §1.3), emit a ✓/✗ line per check in fixed order, each ✗ carrying its ViolationCode (PARSE_ERROR/MISSING_TYPE/BAD_TYPE/MISSING_TAGS/NO_STATUS_TAG/MISSING_CREATED/NO_H1/SLUG_MISMATCH/FOLDER_STATUS). Enumerate ALL violations (no short-circuit). Exit 1 if any, else 0.\n- argparse wiring: subparsers capture/recall/verify; --type uses choices bound to NoteType values (invalid type → argparse exit 2). main(argv) dispatches and returns the exit code; `if __name__ == '__main__': sys.exit(main())`. The module must import with NO side effects so tests can `import memory`.\n\nImports allowed: argparse, datetime, os, re, sys, dataclasses, enum, pathlib, __future__ only. No third-party import.",
+      "acceptanceCriteria": [
+        "tools/memory.py exists and `python3 -m py_compile tools/memory.py` succeeds",
+        "`python3 tools/memory.py --help` lists exactly the capture, recall, and verify subcommands",
+        "`grep -E '^(import|from)' tools/memory.py` shows only stdlib modules (argparse, datetime, os, re, sys, dataclasses, enum, pathlib, __future__) — no yaml / no third-party import",
+        "slug() returns memory-tiers, rag-vs-graphrag, what-is-an-ai-os, leading-trailing for the four spec 00 §4.1 vectors",
+        "capture writes knowledge/inbox/<slug>.md with type/created(=today)/tags(incl status/seed), no title: field, H1==--title; a second capture of the same title refuses to overwrite and exits 1; an empty-slug title exits 1",
+        "verify on a capture-produced note prints nine ✓ lines and exits 0; each of the 9 ViolationCodes can be triggered by a crafted note and is printed on its ✗ line; verify on a sources/ or maps/ note prints 'exempt' and exits 0",
+        "recall matches case-insensitively over title+tags+body, --tag/--type/--status filter exactly, no-match exits 0 with 'no matches' on stderr, and an unparseable note is skipped with a stderr warning",
+        "An invalid --type value exits 2 (argparse), not 1"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 02 contains the full reference implementation — follow it closely; do not redefine the spec 00 types, reproduce them verbatim. The AI_OS_REPO_ROOT override (§0.3) is what lets the test suite (item 003) target a temp vault — implement it via functions, never a frozen module constant. SensitivityTier and STATUS_TAGS are declared but unused by the glue (verify uses t.startswith('status/') prefix matching). tools/ must be importable as a package root for `-m unittest tools.test_memory`.",
+      "estimatedIterations": 2,
+      "specReferences": ["specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
+    },
+    {
+      "id": "003",
+      "type": "test",
+      "priority": 1,
+      "title": "Implement tools/test_memory.py stdlib unittest suite",
+      "description": "Author tools/test_memory.py — a stdlib `unittest` suite (NO pytest, no third-party runner) covering every public function of tools/memory.py, per spec 06 §2. The file imports the module under test as a sibling (`import memory`) and ends with `unittest.main()` so it runs both via `python3 -m unittest tools.test_memory` and `python3 tools/test_memory.py`.\n\nProvide a VaultTestCase base (spec 06 §2.2): setUp builds a tempfile.TemporaryDirectory with knowledge/{inbox,notes,archive,sources,maps}/ and sets os.environ['AI_OS_REPO_ROOT'] to it; tearDown restores the previous value and cleans up. A write_note(folder, filename, text) helper drops a raw note. Include the GOOD_NOTE fixture and a mutate_good_note(drop, set_, body) factory for the per-violation tests. NO test may write into the real knowledge/ tree.\n\nCover (spec 06 §2.3–§2.8):\n- Parser: flat key:value scalars, `tags: [..]` list parse, quoted-value stripping, missing-block → parse_error, malformed/unterminated block → parse_error, body-after-frontmatter.\n- slug(): one test asserting the four spec 00 §4.1 normative vectors exactly.\n- capture: required core written; auto status/seed even with no --tags; no title: field; H1==--title and slug(H1)==filename; output path is knowledge/inbox/<slug>.md; refuse-overwrite → exit 1 + colliding path; empty-slug title → exit 1 + no file; capture output passes verify with zero violations; --source/--up produce quote-stripped wikilink frontmatter.\n- verify: good note passes (exit 0); ONE test per ViolationCode (PARSE_ERROR, MISSING_TYPE, BAD_TYPE, MISSING_TAGS, NO_STATUS_TAG, MISSING_CREATED, NO_H1, SLUG_MISMATCH, FOLDER_STATUS) asserting exit 1 and that the stable code string is present; empty-file → PARSE_ERROR + NO_H1; malformed-fence → PARSE_ERROR; exempt-folder report/MOC → 'exempt' with no violations; reports-all-violations (multiple failures enumerated, not short-circuited).\n- recall: query matches in title / tags / body; case-insensitive; filter by --tag / --type / --status; no-match → exit 0 + 'no matches' on stderr; skips unparseable note with warning but still exits 0; walks exempt folders (sources/maps); output line format `.+  \\[type, status\\]`; '?' fallback for a statusless note; repo-relative output path; no-args lists all notes; empty vault → exit 0.\n- exit codes: a test invoking the CLI with a bad/missing argument asserts SystemExit with code 2.\n\nInvoke handlers directly with parsed args, capturing stdout/stderr via io.StringIO + contextlib.redirect_*. Date assertions must evaluate datetime.date.today().isoformat() in the test body (no hard-coded date literal, no date mocking).",
+      "acceptanceCriteria": [
+        "tools/test_memory.py exists and uses only stdlib (unittest, tempfile, pathlib, os, io, contextlib) — no pytest / no third-party import",
+        "`python3 -m unittest tools.test_memory` runs green",
+        "`python3 tools/test_memory.py` (direct run) also runs green",
+        "Each of the 9 ViolationCodes from spec 00 §6.1 has a dedicated failing-case test asserting that code string",
+        "The four slug() normative vectors are asserted exactly",
+        "Each subcommand has happy-path and error-path tests; exit codes 0/1/2 are asserted per the spec 00 §7 taxonomy",
+        "Tests run against a temp vault via AI_OS_REPO_ROOT; no test writes into the real knowledge/ tree"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "Spec 06 §2 enumerates every test method and what it asserts — implement the full table. Assert on the stable Violation.code string, never on human-readable message text. test_verify_exempt_folder must confirm exemption short-circuits BEFORE field checks (a frontmatter-less report must NOT yield PARSE_ERROR). The canonical test command in forge.config.json is `python3 -m unittest tools.test_memory`.",
+      "estimatedIterations": 2,
+      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
+    },
+    {
+      "id": "004",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author knowledge/CONVENTIONS.md (canonical memory contract)",
+      "description": "Author knowledge/CONVENTIONS.md — the single canonical home for the memory-layer rules (spec 00 §8), following the required section outline in spec 03 §1.0. It must agree verbatim-in-meaning with the normative contract in spec 00; do not contradict or re-derive it differently.\n\nRequired sections (spec 03 §1.1–§1.9):\n1. Frontmatter schema — the required core (type, tags, created) + optional fields (up, source, source-url, source-kind, author, date-published, date-ingested, raw-file); title is the H1, NOT a frontmatter field.\n2. Tag taxonomy — closed type set (source/concept/question/capture; legacy moc/vision/folder-readme), closed status set (status/seed, status/developing, status/stable, status/open, status/archived), open theme/* set.\n3. Folders & the folder↔status invariant — inbox/⇒status/seed; notes/⇒developing|stable|open; archive/⇒archived; sources/ and maps/ exempt (not checked).\n4. The capture → distill → recall lifecycle.\n5. Filename = identity / slug rule (slug(H1)+'.md'; no id: field; no-overwrite).\n6. Domain neutrality (REQ-MEM-04) — no field/type/folder/status is domain-specific; domain expressed only via theme/* tags; list ≥1 example theme per domain (e.g. theme/agents for coding, theme/work, theme/personal).\n7. Recall by hand (SC-2) — Obsidian tag/text search + MOC traversal + wikilink following.\n8. A worked capture→recall example reproducible by hand (SC-2, spec 03 §1.8).\n9. Sensitivity & negative memory — brief; link to meta/security-posture.md as the canonical home (do not redefine the tiers here).\n\nWrite plain Markdown that renders in Obsidian.",
+      "acceptanceCriteria": [
+        "knowledge/CONVENTIONS.md exists with all required sections from spec 03 §1.0",
+        "The frontmatter schema, tag taxonomy, folder↔status invariant, and slug/filename rule match spec 00 (no contradictions)",
+        "Domain neutrality is stated with ≥1 example theme/* tag per domain (coding, work, personal)",
+        "A worked capture→recall example is present and reproducible by hand following only this doc",
+        "The sensitivity section links to meta/security-posture.md as canonical rather than redefining the tiers"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "This is the canonical home; AGENTS.md (item 019) will summarize and link here. Keep one authoritative home per rule (REQ-NFR-AGENT-01). Spec 03 §1 gives the section-by-section content; spec 00 is the normative reference the wording must match in meaning.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md", "specs/bootstrap/00-core-definitions.md"]
+    },
+    {
+      "id": "005",
+      "type": "chore",
+      "priority": 2,
+      "title": "Normalize the 3 note templates + author Capture Note.md",
+      "description": "Normalize the three git-mv'd templates and add the new Capture template, per spec 03 §2. All four live in knowledge/templates/ and use {{title}} placeholders; their frontmatter must conform to the convention contract so notes derived from them pass `tools/memory.py verify`.\n\n1. knowledge/templates/Source Note.md — normalize to spec 03 §2.1 (frontmatter + sections: What it is, Key claims / takeaways, Pulled into notes, Quotes worth keeping, My reaction).\n2. knowledge/templates/Concept Note.md — normalize to §2.2 (Idea, Why it matters, Related).\n3. knowledge/templates/Question Note.md — normalize to §2.3 (The question, Why it's open / what makes it hard, Current best thinking, Related).\n4. knowledge/templates/Capture Note.md — NEW, per §2.4 (already-conformant minimal capture template backing the glue).\n\nEach template's frontmatter carries the correct type, a tags list with the type tag + appropriate status/* (and example theme/*), and created. The H1 is `# {{title}}`.",
+      "acceptanceCriteria": [
+        "All four files exist at knowledge/templates/: Source Note.md, Concept Note.md, Question Note.md, Capture Note.md",
+        "Each template's frontmatter and section structure match spec 03 §2.1–§2.4",
+        "Capture Note.md is newly created per §2.4",
+        "Each template uses {{title}} as its H1 and carries a conformant frontmatter core (type, tags incl. a status/* tag, created)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "The Source/Concept/Question templates were moved by item 001 (history preserved); this item rewrites their content to the normalized schema. The Capture template is the one that backs `memory.py capture`. Keep frontmatter consistent with knowledge/CONVENTIONS.md (item 004).",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md"]
+    },
+    {
+      "id": "006",
+      "type": "chore",
+      "priority": 2,
+      "title": "Author the 4 knowledge folder READMEs",
+      "description": "Author the four lifecycle/source folder READMEs per spec 03 §3. Each carries `tags: [folder-readme]` and NO type:/status:* fields — they are structural scaffold, never passed to `verify`.\n\n1. knowledge/inbox/README.md — rewrite the moved file: working tier (status/seed), what belongs here, how capture lands notes here (spec 03 §3.1).\n2. knowledge/notes/README.md — NEW seed: durable tier (status/developing → status/stable → status/open), the distill step (§3.2).\n3. knowledge/archive/README.md — NEW seed: archival tier (status/archived) (§3.3).\n4. knowledge/sources/README.md — rewrite the moved file for the new layout: raw research & source notes, how to add a source, the reports/ subfolder (§3.4).",
+      "acceptanceCriteria": [
+        "All four README files exist at the named knowledge/ paths",
+        "inbox/README.md and sources/README.md are rewrites reflecting the new layout; notes/README.md and archive/README.md are new seeds",
+        "Each README carries tags: [folder-readme] and no type:/status:* fields",
+        "Content matches spec 03 §3.1–§3.4 (tier purpose, lifecycle role)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "These READMEs must not be treated as lifecycle notes — the SC-3 check (meta/sc3-check.md) and verify must not glob them (spec 00 §1.1). inbox/ and sources/ READMEs were moved by item 001; rewrite their bodies here.",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md"]
+    },
+    {
+      "id": "007",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/overview.md (master overview)",
+      "description": "Author architecture/overview.md — the master architecture overview, per spec 04 §2. This is the source of truth the five per-pillar docs bind to. Required sections:\n1. `## What PAI-OS Is / Is Not` — the opinionated is/is-not framing with 3 comparators (REQ-DEF-03, §2.1).\n2. `## The Five Pillars` — a summary table naming all five pillars (Memory/Context, Storage & Retrieval, Orchestration & Harness, Model Routing, Deployment & Interface) and pointing at architecture/pillars/{1-memory,2-storage-retrieval,3-orchestration,4-model-routing,5-deployment-interface}.md (REQ-DEF-02, §2.2).\n3. `## Operating Model` — planes + authority/data flow (REQ-DEF-07, SC-7, §2.3).\n4. `## Sources` — grounding [[wikilink]] citations (§2.4).\n\nWrite plain Markdown; this is a committal, opinionated definition (not a survey).",
+      "acceptanceCriteria": [
+        "architecture/overview.md exists with all four sections (What PAI-OS Is / Is Not, The Five Pillars, Operating Model, Sources)",
+        "The Five Pillars table names all 5 pillars and the names/links match the pillar doc filenames",
+        "The Operating Model section is present (SC-7)",
+        "The Is/Is-Not section includes the 3 comparators per spec 04 §2.1"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "The 5-pillar table here is canonical — pillar items 008–012 must stay consistent with it. Spec 04 §2 gives the per-section contract. Cite the relocated research reports in ## Sources (REQ-DEF-05).",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "008",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/pillars/1-memory.md (deepest pillar + Build Plan)",
+      "description": "Author architecture/pillars/1-memory.md — the Memory / Context pillar, the DEEPEST pillar doc, per spec 04 §4.1 using the fixed pillar template (spec 04 §3). Required sections: `## Decision` (committal, opinionated — REQ-DEF-01), `## Why` (rationale sufficient to revisit later — REQ-MAINT-02), `## Alternatives Considered` (≥1 credible rejected alternative + why rejected — SC-1), `## Constraints Honored` (which C-n/posture this satisfies — REQ-DEF-04), `## Stability` (per-claim stable principle vs volatile detail — REQ-MAINT-03), `## Sources` (≥1 [[wikilink]] to a grounding report — REQ-DEF-05, SC-1), `## Open Questions`, and `## Build Plan` (MEMORY PILLAR ONLY — ordered deferred automation, REQ-MEM-03).\n\nThe `## Build Plan` lists the ordered deferred automation for the memory layer and names the next forge feature = local full-text recall (SQLite FTS5). Satisfy the SC-1 floor: at least one rejected alternative and at least one citation.",
+      "acceptanceCriteria": [
+        "architecture/pillars/1-memory.md exists with all fixed-template sections including ## Build Plan",
+        "## Alternatives Considered has ≥1 credible rejected alternative with a reason (SC-1)",
+        "## Sources has ≥1 [[wikilink]] citation to a grounding report (SC-1)",
+        "## Build Plan is an ordered list of deferred automation and names local FTS5 recall as the next forge feature"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "This is the deepest pillar and the only one with a ## Build Plan (REQ-MEM-03). The next-forge-feature named here (local FTS5 recall) must match the roadmap's Phase 1 (item 021). Spec 04 §4.1 gives the memory-specific content; §3 gives the template.",
+      "estimatedIterations": 2,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "009",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/pillars/2-storage-retrieval.md",
+      "description": "Author architecture/pillars/2-storage-retrieval.md — the Storage & Retrieval pillar (\"filesystem\"), per spec 04 §4.2 using the fixed pillar template (spec 04 §3). Required sections: ## Decision, ## Why, ## Alternatives Considered (≥1 rejected alt + why), ## Constraints Honored, ## Stability, ## Sources (≥1 [[wikilink]] citation), ## Open Questions. Make a committal, opinionated decision grounded in the research reports. Satisfy the SC-1 floor (≥1 rejected alternative + ≥1 citation).",
+      "acceptanceCriteria": [
+        "architecture/pillars/2-storage-retrieval.md exists with all fixed-template sections",
+        "## Alternatives Considered has ≥1 rejected alternative with a reason (SC-1)",
+        "## Sources has ≥1 [[wikilink]] citation (SC-1)",
+        "The Decision is consistent with the Five Pillars table in architecture/overview.md"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "Spec 04 §4.2 gives the storage/retrieval-specific authoring rules; §3 is the template. Stay consistent with the overview's pillar table.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "010",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/pillars/3-orchestration.md",
+      "description": "Author architecture/pillars/3-orchestration.md — the Orchestration & Harness pillar (\"kernel\"), per spec 04 §4.3 using the fixed pillar template (spec 04 §3). Required sections: ## Decision, ## Why, ## Alternatives Considered (≥1 rejected alt + why), ## Constraints Honored (name C-3 integrate-not-absorb for the ~/.claude ecosystem), ## Stability, ## Sources (≥1 [[wikilink]] citation), ## Open Questions. Satisfy the SC-1 floor (≥1 rejected alternative + ≥1 citation).",
+      "acceptanceCriteria": [
+        "architecture/pillars/3-orchestration.md exists with all fixed-template sections",
+        "## Constraints Honored names C-3 (integrate, not absorb)",
+        "## Alternatives Considered has ≥1 rejected alternative with a reason (SC-1)",
+        "## Sources has ≥1 [[wikilink]] citation (SC-1)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "Spec 04 §4.3 gives the orchestration-specific rules; §3 is the template. The C-3 integration boundary is detailed in meta/integration.md (item 015) — reference it, don't redefine it.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "011",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/pillars/4-model-routing.md",
+      "description": "Author architecture/pillars/4-model-routing.md — the Model Routing pillar (\"CPU\"), per spec 04 §4.4 using the fixed pillar template (spec 04 §3). Required sections: ## Decision, ## Why, ## Alternatives Considered (≥1 rejected alt + why), ## Constraints Honored (name C-1 cloud-first frontier default), ## Stability, ## Sources (≥1 [[wikilink]] citation), ## Open Questions. Include the routing policy dimensions (REQ-DEF-08) — the dimensions along which routing decisions are made (the concrete table may be deferred). Satisfy the SC-1 floor (≥1 rejected alternative + ≥1 citation).",
+      "acceptanceCriteria": [
+        "architecture/pillars/4-model-routing.md exists with all fixed-template sections",
+        "The routing policy dimensions (REQ-DEF-08) are named",
+        "## Constraints Honored names C-1 (cloud-first frontier default)",
+        "## Alternatives Considered has ≥1 rejected alternative and ## Sources has ≥1 [[wikilink]] citation (SC-1)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "Spec 04 §4.4 gives the routing-specific rules incl. the policy dimensions; §3 is the template. C-1 (cloud-first) is the binding constraint here.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "012",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author architecture/pillars/5-deployment-interface.md",
+      "description": "Author architecture/pillars/5-deployment-interface.md — the Deployment & Interface pillar, per spec 04 §4.5 using the fixed pillar template (spec 04 §3). Required sections: ## Decision, ## Why, ## Alternatives Considered (≥1 rejected alt + why), ## Constraints Honored (name C-2: Linux host / Windows desktop / phone), ## Stability, ## Sources (≥1 [[wikilink]] citation), ## Open Questions. Include the Given/When/Then human-operator UX criteria (REQ-UX-01). Satisfy the SC-1 floor (≥1 rejected alternative + ≥1 citation).",
+      "acceptanceCriteria": [
+        "architecture/pillars/5-deployment-interface.md exists with all fixed-template sections",
+        "Given/When/Then operator UX criteria (REQ-UX-01) are present",
+        "## Constraints Honored names C-2 (Linux host / Windows desktop / phone)",
+        "## Alternatives Considered has ≥1 rejected alternative and ## Sources has ≥1 [[wikilink]] citation (SC-1)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "Spec 04 §4.5 gives the deployment-specific rules incl. the operator Given/When/Then; §3 is the template. C-2 (portability across host/desktop/phone) is the binding constraint.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "013",
+      "type": "chore",
+      "priority": 2,
+      "title": "Author knowledge/maps/Sources.md MOC",
+      "description": "Author knowledge/maps/Sources.md — the Sources Map-of-Content (MOC) that indexes the three relocated research reports, per spec 04 §6.1. Link each report via an Obsidian [[wikilink]]: [[aois-deep-research-claude]], [[aois-deep-research-gemini]], [[aois-deep-research-gpt]] (the reports now live at knowledge/sources/reports/). Follow the required MOC shape in spec 04 §6.1 (REQ-SCAF-04, REQ-DEF-05, SC-6). This file lives in an exempt folder (maps/) so it is not subject to verify.",
+      "acceptanceCriteria": [
+        "knowledge/maps/Sources.md exists",
+        "It links all three relocated reports via [[wikilinks]] that resolve by note name",
+        "Its structure matches the required MOC shape in spec 04 §6.1"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "The reports were moved into knowledge/sources/reports/ by item 001; their slug-clean names make the wikilinks resolve. maps/ is exempt from verify (spec 00 §1.1), so spaced/legacy titles are fine.",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+    },
+    {
+      "id": "014",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author meta/security-posture.md (sensitivity tiers + threat model)",
+      "description": "Author meta/security-posture.md — the CANONICAL user-facing home for the data-sensitivity posture, per spec 05 §5. It must agree with the normative mirror in spec 00 §5.\n1. The three sensitivity tiers (spec 05 §5.1, OQ-4, REQ-SEC-01): open (OPEN — any hosted model), sensitive (SENSITIVE — trusted frontier providers only, no retention/training), secret (SECRET — never leaves the host, local-only).\n2. The negative-memory floor (REQ-MEM-05): the secret tier IS the class of data that must never be persisted to the vault or sent to hosted models (secrets, credentials, transient chat, sensitive personal data).\n3. The minimum threat model (spec 05 §5.2, REQ-SEC-02): 7 threat categories.\nState clearly that this is POSTURE ONLY — no enforcement in bootstrap; no sensitivity: frontmatter field exists yet (that is roadmap work).",
+      "acceptanceCriteria": [
+        "meta/security-posture.md exists",
+        "It defines the three sensitivity tiers (open/sensitive/secret) matching spec 00 §5",
+        "It states the secret tier as the negative-memory floor (REQ-MEM-05)",
+        "It includes the minimum threat model with 7 categories (REQ-SEC-02)",
+        "It states the posture is documented-only (no enforcement in bootstrap)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "This is the canonical home for the tiers; spec 00 §5 and knowledge/CONVENTIONS.md (item 004) link here rather than redefine. AGENTS.md (item 019) references the approval/sensitivity posture from here. Keep the tier definitions identical in meaning to spec 00 §5.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md", "specs/bootstrap/00-core-definitions.md"]
+    },
+    {
+      "id": "015",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author meta/integration.md (~/.claude seam + precedence + approval)",
+      "description": "Author meta/integration.md — the authored ~/.claude integration boundary, per spec 05 §7.\n1. The ~/.claude seam — integrate, not absorb (REQ-INT-01, C-3): no config is moved into the repo; data flows into forge (operates on specs/), not out; graphify cited as a future tool, not wired up (§7.1).\n2. Future source-of-truth path (REQ-INT-02): the path this may take later; no migration now (§7.2).\n3. Precedence / ownership model (REQ-INT-03, §7.3): how the repo's conventions relate to and take precedence with the global ~/.claude config.\n4. Approval boundaries (REQ-INT-03, §7.4): what actions require human approval vs. are autonomous.",
+      "acceptanceCriteria": [
+        "meta/integration.md exists",
+        "It documents the ~/.claude seam as integrate-not-absorb (REQ-INT-01, C-3)",
+        "It describes the precedence/ownership model (REQ-INT-03 §7.3)",
+        "It states the approval boundaries (REQ-INT-03 §7.4)",
+        "It notes the future source-of-truth path without performing any migration now (REQ-INT-02)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 05 §7 gives the four subsections. AGENTS.md (item 019) links here for the approval boundaries. The orchestration pillar (item 010) references C-3 but this doc is its canonical home.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "016",
+      "type": "chore",
+      "priority": 2,
+      "title": "Author meta/glossary.md (11 mandatory domain terms)",
+      "description": "Author meta/glossary.md — the recurring domain vocabulary, per spec 05 §4 (REQ-SCAF-07, REQ-NFR-AGENT-01). Define the 11 mandatory terms listed in spec 05 §4, each with a concise canonical definition. This is the one authoritative home for domain vocabulary; other docs link here.",
+      "acceptanceCriteria": [
+        "meta/glossary.md exists",
+        "It defines all 11 mandatory terms from spec 05 §4",
+        "Each term has a concise canonical definition"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 05 §4 enumerates the 11 mandatory terms — include every one. Keep definitions consistent with how the terms are used in the architecture and convention docs.",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "017",
+      "type": "chore",
+      "priority": 2,
+      "title": "Author meta/observability.md (planned audit stance)",
+      "description": "Author meta/observability.md — the lightweight planned audit/observability stance, per spec 05 §6 (REQ-OBS-02). Describe the 7 audit events the system plans to record. This is POSTURE/PLAN only — no implementation in bootstrap; it documents what would be audited and why, deferring the mechanism to a future phase.",
+      "acceptanceCriteria": [
+        "meta/observability.md exists",
+        "It describes the 7 planned audit events from spec 05 §6",
+        "It is explicitly a planned stance (no implementation in bootstrap)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 05 §6 lists the 7 events. This is the SC-7 home for the observability posture; keep it lightweight and forward-looking.",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "018",
+      "type": "chore",
+      "priority": 2,
+      "title": "Author meta/spec-addendum.md (future-spec contract on forge)",
+      "description": "Author meta/spec-addendum.md — the project's future implementation-spec contract layered on feature-forge, per spec 05 §8 (REQ-SPEC-01). Describe the 4 forge-complementary additions that future pillar specs should follow. It must point future specs at forge's EXISTING traceability mechanism (TRACEABILITY.md + per-doc Requirement Coverage tables + validate-traceability.py) rather than minting a new one — the no-parallel-mechanism discipline persists past bootstrap.",
+      "acceptanceCriteria": [
+        "meta/spec-addendum.md exists",
+        "It documents the 4 forge-complementary additions from spec 05 §8",
+        "It points future specs at forge's existing traceability rather than a new mechanism (REQ-SPEC-01)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 05 §8 gives the 4 additions. This addendum complements, not replaces, feature-forge. It is the SC-7 home for the future-spec contract.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "019",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author AGENTS.md (canonical first-read) + CLAUDE.md stub",
+      "description": "Author the two repo-root agent entry points, per spec 05 §1–§2 and spec 01 §3.\n1. AGENTS.md — the CANONICAL first-read conventions entry, vendor-neutral. It (a) summarizes and LINKS to knowledge/CONVENTIONS.md for the full memory contract, (b) reproduces the stable-paths table from spec 01 §3 (first-read conventions, full conventions, capture/recall, durable notes, templates, glossary, sensitivity posture, architecture decisions, roadmap), and (c) states the approval boundaries, linking meta/integration.md and meta/security-posture.md. It restates rules verbatim-in-meaning and NEVER redefines them (REQ-NFR-AGENT-01: one authoritative home, others link).\n2. CLAUDE.md — a 2-line stub: 'This is a PAI-OS repo; conventions live in AGENTS.md — read it first.' It only redirects; it defines no rule. (Distinct from the global ~/.claude/CLAUDE.md, which is unaffected.)",
+      "acceptanceCriteria": [
+        "AGENTS.md exists at the repo root and links to knowledge/CONVENTIONS.md as the full memory contract",
+        "AGENTS.md includes the stable-paths table from spec 01 §3",
+        "AGENTS.md states the approval boundaries, linking meta/integration.md and meta/security-posture.md",
+        "AGENTS.md restates rules by linking to their canonical homes (does not redefine any rule)",
+        "CLAUDE.md exists at the repo root as a short stub pointing to AGENTS.md"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["004", "014", "015"],
+      "notes": "Depends on the canonical homes existing so the links resolve: CONVENTIONS.md (004), security-posture.md (014), integration.md (015). REQ-NFR-AGENT-01 is the governing rule — summarize and link, never duplicate-define. The SC-3 procedure (item 020) gives a fresh agent ONLY AGENTS.md, so it must be a sufficient entry point to the conventions.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md", "specs/bootstrap/01-architecture-layout.md"]
+    },
+    {
+      "id": "020",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author meta/sc3-check.md (SC-3 acceptance procedure)",
+      "description": "Author meta/sc3-check.md — the SC-3 agent-actionable done-bar procedure, per spec 06 §3. Required sections (the file's section floor): Setup, Task, Run (the predicate), Assert (path), Pass/fail predicate (fixed, normative).\n- Setup: start a fresh agent given ONLY AGENTS.md + one sample source to capture (content/text, not a pre-formatted note).\n- Task: instruct the agent to capture the sample as a new note following ONLY the written conventions (by hand into the correct lifecycle folder, or via `python3 tools/memory.py capture …`), with no extra prompting about field names/tags/slug/folder.\n- Run: `python3 tools/memory.py verify <path-to-the-agent's-note>`.\n- Assert path: confirm the note lives in a lifecycle folder (knowledge/inbox/ for a fresh capture) and filename == slug(H1)+'.md'.\n- Pass/fail predicate (fixed): PASS iff verify reports zero violations (exit 0) AND the path matches the convention-dictated path; FAIL if ≥1 violation (exit 1) or the note is at a path the conventions don't dictate.\nInclude the worked FAIL example from spec 06 §3 (a note missing type: in the wrong folder). State that the check is repeatable and adds NO new rules — it only points at AGENTS.md / knowledge/CONVENTIONS.md and at `tools/memory.py verify`.",
+      "acceptanceCriteria": [
+        "meta/sc3-check.md exists with the five sections: Setup, Task, Run, Assert (path), Pass/fail predicate",
+        "The pass/fail predicate is the fixed normative form (zero violations + correct path)",
+        "It includes the worked FAIL example",
+        "It reuses `tools/memory.py verify` as the predicate and adds no new rules (points at AGENTS.md / CONVENTIONS.md as canonical)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002", "004", "019"],
+      "notes": "Depends on memory.py (002, the verify predicate), CONVENTIONS.md (004), and AGENTS.md (019, the only doc the fresh agent is given). This is the content contract from spec 06 §3 — keep the predicate identical to spec 00 §1.3. The SC-3 check must not glob folder READMEs (folder-readme tagged scaffold).",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/06-testing-strategy.md"]
+    },
+    {
+      "id": "021",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author roadmap/roadmap.md (phased plan + gate blocks + SC-5)",
+      "description": "Author roadmap/roadmap.md — the phased pillar-by-pillar plan, per spec 05 §9.\n1. Structure (§9.1): bootstrap is stage 0; each subsequent phase is a future forge feature (REQ-ROAD-01); deferred items are future phases, not walled off (REQ-ROAD-02).\n2. The FIXED 6-field gate block per phase (§9.2, REQ-ROAD-03 — every field a verifiable statement): Entry prerequisites, Deliverable / runnable capability, Acceptance test, Security / trust review, Docs update required, Next phase unblocked when.\n3. Phase 1 (§9.3, SC-5): name the next forge feature = local full-text recall (SQLite FTS5) with a one-paragraph scope sketch, plus the fully-filled 6-field gate block.",
+      "acceptanceCriteria": [
+        "roadmap/roadmap.md exists with a phased plan (bootstrap = stage 0, each phase a future forge feature)",
+        "Every phase has the fixed 6-field gate block (Entry prerequisites, Deliverable, Acceptance test, Security/trust review, Docs update required, Next phase unblocked when)",
+        "Phase 1 names the next forge feature (local FTS5 recall) with a one-paragraph scope sketch (SC-5)",
+        "Deferred items appear as future phases rather than being dropped (REQ-ROAD-02)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["008"],
+      "notes": "The next forge feature named here (local FTS5 recall) must match the ## Build Plan in architecture/pillars/1-memory.md (item 008). Spec 05 §9.2 fixes the 6 gate fields; §9.3 gives the worked Phase 1 gate + scope sketch (SC-5).",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "022",
+      "type": "chore",
+      "priority": 1,
+      "title": "Rewrite README.md (human entry point)",
+      "description": "Rewrite README.md at the repo root — the human entry point for the reorganized repo, per spec 05 §3 (REQ-SCAF-01). It should orient a human to the substrate layout and point at the key entry points: AGENTS.md (agent/convention first-read), architecture/overview.md (what PAI-OS is), knowledge/CONVENTIONS.md (memory conventions), roadmap/roadmap.md (where it's going), and tools/memory.py (the capture/recall/verify glue, with the one-command smoke usage). Replace the old README content entirely.",
+      "acceptanceCriteria": [
+        "README.md is rewritten to describe the substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/)",
+        "It links AGENTS.md, architecture/overview.md, knowledge/CONVENTIONS.md, roadmap/roadmap.md, and tools/memory.py",
+        "It includes the tools/memory.py usage (capture → recall → verify)",
+        "No stale references to the old numbered-folder layout remain"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007", "019", "021"],
+      "notes": "Written late so the links it points at already exist (architecture overview 007, AGENTS.md 019, roadmap 021). Spec 05 §3 gives the README contract. This is the human counterpart to AGENTS.md (the agent entry point).",
+      "estimatedIterations": 1,
+      "model": "claude-sonnet-4-6",
+      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+    },
+    {
+      "id": "023",
+      "type": "test",
+      "priority": 1,
+      "title": "Final acceptance: SC-3 / SC-4 runs + SC-7 existence check",
+      "description": "Run the bootstrap acceptance gates and confirm the foundation is complete (spec 01 §2.4 step 6d, spec 06 §3–§4).\n1. Unit suite: `python3 -m unittest tools.test_memory` runs GREEN (and `python3 tools/test_memory.py` direct run is green).\n2. SC-4 smoke (spec 06 §4) on the Linux host, all three exiting 0: `python3 tools/memory.py capture --type capture --title \"Smoke test note\" --tags theme/memory \"body\"` → `python3 tools/memory.py recall \"smoke\"` (lists the note) → `python3 tools/memory.py verify knowledge/inbox/smoke-test-note.md` (zero violations). Then either remove the smoke note or keep it deliberately — do NOT leave it as an accidental artifact.\n3. SC-3 procedure (meta/sc3-check.md): follow the documented procedure against an agent-produced note and confirm the fixed pass predicate (zero violations + correct path).\n4. SC-7 existence/structure check (spec 01 §4.2–§4.3): confirm every authored artifact exists at its named path, and the structural checks pass — the Operating Model section in architecture/overview.md; meta/spec-addendum.md; meta/glossary.md; meta/security-posture.md (threat categories present); meta/observability.md.\nReport the results of each gate.",
+      "acceptanceCriteria": [
+        "`python3 -m unittest tools.test_memory` runs green",
+        "The SC-4 three-command smoke (capture → recall → verify) all exit 0, and the smoke note is not left as an accidental artifact",
+        "The SC-3 procedure passes (verify zero violations + correct convention-dictated path)",
+        "The SC-7 existence check passes: every artifact in spec 01 §4.2 exists at its named path and the §4.3 structural checks hold"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003", "005", "006", "009", "010", "011", "012", "013", "016", "017", "018", "020", "021", "022"],
+      "notes": "This is the final gate. It depends on the test suite (003), the SC-3 procedure doc (020), the roadmap (021), the README (022), and the remaining authored artifacts so the SC-7 existence checklist is complete. Items 002/004/007/008/014/015/019 are pulled in transitively via these deps. Spec 01 §4.2 is the existence checklist; spec 06 §4 is the smoke sequence.",
+      "estimatedIterations": 1,
+      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/01-architecture-layout.md"]
+    }
+  ]
+}

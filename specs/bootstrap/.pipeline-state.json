@@ -98,6 +98,7 @@
       "findingsCount": 7,
       "verifiedAt": "2026-06-11T00:00:00Z",
       "fixedAt": "2026-06-11T00:00:00Z",
+      "commitHash": "cfdc46a",
       "basedOnVersions": { "forge-1-prd": 3, "forge-2-tech": 2, "forge-3-specs": 1, "forge-4-backlog": 1 },
       "note": "4 parallel verifier agents over disjoint CHECK slices; 25/25 checks executed. rauf backlog validate: valid=true, 0 findings. 7 findings after dedup: 2 gaps (V-001 SC-2 has no verifying AC, V-003 empty legacy templates/ dir unowned), 2 inconsistencies (V-002 six B19 priority inversions on P1 gate 023 depending on P2 items 005/006/013/016/017/018, V-005 notes mis-state distribution: actual 17 P1/6 P2, types 20 chore/1 feature/2 test, no docs type), 3 improvements (V-004 item 005 verify-passes AC, V-006 multi-iteration estimate note, V-007 document dependsOn/specReferences as project-mandatory). 0 errors. Schema fully clean (6/6); dependency graph is a valid DAG, single root 001, single sink 023, max depth 6. V-002 and V-003 need user decisions before fix. APPLIED: all 7 findings resolved (V-002 accept+annotate, V-003 clarifying-note-only per user; V-007 no-op). Post-fix rauf validate clean; counts confirmed 20 chore/1 feature/2 test, 17 P1/6 P2."
     },

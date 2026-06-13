@@ -550,8 +550,8 @@
         "SC-2 hand-usability: following only knowledge/CONVENTIONS.md (no tooling), manually capture one note into the correct lifecycle folder with conformant frontmatter/H1/slug and locate it by hand (Obsidian tag/text search or MOC traversal); the resulting note passes `python3 tools/memory.py verify <path>` with zero violations as an independent cross-check",
         "The SC-7 existence check passes: every artifact in spec 01 §4.2 exists at its named path and the §4.3 structural checks hold"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T05:00:53.022Z",
       "dependsOn": [
         "003",
         "005",

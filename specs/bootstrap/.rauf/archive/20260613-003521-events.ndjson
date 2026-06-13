@@ -484,3 +484,25 @@
 {"type":"llm_exited","timestamp":"2026-06-13T05:00:10.023Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":40309}
 {"type":"signal_parsed","timestamp":"2026-06-13T05:00:10.023Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T05:00:10.025Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","title":"Author meta/spec-addendum.md (future-spec contract on forge)"}
+{"type":"iteration_start","timestamp":"2026-06-13T05:00:10.042Z","projectPath":"/home/gary/workspace/ai-os","iteration":23,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T05:00:10.043Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","title":"Final acceptance: SC-3 / SC-4 runs + SC-7 existence check","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T05:00:10.046Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:14.527Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":13067,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:16.890Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:16.890Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:19.006Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:19.006Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:21.929Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":2,"outputTokens":4}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:25.989Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:25.989Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:28.482Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":2263,"outputTokens":1}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:34.746Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":2263,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:34.746Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:34.746Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:44.758Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":2,"outputTokens":3}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:44.759Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:44.759Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:52.438Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T05:00:53.019Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":42972}
+{"type":"signal_parsed","timestamp":"2026-06-13T05:00:53.019Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T05:00:53.022Z","projectPath":"/home/gary/workspace/ai-os","itemId":"023","title":"Final acceptance: SC-3 / SC-4 runs + SC-7 existence check"}

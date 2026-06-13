@@ -22,3 +22,10 @@
 - Templates were already near-conformant from item 001 mv; main change: reorder to `type` first, add `created:  # YYYY-MM-DD` field, fix `02-notes/`→`knowledge/notes/` ref, drop `❓` from Question H1 (spec 03 §2.3 note: keeps slug(H1)==filename).
 - Capture Note.md created per §2.4 (type:capture, tags [capture, status/seed], source/source-url optional).
 - Verified a Capture-instantiated note (title+created resolved) passes `memory.py verify` with 9 ✓, exit 0. The Source/Concept/Question templates keep {{title}} placeholders — scaffold, not required to verify.
+
+## Item 023 — final acceptance gates (done)
+- SC test suite GREEN: 48 tests via both `python3 -m unittest tools.test_memory` and `python3 tools/test_memory.py`.
+- SC-4 smoke (capture→recall→verify of "Smoke test note") all exit 0; smoke note removed (not left as artifact).
+- SC-3 (meta/sc3-check.md): hand-authored knowledge/inbox/rag-vs-graphrag.md → verify 9 ✓ exit 0, filename == slug(H1)+.md in lifecycle folder. PASS.
+- SC-2: same note located by `recall --tag theme/memory graphrag`; verify clean. PASS. Scratch note removed after check.
+- SC-7 existence: all spec 01 §4.2 artifacts present (architecture/overview + 5 pillars, roadmap, tools, AGENTS/CLAUDE/README, CONVENTIONS, 6 meta/*, 4 templates, Sources MOC, 3 reports, 4 folder READMEs). §4.3 structural: Operating Model section present; security-posture threat categories present; 1-memory ## Build Plan present; roadmap 6-field gate blocks present.

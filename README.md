@@ -1,42 +1,64 @@
-# AI OS — Vision Vault
+# PAI-OS — Personal AI OS
 
-An [Obsidian](https://obsidian.md) vault for envisioning an "AI Operating System."
-We are at the **blank-sheet-of-paper** stage: capturing raw research, distilling it
-into linked notes, and synthesizing a vision. Structure here is intentionally light
-and **expected to change** as the thinking matures.
+The canonical, version-controlled home of Gary's Personal AI OS: its definition,
+its knowledge substrate, and its (minimal) running glue.
 
-## How to open
+**Bootstrap = stage 0** — definition + scaffold + one proof-of-conventions script.
+No pillar is fully implemented yet. See [roadmap/roadmap.md](roadmap/roadmap.md) for
+the phased plan.
 
-1. Open Obsidian → **Open folder as vault** → select this `ai-os/` directory.
-2. The whole repo *is* the vault. Start at **`03-maps/AI-OS — Master MOC`**.
+---
 
-## Folder map
+## Top-level map
 
-| Folder | Purpose |
-|---|---|
-| `00-inbox/` | Unprocessed captures. Dump first, sort later. |
-| `01-sources/` | **Raw research** — reports, PDFs, exports, transcripts. One note per source. |
-| `02-notes/` | Your own atomic/permanent notes — the actual thinking. |
-| `03-maps/` | Maps of Content (MOCs) — curated index notes that tie things together. |
-| `04-vision/` | Synthesized outputs — vision docs, drafts, pitches. |
-| `assets/` | Images, diagrams, exported figures. |
-| `templates/` | Note templates (use the Obsidian *Templates* core plugin). |
+| Path | Purpose |
+|------|---------|
+| `architecture/` | Opinionated system definition — what PAI-OS is, its five pillars, key decisions |
+| `knowledge/` | Memory substrate / Obsidian vault — notes, sources, templates, conventions |
+| `tools/` | Running glue — `memory.py` (capture / recall / verify), unit tests |
+| `meta/` | Boundary docs — security posture, integration seam, checks, glossary |
+| `roadmap/` | Phased plan — current gate block + next forge feature |
+| `specs/` | Forge pipeline artifacts (PRD, tech spec, implementation specs, backlog) |
+| `assets/` | Images, diagrams, attachments (Obsidian attachment zone) |
 
-## Workflow (loose)
+---
 
+## Open as an Obsidian vault
+
+The `ai-os/` folder is the vault root. Open it in Obsidian with
+**Open folder as vault → select `ai-os/`**. `[[wikilinks]]` and Markdown render
+natively; `.obsidian/` is gitignored. Reading/UX is expected on Windows desktop;
+authoring and hosting run on the Linux host.
+
+---
+
+## Run the glue (no install)
+
+`tools/memory.py` is stdlib-only Python 3 — no install step required.
+
+```bash
+# Capture a note into knowledge/inbox/
+python3 tools/memory.py capture --type capture --title "My idea" "Body text here"
+
+# Recall by keyword
+python3 tools/memory.py recall "my idea"
+
+# Verify a note against the convention contract
+python3 tools/memory.py verify knowledge/inbox/my-idea.md
 ```
-capture  →  00-inbox
-ingest   →  01-sources  (raw report + a "source note" summarizing it)
-distill  →  02-notes    (atomic ideas, linked with [[wikilinks]])
-connect  →  03-maps      (MOCs grouping notes by theme)
-synthesize → 04-vision   (the emerging picture)
-```
 
-## Conventions
+Full CLI reference: `specs/bootstrap/02-memory-cli.md`.  
+Smoke-test procedure: `meta/sc3-check.md`.
 
-- **Link liberally.** Use `[[wikilinks]]`; unresolved links are fine — they mark
-  future notes.
-- **One idea per note** in `02-notes/`. Title = the claim or concept.
-- **Tags** for cross-cutting themes, e.g. `#theme/memory`, `#theme/agents`,
-  `#status/seed`, `#status/developing`.
-- Numbered folder prefixes keep the sidebar in workflow order.
+---
+
+## Key entry points
+
+| What | Where |
+|------|-------|
+| Agent / convention first-read | [AGENTS.md](AGENTS.md) |
+| What PAI-OS is (system definition) | [architecture/overview.md](architecture/overview.md) |
+| Memory conventions (full contract) | [knowledge/CONVENTIONS.md](knowledge/CONVENTIONS.md) |
+| Where it's going (phased roadmap) | [roadmap/roadmap.md](roadmap/roadmap.md) |
+| Domain vocabulary | [meta/glossary.md](meta/glossary.md) |
+| Capture/recall/verify glue | [tools/memory.py](tools/memory.py) |

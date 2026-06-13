@@ -324,3 +324,22 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:56:03.638Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":86526}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:56:03.638Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:56:03.640Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","title":"Author roadmap/roadmap.md (phased plan + gate blocks + SC-5)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:56:03.653Z","projectPath":"/home/gary/workspace/ai-os","iteration":16,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:56:03.654Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","title":"Rewrite README.md (human entry point)","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:56:03.656Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","provider":"claude-cli","model":"claude-sonnet-4-6","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:07.390Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","inputTokens":3,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:08.686Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:08.686Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:08.691Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:08.691Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:11.827Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:11.827Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:15.283Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","inputTokens":1,"outputTokens":38}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:15.283Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:15.283Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:30.737Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","inputTokens":1,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:30.738Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:30.738Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","toolName":"unknown","phase":"end"}
+{"type":"llm_exited","timestamp":"2026-06-13T04:56:35.188Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":31532}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:56:35.188Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:56:35.190Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","title":"Rewrite README.md (human entry point)"}

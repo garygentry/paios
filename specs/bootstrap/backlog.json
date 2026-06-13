@@ -523,8 +523,8 @@
         "It includes the tools/memory.py usage (capture → recall → verify)",
         "No stale references to the old numbered-folder layout remain"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:56:35.189Z",
       "dependsOn": [
         "007",
         "019",

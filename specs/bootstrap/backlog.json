@@ -401,8 +401,8 @@
         "It describes the 7 planned audit events from spec 05 §6",
         "It is explicitly a planned stance (no implementation in bootstrap)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:59:29.689Z",
       "dependsOn": [
         "001"
       ],

@@ -450,3 +450,18 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:58:58.938Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":28412}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:58:58.938Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:58:58.940Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","title":"Author meta/glossary.md (11 mandatory domain terms)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:58:58.954Z","projectPath":"/home/gary/workspace/ai-os","iteration":21,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:58:58.955Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","title":"Author meta/observability.md (planned audit stance)","priority":2}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:58:58.957Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","provider":"claude-cli","model":"claude-sonnet-4-6","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:03.317Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","inputTokens":3,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:04.084Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:04.084Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:06.893Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:06.893Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:09.239Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","inputTokens":1,"outputTokens":1}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:25.083Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","inputTokens":1,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:25.085Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:25.085Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","toolName":"unknown","phase":"end"}
+{"type":"llm_exited","timestamp":"2026-06-13T04:59:29.687Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":30730}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:59:29.687Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:59:29.689Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","title":"Author meta/observability.md (planned audit stance)"}

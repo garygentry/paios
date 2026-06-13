@@ -47,6 +47,11 @@ python3 tools/memory.py recall "my idea"
 python3 tools/memory.py verify knowledge/inbox/my-idea.md
 ```
 
+By default the glue resolves the vault relative to the script (`<repo>/knowledge`), so no
+setup is required. Set `AI_OS_REPO_ROOT=/path/to/repo` to point it at an alternate
+repo/vault root (used by the test suite and for advanced multi-vault use) — see
+`specs/bootstrap/02-memory-cli.md` §0.3 for the resolution rules.
+
 Full CLI reference: `specs/bootstrap/02-memory-cli.md`.  
 Smoke-test procedure: `meta/sc3-check.md`.
 

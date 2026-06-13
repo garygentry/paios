@@ -25,7 +25,7 @@ Future specs **point at forge's existing traceability mechanism** — `TRACEABIL
 
 These are the **only** four additions. Each future executable / tooling / MCP spec must address all four:
 
-1. **Minimum threat model + trust/approval boundaries** (REQ-SEC-02). The spec must address the seven threat categories in `meta/security-posture.md` §5.2 and declare its approval boundaries — what the feature may do autonomously vs. what requires a human (see `meta/integration.md`).
+1. **Minimum threat model + trust/approval boundaries** (REQ-SEC-02). The spec must address the seven threat categories in `meta/security-posture.md` §3 and declare its approval boundaries — what the feature may do autonomously vs. what requires a human (see `meta/integration.md`).
 
 2. **Eval / acceptance plan beyond unit tests** — the **REQ-MEM-05 pattern**. A named evaluation set with expected results *and* failure examples, asserting **usefulness** (not mere text-match): precision / noise, provenance, freshness, conflict handling, retention / decay, and negative memory. Unit tests alone are not an acceptance plan for a memory/retrieval capability.
 

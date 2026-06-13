@@ -94,7 +94,7 @@ acceptance question a future spec must answer.
 6. **Approval boundaries.** File writes, shell execution, network calls, and external data
    sharing differ in risk. *Acceptance question:* which actions auto-run vs. require human
    approval? (Cross-link the approval-boundaries table in
-   [`meta/integration.md` §7.4](integration.md).)
+   [`meta/integration.md` §4](integration.md).)
 
 7. **Audit logging** for tool calls and state mutations. *Acceptance question:* what is recorded
    when a tool runs or state changes? The *how* is deferred to

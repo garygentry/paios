@@ -73,3 +73,10 @@ None — all three fixes are mechanical/additive doc edits within the **authored
 - **Checklist:** CHECK-I07
 - **Action:** Run `grep -rnE "security-posture\.md.? §5|integration\.md.? §7"` over the authored dirs and confirm zero hits remain. NOTE: references of the form `00 §5` / `core-definitions §5` (e.g. `architecture/pillars/1-memory.md` L87, `4-model-routing.md` L50) are CORRECT — they point at `specs/bootstrap/00-core-definitions.md §5`, which exists — and must NOT be changed.
 - **Depends on:** Step 1, Step 2
+
+## Fix Progress
+
+- Step 1: [APPLIED] 2026-06-13 — Remapped `meta/security-posture.md` §5.x → authored §2 (negative-memory floor) / §3 (threat model). Edits: meta/spec-addendum.md (§5.2→§3), meta/integration.md (§5.2 item 6→§3 item 6), roadmap/roadmap.md L20/L115/L230 (§5.2→§3), L57/L73/L99/L124 (bare §5→§2, negative-memory referent). Targets verified against security-posture headings (§1 tiers, §2 negative-memory, §3 threat model, §4 summary).
+- Step 2: [APPLIED] 2026-06-13 — Remapped `meta/integration.md` §7.x → authored §1–§4. Edits: meta/security-posture.md L97 (§7.4→§4), AGENTS.md L90 (bare §7→§3–§4), roadmap/roadmap.md L124 (§7.1→§1), L202 (§7.2→§2), L204/L211 (§7.3→§3), L214 (§7.2/§7.3→§2/§3). Verified against integration headings (§1 seam, §2 future-path, §3 precedence, §4 approval).
+- Step 3: [APPLIED] 2026-06-13 — Documented `AI_OS_REPO_ROOT` override in README.md "Run the glue (no install)" section (script-relative default = no setup; env var redirects vault root; summarize-and-link to 02-memory-cli.md §0.3 as canonical home). AGENTS.md mirror skipped as optional.
+- Step 4: [APPLIED] 2026-06-13 — Regression sweep clean: `grep -rnE "security-posture\.md.*§5|integration\.md.*§7"` over authored tree returns zero hits. Legitimate `core-definitions §5` refs (1-memory.md L87/L124) preserved (point at 00-core-definitions.md, not authored docs). Re-verify: py_compile OK, 48/48 tests pass (no code touched — docs-only fixes).

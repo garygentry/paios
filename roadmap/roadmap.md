@@ -17,7 +17,7 @@ Every future phase carries this block verbatim in shape; each field is a verifia
 - **Entry prerequisites** — what must be true/built before this phase can start.
 - **Deliverable / runnable capability** — the concrete, runnable thing the phase ships.
 - **Acceptance test** — the observable pass condition (the done-bar).
-- **Security / trust review** — the `meta/security-posture.md` §5.2 threat-model dimensions the
+- **Security / trust review** — the `meta/security-posture.md` §3 threat-model dimensions the
   phase must address (ties REQ-SEC-02).
 - **Docs update required** — which canonical doc(s) the phase must update (a pillar decision in
   `architecture/pillars/`, a glossary term, a posture note, etc.).
@@ -54,7 +54,7 @@ the `knowledge/` vault into a **local SQLite FTS5** store and answers recall que
 **cited** hits (path + matched note), running entirely on the Linux host with no hosted-model
 egress. It **excludes the exempt folders** (`knowledge/sources/`, `knowledge/maps/`, per
 [[CONVENTIONS]] / core-definitions §1.1) and **respects the negative-memory floor** (secret-tier
-data is never indexed — `meta/security-posture.md` §5). It ships with the REQ-MEM-05
+data is never indexed — `meta/security-posture.md` §2). It ships with the REQ-MEM-05
 recall-quality eval set (a small set of queries with expected results **and** failure examples)
 exercising the [[1-memory]] Recall Evaluation Criteria. It is the smallest credible step beyond
 the bootstrap glue's substring scan (`tools/memory.py recall`) and delivers the soonest leverage
@@ -70,7 +70,7 @@ on the already-hand-captured vault.
   REQ-MEM-05 recall-quality eval (usefulness + precision/noise + provenance, with failure
   examples).
 - **Security / trust review:** index reads local files only; no hosted-model egress; respects the
-  negative-memory floor (secret-tier data is never indexed) — `meta/security-posture.md` §5.
+  negative-memory floor (secret-tier data is never indexed) — `meta/security-posture.md` §2.
 - **Docs update required:** `architecture/pillars/1-memory.md` `## Build Plan` marks item (2)
   done; `meta/glossary.md` gains/links an "FTS5 recall" note if needed.
 - **Next phase unblocked when:** cited local recall passes its eval set, clearing the REQ-MEM-05
@@ -96,7 +96,7 @@ recall" is defined.
   usefulness and precision/noise without regressing provenance, freshness, or conflict handling.
 - **Security / trust review:** embedding generation runs local (or, if a hosted embedding model
   is used, only OPEN-tier data is sent and the choice is recorded against C-1); secret-tier data
-  is never embedded or indexed; the vector store stays on-host — `meta/security-posture.md` §5.
+  is never embedded or indexed; the vector store stays on-host — `meta/security-posture.md` §2.
 - **Docs update required:** `architecture/pillars/1-memory.md` `## Build Plan` marks item (3)
   done and records the chosen embedding model/vector store as a volatile detail (C-7);
   `architecture/pillars/2-storage-retrieval.md` updated if the retrieval decision shifts;
@@ -112,7 +112,7 @@ Build-plan item (4) in [[1-memory]]: expose recall over **MCP** so harnesses (Cl
 others) can call it as a tool, rather than only a human running the CLI.
 
 - **Entry prerequisites:** Phase 1 (and ideally Phase 2) recall shipped and eval-passing; the
-  MCP threat surface reviewed (`meta/security-posture.md` §5.2 items 2, 5).
+  MCP threat surface reviewed (`meta/security-posture.md` §3 items 2, 5).
 - **Deliverable / runnable capability:** a local MCP server exposing a recall tool over the
   vault, returning cited results, runnable from a harness.
 - **Acceptance test:** a harness can call the recall tool and receive the same cited results the
@@ -121,7 +121,7 @@ others) can call it as a tool, rather than only a human running the CLI.
 - **Security / trust review:** tool-poisoning / changed-descriptor risk (item 2), local
   MCP/command-execution + filesystem-scope trust (item 5), and the negative-memory floor — the
   server MUST honor the exempt-folder rule and never serve secret-tier data over MCP
-  (`meta/integration.md` §7.1, `meta/security-posture.md` §5).
+  (`meta/integration.md` §1, `meta/security-posture.md` §2).
 - **Docs update required:** `architecture/pillars/3-orchestration.md` (the harness/MCP seam);
   `meta/integration.md` (the `~/.claude` / MCP boundary); `meta/glossary.md` MCP entry.
 - **Next phase unblocked when:** recall is callable as a trusted tool, so model routing has a
@@ -199,19 +199,19 @@ near-term; may land alongside Phase 1.
 
 ### Phase D2 — `~/.claude` source-of-truth migration
 
-The future source-of-truth path documented (only) in `meta/integration.md` §7.2 — the repo could
+The future source-of-truth path documented (only) in `meta/integration.md` §2 — the repo could
 later become the source of truth for `~/.claude` config. A migration phase must specify **sync
-direction + conflict handling** (`meta/integration.md` §7.3) before any config moves.
+direction + conflict handling** (`meta/integration.md` §3) before any config moves.
 
 - **Entry prerequisites:** a stable convention/ownership model; a decided sync direction +
   conflict-handling policy.
 - **Deliverable / runnable capability:** a documented, reversible sync between repo conventions
   and `~/.claude` config.
 - **Acceptance test:** a round-trip sync preserves both sides with conflicts surfaced (never
-  silently merged); precedence rules (`meta/integration.md` §7.3) hold.
+  silently merged); precedence rules (`meta/integration.md` §3) hold.
 - **Security / trust review:** approval boundaries for config writes (item 6); no secret-tier
   leakage into version control.
-- **Docs update required:** `meta/integration.md` §7.2/§7.3.
+- **Docs update required:** `meta/integration.md` §2/§3.
 - **Next phase unblocked when:** the repo can safely own global config.
 
 ### Phase D3 — Posture enforcement
@@ -227,7 +227,7 @@ bootstrap.
   glue/router reads) plus at least one mitigation from the threat model.
 - **Acceptance test:** secret-tier notes are blocked from capture-to-vault and from hosted egress
   by tooling, not just by documentation; the seven threat categories each have a tested control.
-- **Security / trust review:** the full `meta/security-posture.md` §5.2 threat model becomes
+- **Security / trust review:** the full `meta/security-posture.md` §3 threat model becomes
   enforced, not just documented.
 - **Docs update required:** `meta/security-posture.md` (enforcement now exists);
   `knowledge/CONVENTIONS.md` (`sensitivity:` field); `meta/observability.md` (audit enforcement).

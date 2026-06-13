@@ -87,6 +87,6 @@ Agent tools **MAY** assist but **MUST NOT** silently rewrite repo conventions or
 schemas — any such change is a human-reviewed edit. Writes to `architecture/`, `roadmap/`,
 and `meta/` (definitional/governance docs), and any convention/schema change, **require
 human approval**; `knowledge/inbox/` capture does not. The full precedence/ownership and
-approval model is [`meta/integration.md`](meta/integration.md) §7; the sensitivity tiers
+approval model is [`meta/integration.md`](meta/integration.md) §3–§4; the sensitivity tiers
 and threat model behind these boundaries are
 [`meta/security-posture.md`](meta/security-posture.md).

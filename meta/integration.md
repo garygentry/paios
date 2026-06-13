@@ -94,7 +94,7 @@ Code config, skills/plugins, and future MCP servers, these rules decide which so
 Even for a single-user system, some writes are autonomous and some require human approval.
 This table defines which agents may write where, and which actions are gated. It cross-links
 the threat-model approval category
-([`meta/security-posture.md` §5.2 item 6](security-posture.md)).
+([`meta/security-posture.md` §3 item 6](security-posture.md)).
 
 | Target | Who may write | Human approval required? |
 |--------|---------------|--------------------------|

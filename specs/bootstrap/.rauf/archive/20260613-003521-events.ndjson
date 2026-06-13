@@ -308,3 +308,19 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:54:37.093Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":39486}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:54:37.094Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:54:37.096Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","title":"Author meta/sc3-check.md (SC-3 acceptance procedure)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:54:37.109Z","projectPath":"/home/gary/workspace/ai-os","iteration":15,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:54:37.110Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","title":"Author roadmap/roadmap.md (phased plan + gate blocks + SC-5)","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:54:37.111Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:54:41.578Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","inputTokens":13067,"outputTokens":5}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:42.542Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:42.542Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:42.704Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:42.704Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:54:47.319Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","inputTokens":2,"outputTokens":2}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:55:56.258Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","inputTokens":2,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:55:56.258Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:55:56.259Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:03.053Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","inputTokens":2263,"outputTokens":3}
+{"type":"llm_exited","timestamp":"2026-06-13T04:56:03.638Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":86526}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:56:03.638Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:56:03.640Z","projectPath":"/home/gary/workspace/ai-os","itemId":"021","title":"Author roadmap/roadmap.md (phased plan + gate blocks + SC-5)"}

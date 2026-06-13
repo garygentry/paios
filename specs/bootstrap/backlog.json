@@ -500,8 +500,8 @@
         "Phase 1 names the next forge feature (local FTS5 recall) with a one-paragraph scope sketch (SC-5)",
         "Deferred items appear as future phases rather than being dropped (REQ-ROAD-02)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:56:03.640Z",
       "dependsOn": [
         "008"
       ],

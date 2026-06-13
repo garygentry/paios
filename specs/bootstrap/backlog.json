@@ -378,8 +378,8 @@
         "It defines all 11 mandatory terms from spec 05 §4",
         "Each term has a concise canonical definition"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:58:58.939Z",
       "dependsOn": [
         "001"
       ],

@@ -433,3 +433,20 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:58:30.506Z","projectPath":"/home/gary/workspace/ai-os","itemId":"013","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":23607}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:58:30.507Z","projectPath":"/home/gary/workspace/ai-os","itemId":"013","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:58:30.509Z","projectPath":"/home/gary/workspace/ai-os","itemId":"013","title":"Author knowledge/maps/Sources.md MOC"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:58:30.522Z","projectPath":"/home/gary/workspace/ai-os","iteration":20,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:58:30.523Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","title":"Author meta/glossary.md (11 mandatory domain terms)","priority":2}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:58:30.525Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","provider":"claude-cli","model":"claude-sonnet-4-6","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:58:35.168Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","inputTokens":3,"outputTokens":0}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:36.215Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:36.215Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:39.294Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:39.294Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:58:42.554Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","inputTokens":1,"outputTokens":38}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:42.554Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:42.554Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:58:55.529Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","inputTokens":1,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:55.529Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:58:55.529Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","toolName":"unknown","phase":"end"}
+{"type":"llm_exited","timestamp":"2026-06-13T04:58:58.938Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":28412}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:58:58.938Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:58:58.940Z","projectPath":"/home/gary/workspace/ai-os","itemId":"016","title":"Author meta/glossary.md (11 mandatory domain terms)"}

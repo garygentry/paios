@@ -284,8 +284,8 @@
         "## Constraints Honored names C-2 (Linux host / Windows desktop / phone)",
         "## Alternatives Considered has ≥1 rejected alternative and ## Sources has ≥1 [[wikilink]] citation (SC-1)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:51:19.058Z",
       "dependsOn": [
         "007"
       ],

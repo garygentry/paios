@@ -215,8 +215,8 @@
         "## Sources has ≥1 [[wikilink]] citation (SC-1)",
         "The Decision is consistent with the Five Pillars table in architecture/overview.md"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:46:47.361Z",
       "dependsOn": [
         "007"
       ],

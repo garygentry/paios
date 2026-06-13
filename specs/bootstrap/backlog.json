@@ -1,4 +1,5 @@
 {
+  "schemaVersion": "1",
   "project": "ai-os — bootstrap",
   "description": "Stage-0 bootstrap of PAI-OS: reorganize the repo from a numbered-folder layout into a substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/), author the opinionated architecture definition + memory-layer conventions, ship one stdlib-only capture/recall/verify glue script with tests, and write the meta foundation + phased roadmap. Built foundation-first per the forge implementation specs (specs/bootstrap/00–06). Each item runs in a fresh loop context and is self-contained.",
   "items": [
@@ -18,12 +19,14 @@
         "assets/.gitkeep is retained at the repo root",
         "`git status` shows renames/additions only — no content deletions (seed notes archived, not deleted)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:36:25.737Z",
       "dependsOn": [],
       "notes": "Source of truth is spec 01 §2 (migration map) and §2.4 (ordering). Use `git mv` for every move so history is preserved (SC-6). The reports are untracked — add before mv. Do not touch the repo-level .claude/ (forge agent-memory) or specs/ (other than moving codex-prd-spec-feedback.md). This is the foundation item every other item builds on. After step 3 moves the 3 templates out, legacy templates/ is empty; git does not track empty directories, so it disappears from version control automatically (it is intentionally NOT in the step-7 removal list and needs no explicit rm) — do not flag the empty templates/ dir as incomplete work.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/01-architecture-layout.md"]
+      "specReferences": [
+        "specs/bootstrap/01-architecture-layout.md"
+      ]
     },
     {
       "id": "002",
@@ -43,10 +46,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 02 contains the full reference implementation — follow it closely; do not redefine the spec 00 types, reproduce them verbatim. The AI_OS_REPO_ROOT override (§0.3) is what lets the test suite (item 003) target a temp vault — implement it via functions, never a frozen module constant. SensitivityTier and STATUS_TAGS are declared but unused by the glue (verify uses t.startswith('status/') prefix matching). tools/ must be importable as a package root for `-m unittest tools.test_memory`. The estimatedIterations:2 reflects the volume of reference code in spec 02, not multiple independent sub-deliverables — this is one cohesive single-file artifact; do not split it (splitting would create same-file contention).",
       "estimatedIterations": 2,
-      "specReferences": ["specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
+      "specReferences": [
+        "specs/bootstrap/00-core-definitions.md",
+        "specs/bootstrap/02-memory-cli.md"
+      ]
     },
     {
       "id": "003",
@@ -65,10 +73,16 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "Spec 06 §2 enumerates every test method and what it asserts — implement the full table. Assert on the stable Violation.code string, never on human-readable message text. test_verify_exempt_folder must confirm exemption short-circuits BEFORE field checks (a frontmatter-less report must NOT yield PARSE_ERROR). The canonical test command in forge.config.json is `python3 -m unittest tools.test_memory`. The estimatedIterations:2 reflects the volume of test methods in spec 06 §2, not multiple independent sub-deliverables — keep it as one cohesive file; do not split it.",
       "estimatedIterations": 2,
-      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/00-core-definitions.md", "specs/bootstrap/02-memory-cli.md"]
+      "specReferences": [
+        "specs/bootstrap/06-testing-strategy.md",
+        "specs/bootstrap/00-core-definitions.md",
+        "specs/bootstrap/02-memory-cli.md"
+      ]
     },
     {
       "id": "004",
@@ -85,10 +99,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "This is the canonical home; AGENTS.md (item 019) will summarize and link here. Keep one authoritative home per rule (REQ-NFR-AGENT-01). Spec 03 §1 gives the section-by-section content; spec 00 is the normative reference the wording must match in meaning.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md", "specs/bootstrap/00-core-definitions.md"]
+      "specReferences": [
+        "specs/bootstrap/03-knowledge-conventions.md",
+        "specs/bootstrap/00-core-definitions.md"
+      ]
     },
     {
       "id": "005",
@@ -105,10 +124,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "The Source/Concept/Question templates were moved by item 001 (history preserved); this item rewrites their content to the normalized schema. The Capture template is the one that backs `memory.py capture`. Keep frontmatter consistent with knowledge/CONVENTIONS.md (item 004).",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md"]
+      "specReferences": [
+        "specs/bootstrap/03-knowledge-conventions.md"
+      ]
     },
     {
       "id": "006",
@@ -124,11 +147,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "These READMEs must not be treated as lifecycle notes — the SC-3 check (meta/sc3-check.md) and verify must not glob them (spec 00 §1.1). inbox/ and sources/ READMEs were moved by item 001; rewrite their bodies here.",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/03-knowledge-conventions.md"]
+      "specReferences": [
+        "specs/bootstrap/03-knowledge-conventions.md"
+      ]
     },
     {
       "id": "007",
@@ -144,10 +171,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "The 5-pillar table here is canonical — pillar items 008–012 must stay consistent with it. Spec 04 §2 gives the per-section contract. Cite the relocated research reports in ## Sources (REQ-DEF-05).",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "008",
@@ -163,10 +194,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "This is the deepest pillar and the only one with a ## Build Plan (REQ-MEM-03). The next-forge-feature named here (local FTS5 recall) must match the roadmap's Phase 1 (item 021). Spec 04 §4.1 gives the memory-specific content; §3 gives the template.",
       "estimatedIterations": 2,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "009",
@@ -182,10 +217,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "Spec 04 §4.2 gives the storage/retrieval-specific authoring rules; §3 is the template. Stay consistent with the overview's pillar table.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "010",
@@ -201,10 +240,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "Spec 04 §4.3 gives the orchestration-specific rules; §3 is the template. The C-3 integration boundary is detailed in meta/integration.md (item 015) — reference it, don't redefine it.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "011",
@@ -220,10 +263,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "Spec 04 §4.4 gives the routing-specific rules incl. the policy dimensions; §3 is the template. C-1 (cloud-first) is the binding constraint here.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "012",
@@ -239,10 +286,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "Spec 04 §4.5 gives the deployment-specific rules incl. the operator Given/When/Then; §3 is the template. C-2 (portability across host/desktop/phone) is the binding constraint.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "013",
@@ -257,11 +308,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "The reports were moved into knowledge/sources/reports/ by item 001; their slug-clean names make the wikilinks resolve. maps/ is exempt from verify (spec 00 §1.1), so spaced/legacy titles are fine.",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/04-architecture-definition.md"]
+      "specReferences": [
+        "specs/bootstrap/04-architecture-definition.md"
+      ]
     },
     {
       "id": "014",
@@ -278,10 +333,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "This is the canonical home for the tiers; spec 00 §5 and knowledge/CONVENTIONS.md (item 004) link here rather than redefine. AGENTS.md (item 019) references the approval/sensitivity posture from here. Keep the tier definitions identical in meaning to spec 00 §5.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md", "specs/bootstrap/00-core-definitions.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md",
+        "specs/bootstrap/00-core-definitions.md"
+      ]
     },
     {
       "id": "015",
@@ -298,10 +358,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 05 §7 gives the four subsections. AGENTS.md (item 019) links here for the approval boundaries. The orchestration pillar (item 010) references C-3 but this doc is its canonical home.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "016",
@@ -316,11 +380,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 05 §4 enumerates the 11 mandatory terms — include every one. Keep definitions consistent with how the terms are used in the architecture and convention docs.",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "017",
@@ -335,11 +403,15 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 05 §6 lists the 7 events. This is the SC-7 home for the observability posture; keep it lightweight and forward-looking.",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "018",
@@ -354,10 +426,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 05 §8 gives the 4 additions. This addendum complements, not replaces, feature-forge. It is the SC-7 home for the future-spec contract.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "019",
@@ -374,10 +450,17 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["004", "014", "015"],
+      "dependsOn": [
+        "004",
+        "014",
+        "015"
+      ],
       "notes": "Depends on the canonical homes existing so the links resolve: CONVENTIONS.md (004), security-posture.md (014), integration.md (015). REQ-NFR-AGENT-01 is the governing rule — summarize and link, never duplicate-define. The SC-3 procedure (item 020) gives a fresh agent ONLY AGENTS.md, so it must be a sufficient entry point to the conventions.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md", "specs/bootstrap/01-architecture-layout.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md",
+        "specs/bootstrap/01-architecture-layout.md"
+      ]
     },
     {
       "id": "020",
@@ -393,11 +476,17 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002", "004", "019"],
+      "dependsOn": [
+        "002",
+        "004",
+        "019"
+      ],
       "notes": "Depends on memory.py (002, the verify predicate), CONVENTIONS.md (004), and AGENTS.md (019, the only doc the fresh agent is given). This is the content contract from spec 06 §3 — keep the predicate identical to spec 00 §1.3. The SC-3 check must not glob folder READMEs (folder-readme tagged scaffold).",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/06-testing-strategy.md"]
+      "specReferences": [
+        "specs/bootstrap/06-testing-strategy.md"
+      ]
     },
     {
       "id": "021",
@@ -413,10 +502,14 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["008"],
+      "dependsOn": [
+        "008"
+      ],
       "notes": "The next forge feature named here (local FTS5 recall) must match the ## Build Plan in architecture/pillars/1-memory.md (item 008). Spec 05 §9.2 fixes the 6 gate fields; §9.3 gives the worked Phase 1 gate + scope sketch (SC-5).",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "022",
@@ -432,11 +525,17 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007", "019", "021"],
+      "dependsOn": [
+        "007",
+        "019",
+        "021"
+      ],
       "notes": "Written late so the links it points at already exist (architecture overview 007, AGENTS.md 019, roadmap 021). Spec 05 §3 gives the README contract. This is the human counterpart to AGENTS.md (the agent entry point).",
       "estimatedIterations": 1,
       "model": "claude-sonnet-4-6",
-      "specReferences": ["specs/bootstrap/05-meta-foundation-roadmap.md"]
+      "specReferences": [
+        "specs/bootstrap/05-meta-foundation-roadmap.md"
+      ]
     },
     {
       "id": "023",
@@ -453,10 +552,29 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003", "005", "006", "009", "010", "011", "012", "013", "016", "017", "018", "020", "021", "022"],
+      "dependsOn": [
+        "003",
+        "005",
+        "006",
+        "009",
+        "010",
+        "011",
+        "012",
+        "013",
+        "016",
+        "017",
+        "018",
+        "020",
+        "021",
+        "022"
+      ],
       "notes": "This is the final gate. It depends on the test suite (003), the SC-3 procedure doc (020), the roadmap (021), the README (022), and the remaining authored artifacts so the SC-7 existence checklist is complete. Items 002/004/007/008/014/015/019 are pulled in transitively via these deps. Spec 01 §4.2 is the existence checklist; spec 06 §4 is the smoke sequence. Priority note: this P1 final gate intentionally depends on six P2 items (005/006/013/016/017/018) — they are required for the SC-7 existence check, so the P1-gate-on-P2-deps ordering is by design (an aggregating acceptance sink), not a priority error.",
       "estimatedIterations": 1,
-      "specReferences": ["specs/bootstrap/06-testing-strategy.md", "specs/bootstrap/01-architecture-layout.md", "specs/bootstrap/03-knowledge-conventions.md"]
+      "specReferences": [
+        "specs/bootstrap/06-testing-strategy.md",
+        "specs/bootstrap/01-architecture-layout.md",
+        "specs/bootstrap/03-knowledge-conventions.md"
+      ]
     }
   ]
 }

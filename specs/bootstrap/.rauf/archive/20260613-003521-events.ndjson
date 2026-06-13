@@ -29,3 +29,39 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:36:25.734Z","projectPath":"/home/gary/workspace/ai-os","itemId":"001","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":64571}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:36:25.734Z","projectPath":"/home/gary/workspace/ai-os","itemId":"001","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:36:25.737Z","projectPath":"/home/gary/workspace/ai-os","itemId":"001","title":"Migrate repo to the substrate layout (git mv, history-preserving)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:36:25.758Z","projectPath":"/home/gary/workspace/ai-os","iteration":2,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:36:25.759Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","title":"Implement tools/memory.py (capture/recall/verify, stdlib-only)","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:36:25.761Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:36:29.880Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":13067,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:36:30.823Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:36:30.823Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:36:31.246Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:36:31.246Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:36:35.553Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":3}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:38:23.466Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":3}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:23.466Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:23.466Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:27.688Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:27.688Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:38:30.817Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":5}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:38:36.780Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":5}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:36.780Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:36.780Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:38:50.113Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":3}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:50.113Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:50.113Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:38:57.377Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":131,"outputTokens":9}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:57.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:38:57.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:39:02.931Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":10}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:03.409Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:03.409Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:05.684Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:05.684Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:39:14.384Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":73}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:14.384Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"Edit","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:39:14.384Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:39:21.803Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T04:39:25.000Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":179237}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:39:25.000Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:39:25.002Z","projectPath":"/home/gary/workspace/ai-os","itemId":"002","title":"Implement tools/memory.py (capture/recall/verify, stdlib-only)"}

@@ -44,8 +44,8 @@
         "recall matches case-insensitively over title+tags+body, --tag/--type/--status filter exactly, no-match exits 0 with 'no matches' on stderr, and an unparseable note is skipped with a stderr warning",
         "An invalid --type value exits 2 (argparse), not 1"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:39:25.002Z",
       "dependsOn": [
         "001"
       ],

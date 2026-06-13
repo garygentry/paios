@@ -97,8 +97,8 @@
         "A worked capture→recall example is present and reproducible by hand following only this doc",
         "The sensitivity section links to meta/security-posture.md as canonical rather than redefining the tiers"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:43:02.651Z",
       "dependsOn": [
         "001"
       ],

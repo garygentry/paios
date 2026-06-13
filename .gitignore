@@ -30,3 +30,4 @@ Thumbs.db
 
 # Local Claude Code tooling state (settings + agent memory)
 .claude/
+**/.rauf/archive/

@@ -296,3 +296,15 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:53:57.588Z","projectPath":"/home/gary/workspace/ai-os","itemId":"019","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":64928}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:53:57.588Z","projectPath":"/home/gary/workspace/ai-os","itemId":"019","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:53:57.590Z","projectPath":"/home/gary/workspace/ai-os","itemId":"019","title":"Author AGENTS.md (canonical first-read) + CLAUDE.md stub"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:53:57.604Z","projectPath":"/home/gary/workspace/ai-os","iteration":14,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:53:57.604Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","title":"Author meta/sc3-check.md (SC-3 acceptance procedure)","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:53:57.606Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","provider":"claude-cli","model":"claude-sonnet-4-6","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:54:01.665Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","inputTokens":3,"outputTokens":8}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:02.316Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:02.316Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:54:32.505Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","inputTokens":1,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:32.505Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:54:32.505Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","toolName":"unknown","phase":"end"}
+{"type":"llm_exited","timestamp":"2026-06-13T04:54:37.093Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":39486}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:54:37.094Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:54:37.096Z","projectPath":"/home/gary/workspace/ai-os","itemId":"020","title":"Author meta/sc3-check.md (SC-3 acceptance procedure)"}

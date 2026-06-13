@@ -474,8 +474,8 @@
         "It includes the worked FAIL example",
         "It reuses `tools/memory.py verify` as the predicate and adds no new rules (points at AGENTS.md / CONVENTIONS.md as canonical)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:54:37.095Z",
       "dependsOn": [
         "002",
         "004",

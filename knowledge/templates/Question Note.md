@@ -1,9 +1,11 @@
 ---
+type: question
 tags: [question, status/open]
+created:            # YYYY-MM-DD
 up:
 ---
 
-# ❓ {{title}}
+# {{title}}
 
 ## The question
 

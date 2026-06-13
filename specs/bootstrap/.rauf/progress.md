@@ -17,3 +17,8 @@
 - GOTCHA: a multi-violation note must keep NON-EMPTY frontmatter. verify treats empty frontmatter (all fields dropped) as PARSE_ERROR, which sets fm_ok=False and SHORT-CIRCUITS the field checks (MISSING_TYPE etc. never fire). For test_verify_reports_all_violations, drop only some fields and keep ≥1 tag so NO_STATUS_TAG/MISSING_TYPE/MISSING_CREATED/NO_H1 all enumerate.
 - Handlers invoked via memory.main(argv) under io.StringIO + contextlib.redirect_*; argparse exit-2 tests wrap main() in assertRaises(SystemExit) and check cm.exception.code == 2.
 - Date assertions evaluate datetime.date.today().isoformat() in the test body (no literal, no mocking) per spec 06 §2.2.
+
+## Item 005 — normalize templates + Capture Note.md (done)
+- Templates were already near-conformant from item 001 mv; main change: reorder to `type` first, add `created:  # YYYY-MM-DD` field, fix `02-notes/`→`knowledge/notes/` ref, drop `❓` from Question H1 (spec 03 §2.3 note: keeps slug(H1)==filename).
+- Capture Note.md created per §2.4 (type:capture, tags [capture, status/seed], source/source-url optional).
+- Verified a Capture-instantiated note (title+created resolved) passes `memory.py verify` with 9 ✓, exit 0. The Source/Concept/Question templates keep {{title}} placeholders — scaffold, not required to verify.

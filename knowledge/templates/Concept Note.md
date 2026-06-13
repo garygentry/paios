@@ -1,5 +1,7 @@
 ---
+type: concept
 tags: [concept, status/seed]
+created:            # YYYY-MM-DD
 up:
 ---
 

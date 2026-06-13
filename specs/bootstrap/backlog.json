@@ -122,8 +122,8 @@
         "Each template uses {{title}} as its H1 and carries a conformant frontmatter core (type, tags incl. a status/* tag, created)",
         "A note instantiated from Capture Note.md (with {{title}} resolved to a real title) passes `python3 tools/memory.py verify <path>` with zero violations (exit 0); the Source/Concept/Question templates carry {{title}} placeholders and are template scaffold — they are not themselves required to pass verify"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:57:29.538Z",
       "dependsOn": [
         "001"
       ],

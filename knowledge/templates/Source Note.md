@@ -1,12 +1,13 @@
 ---
-tags: [source, status/seed]
 type: source
+tags: [source, status/seed]
+created:            # YYYY-MM-DD
 source-kind:        # report | paper | article | video | transcript
 source-url:
 author:
 date-published:
 date-ingested:
-raw-file:           # e.g. [[reports/My Report.pdf]]
+raw-file:           # e.g. "[[reports/My Report.pdf]]"
 ---
 
 # {{title}}
@@ -23,7 +24,7 @@ _One or two lines: what is this source and why does it matter here?_
 
 ## Pulled into notes
 
-_Atomic ideas extracted into `02-notes/` (link them):_
+_Atomic ideas extracted into `knowledge/notes/` (link them):_
 
 - [[ ]]
 

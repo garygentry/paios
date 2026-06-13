@@ -343,3 +343,42 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:56:35.188Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":31532}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:56:35.188Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:56:35.190Z","projectPath":"/home/gary/workspace/ai-os","itemId":"022","title":"Rewrite README.md (human entry point)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:56:35.206Z","projectPath":"/home/gary/workspace/ai-os","iteration":17,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:56:35.206Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","title":"Normalize the 3 note templates + author Capture Note.md","priority":2}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:56:35.208Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:38.478Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":13067,"outputTokens":8}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:40.551Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:40.551Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:43.632Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:43.633Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:43.633Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:49.707Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2263,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:49.707Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:49.707Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:54.603Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:54.603Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:56:58.888Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":69}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:58.889Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:56:58.889Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:01.088Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:01.088Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:57:04.049Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":73}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:04.049Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:04.049Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:06.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:06.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:57:09.279Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":73}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:09.280Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:09.280Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:12.749Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:12.749Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:57:15.676Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":3}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:18.705Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:18.705Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:57:21.913Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:25.791Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:57:25.791Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:57:28.966Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T04:57:29.537Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":54329}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:57:29.537Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:57:29.539Z","projectPath":"/home/gary/workspace/ai-os","itemId":"005","title":"Normalize the 3 note templates + author Capture Note.md"}

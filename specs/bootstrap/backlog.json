@@ -71,8 +71,8 @@
         "Each subcommand has happy-path and error-path tests; exit codes 0/1/2 are asserted per the spec 00 §7 taxonomy",
         "Tests run against a temp vault via AI_OS_REPO_ROOT; no test writes into the real knowledge/ tree"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:42:04.807Z",
       "dependsOn": [
         "002"
       ],

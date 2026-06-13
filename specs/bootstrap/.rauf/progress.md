@@ -11,3 +11,9 @@
 - Test the CLI by importing as a sibling (`sys.path.insert(0,'tools'); import memory`) or invoking `python3 tools/memory.py …` with `AI_OS_REPO_ROOT` set to a throwaway dir — never touch the real knowledge/ tree.
 - NOTE for item 003: `python3 -m unittest tools.test_memory` relies on tools/ being importable as a package. Py3 namespace packages make this work WITHOUT a tools/__init__.py (confirmed `import memory` as sibling works); if the discovery form fails, add tools/__init__.py.
 - recall warns to stderr for each unparseable note on EVERY run but still exits 0 and prints valid hits — expected.
+
+## Item 003 — tools/test_memory.py (done)
+- 48 stdlib unittest tests; green via both `python3 -m unittest tools.test_memory` and `python3 tools/test_memory.py`. Top-of-file `sys.path.insert(0, <thisdir>)` makes `import memory` resolve in both forms (the `-m unittest` form runs from repo root where bare `import memory` would otherwise fail).
+- GOTCHA: a multi-violation note must keep NON-EMPTY frontmatter. verify treats empty frontmatter (all fields dropped) as PARSE_ERROR, which sets fm_ok=False and SHORT-CIRCUITS the field checks (MISSING_TYPE etc. never fire). For test_verify_reports_all_violations, drop only some fields and keep ≥1 tag so NO_STATUS_TAG/MISSING_TYPE/MISSING_CREATED/NO_H1 all enumerate.
+- Handlers invoked via memory.main(argv) under io.StringIO + contextlib.redirect_*; argparse exit-2 tests wrap main() in assertRaises(SystemExit) and check cm.exception.code == 2.
+- Date assertions evaluate datetime.date.today().isoformat() in the test body (no literal, no mocking) per spec 06 §2.2.

@@ -192,8 +192,8 @@
         "## Sources has ≥1 [[wikilink]] citation to a grounding report (SC-1)",
         "## Build Plan is an ordered list of deferred automation and names local FTS5 recall as the next forge feature"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:45:38.293Z",
       "dependsOn": [
         "007"
       ],

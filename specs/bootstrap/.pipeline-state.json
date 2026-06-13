@@ -1,7 +1,7 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-13T05:01:21Z",
+  "updatedAt": "2026-06-13T05:14:47Z",
   "pipelineStatus": "active",
   "currentStage": "forge-6-docs",
   "notes": "forge-4-backlog complete: backlog.json authored with 23 items (20 chore, 1 feature=tools/memory.py, 2 test=test_memory.py+final acceptance, 2 P-tiers: 17 P1 / 6 P2; no docs type — docs is not in the rauf type enum) from specs 00-06, dependency-ordered foundation-first. Root = 001 repo-migration (git mv, history-preserving, moves-only); 007 overview fans out to 5 pillar docs (008-012); 019 AGENTS depends on canonical homes 004/014/015; 023 final-acceptance is the sink (SC-3/SC-4 runs + SC-7 existence check). Longest dependency chain depth 6 (001->007->008->021->022->023). No agentDelegation (parallel work already split into independent items; same-file items would conflict). rauf 0.3.0 backlog validate: valid=true, 0 findings (ran clean even pre-install). PRIOR (forge-3-specs): 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2; foundation-first; every REQ + all 7 SCs homed; OPTIONAL AI_OS_REPO_ROOT env override added to memory.py for temp-vault tests; next forge feature = local FTS5 recall. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
@@ -112,6 +112,19 @@
       "artifacts": [
         "specs/bootstrap/.rauf/state.json"
       ]
+    },
+    "forge-verify-impl": {
+      "status": "findings-reported",
+      "findingsFile": "specs/bootstrap/.verification/VERIFY-impl-2026-06-13.md",
+      "findingsCount": 3,
+      "verifiedAt": "2026-06-13T05:14:47Z",
+      "basedOnVersions": {
+        "forge-1-prd": 3,
+        "forge-2-tech": 2,
+        "forge-3-specs": 1,
+        "forge-4-backlog": 1
+      },
+      "note": "impl-mode verify, 4 parallel forge-verifier slices (I01-I20). 20/20 checks: 16 pass, 1 fail (I20), 1 n/a (I10), 2 partial (I05/I07). 23/23 backlog items done; py_compile clean; 48/48 tests pass; SC-4 smoke green; temp-vault isolation holds. 3 findings (0 error, 1 gap, 2 inconsistency): V-001/V-002 stale section-anchor cross-refs (authored docs cite security-posture §5.x / integration §7.x = impl-spec scheme, but authored files renumber to §1-§4); V-003 AI_OS_REPO_ROOT override undocumented in user-facing README/AGENTS. All fixes mechanical/additive, authored tree only, no specs/ edits, no behavior change."
     },
     "forge-6-docs": {
       "status": "pending"

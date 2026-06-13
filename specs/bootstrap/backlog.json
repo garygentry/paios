@@ -238,8 +238,8 @@
         "## Alternatives Considered has ≥1 rejected alternative with a reason (SC-1)",
         "## Sources has ≥1 [[wikilink]] citation (SC-1)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:48:08.790Z",
       "dependsOn": [
         "007"
       ],

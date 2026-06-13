@@ -170,3 +170,23 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:46:47.359Z","projectPath":"/home/gary/workspace/ai-os","itemId":"009","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":69049}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:46:47.360Z","projectPath":"/home/gary/workspace/ai-os","itemId":"009","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:46:47.362Z","projectPath":"/home/gary/workspace/ai-os","itemId":"009","title":"Author architecture/pillars/2-storage-retrieval.md"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:46:47.376Z","projectPath":"/home/gary/workspace/ai-os","iteration":8,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:46:47.376Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","title":"Author architecture/pillars/3-orchestration.md","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:46:47.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:46:51.378Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","inputTokens":13067,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:46:52.321Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:46:52.321Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:46:52.439Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:46:52.439Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:46:59.477Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","inputTokens":3973,"outputTokens":3}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:47:01.127Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:47:01.127Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:47:57.407Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","inputTokens":2263,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:47:57.407Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:47:57.407Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:02.307Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:02.307Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:48:08.213Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T04:48:08.788Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":81409}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:48:08.788Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:48:08.791Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","title":"Author architecture/pillars/3-orchestration.md"}

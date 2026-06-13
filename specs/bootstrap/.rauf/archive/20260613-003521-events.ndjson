@@ -190,3 +190,34 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:48:08.788Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":81409}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:48:08.788Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:48:08.791Z","projectPath":"/home/gary/workspace/ai-os","itemId":"010","title":"Author architecture/pillars/3-orchestration.md"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:48:08.805Z","projectPath":"/home/gary/workspace/ai-os","iteration":9,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:48:08.806Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","title":"Author architecture/pillars/4-model-routing.md","priority":1}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:48:08.810Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:48:13.904Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":13067,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:16.269Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:16.269Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:16.801Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:16.801Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:48:20.581Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:21.699Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:21.699Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:25.256Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:25.256Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:48:28.729Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:30.553Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:48:30.553Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:49:22.044Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":1}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:22.044Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:22.045Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:26.508Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:26.508Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:49:30.382Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":2}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:49:39.794Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":2}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:39.794Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Edit","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:39.794Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:44.365Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:49:44.365Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:49:49.960Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T04:49:50.667Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":101857}
+{"type":"signal_parsed","timestamp":"2026-06-13T04:49:50.667Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T04:49:50.669Z","projectPath":"/home/gary/workspace/ai-os","itemId":"011","title":"Author architecture/pillars/4-model-routing.md"}

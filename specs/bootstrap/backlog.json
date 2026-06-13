@@ -356,8 +356,8 @@
         "It states the approval boundaries (REQ-INT-03 §7.4)",
         "It notes the future source-of-truth path without performing any migration now (REQ-INT-02)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:52:52.641Z",
       "dependsOn": [
         "001"
       ],

@@ -424,8 +424,8 @@
         "It documents the 4 forge-complementary additions from spec 05 §8",
         "It points future specs at forge's existing traceability rather than a new mechanism (REQ-SPEC-01)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T05:00:10.025Z",
       "dependsOn": [
         "001"
       ],

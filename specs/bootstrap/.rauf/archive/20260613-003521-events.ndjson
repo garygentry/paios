@@ -465,3 +465,22 @@
 {"type":"llm_exited","timestamp":"2026-06-13T04:59:29.687Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":30730}
 {"type":"signal_parsed","timestamp":"2026-06-13T04:59:29.687Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","signal":"done"}
 {"type":"item_completed","timestamp":"2026-06-13T04:59:29.689Z","projectPath":"/home/gary/workspace/ai-os","itemId":"017","title":"Author meta/observability.md (planned audit stance)"}
+{"type":"iteration_start","timestamp":"2026-06-13T04:59:29.708Z","projectPath":"/home/gary/workspace/ai-os","iteration":22,"maxIterations":35}
+{"type":"item_selected","timestamp":"2026-06-13T04:59:29.709Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","title":"Author meta/spec-addendum.md (future-spec contract on forge)","priority":2}
+{"type":"llm_spawned","timestamp":"2026-06-13T04:59:29.713Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","provider":"claude-cli","timeoutMinutes":60}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:33.400Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","inputTokens":13067,"outputTokens":5}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:34.565Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:34.566Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:40.663Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","inputTokens":2,"outputTokens":63}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:40.664Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"Read","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:40.664Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"unknown","phase":"end"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:45.371Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"Bash","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T04:59:45.371Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T04:59:48.419Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","inputTokens":2,"outputTokens":6}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:03.943Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","inputTokens":2,"outputTokens":6}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:03.943Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"Write","phase":"start"}
+{"type":"llm_tool_activity","timestamp":"2026-06-13T05:00:03.943Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","toolName":"unknown","phase":"end"}
+{"type":"llm_token_update","timestamp":"2026-06-13T05:00:09.398Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","inputTokens":2,"outputTokens":1}
+{"type":"llm_exited","timestamp":"2026-06-13T05:00:10.023Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","provider":"claude-cli","exitCode":0,"timedOut":false,"durationMs":40309}
+{"type":"signal_parsed","timestamp":"2026-06-13T05:00:10.023Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","signal":"done"}
+{"type":"item_completed","timestamp":"2026-06-13T05:00:10.025Z","projectPath":"/home/gary/workspace/ai-os","itemId":"018","title":"Author meta/spec-addendum.md (future-spec contract on forge)"}

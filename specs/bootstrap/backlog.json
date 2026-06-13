@@ -145,8 +145,8 @@
         "Each README carries tags: [folder-readme] and no type:/status:* fields",
         "Content matches spec 03 §3.1–§3.4 (tier purpose, lifecycle role)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:58:06.882Z",
       "dependsOn": [
         "001"
       ],

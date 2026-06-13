@@ -306,8 +306,8 @@
         "It links all three relocated reports via [[wikilinks]] that resolve by note name",
         "Its structure matches the required MOC shape in spec 04 §6.1"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:58:30.508Z",
       "dependsOn": [
         "001"
       ],

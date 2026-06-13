@@ -169,8 +169,8 @@
         "The Operating Model section is present (SC-7)",
         "The Is/Is-Not section includes the 3 comparators per spec 04 §2.1"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:44:03.399Z",
       "dependsOn": [
         "001"
       ],

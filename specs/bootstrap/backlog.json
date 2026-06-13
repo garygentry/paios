@@ -448,8 +448,8 @@
         "AGENTS.md restates rules by linking to their canonical homes (does not redefine any rule)",
         "CLAUDE.md exists at the repo root as a short stub pointing to AGENTS.md"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:53:57.590Z",
       "dependsOn": [
         "004",
         "014",

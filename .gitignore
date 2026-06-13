@@ -27,3 +27,6 @@ Thumbs.db
 **/.rauf/rauf.log
 **/.rauf/events.ndjson
 **/backlog.json.bak
+
+# Local Claude Code tooling state (settings + agent memory)
+.claude/

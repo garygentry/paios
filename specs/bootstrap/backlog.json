@@ -331,8 +331,8 @@
         "It includes the minimum threat model with 7 categories (REQ-SEC-02)",
         "It states the posture is documented-only (no enforcement in bootstrap)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-13T04:52:03.283Z",
       "dependsOn": [
         "001"
       ],

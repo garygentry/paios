@@ -1,0 +1,28 @@
+{
+  "rauf": true,
+  "version": "1",
+  "variant": "backlog-json",
+  "installedAt": "2026-06-13T04:30:17.834Z",
+  "installedBy": "rauf-manager@0.4.0",
+  "profile": {
+    "stack": "unknown",
+    "packageManager": null,
+    "monorepo": false,
+    "commands": {
+      "test": null,
+      "typecheck": null,
+      "lint": null,
+      "build": null,
+      "format": null
+    },
+    "verify": ""
+  },
+  "artifactHashes": {
+    "RAUF.md": "c4e059832005be9bc59ed57b3de705eb3846bea79e4b93522564cd6dfbdecee4"
+  },
+  "options": {
+    "ignoreInTool": false,
+    "gitignoreScripts": false,
+    "maxIterations": 20
+  }
+}

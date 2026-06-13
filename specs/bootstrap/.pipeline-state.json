@@ -1,7 +1,7 @@
 {
   "feature": "bootstrap",
   "createdAt": "2026-06-11T18:23:47Z",
-  "updatedAt": "2026-06-12T02:30:00Z",
+  "updatedAt": "2026-06-13T04:32:31Z",
   "pipelineStatus": "active",
   "currentStage": "forge-5-loop",
   "notes": "forge-4-backlog complete: backlog.json authored with 23 items (20 chore, 1 feature=tools/memory.py, 2 test=test_memory.py+final acceptance, 2 P-tiers: 17 P1 / 6 P2; no docs type — docs is not in the rauf type enum) from specs 00-06, dependency-ordered foundation-first. Root = 001 repo-migration (git mv, history-preserving, moves-only); 007 overview fans out to 5 pillar docs (008-012); 019 AGENTS depends on canonical homes 004/014/015; 023 final-acceptance is the sink (SC-3/SC-4 runs + SC-7 existence check). Longest dependency chain depth 6 (001->007->008->021->022->023). No agentDelegation (parallel work already split into independent items; same-file items would conflict). rauf 0.3.0 backlog validate: valid=true, 0 findings (ran clean even pre-install). PRIOR (forge-3-specs): 7 numbered specs (00-06) + TRACEABILITY.md authored against PRD v3 / tech-spec v2; foundation-first; every REQ + all 7 SCs homed; OPTIONAL AI_OS_REPO_ROOT env override added to memory.py for temp-vault tests; next forge feature = local FTS5 recall. Provenance: specs/bootstrap/codex-prd-spec-feedback.md.",
@@ -103,7 +103,8 @@
       "note": "4 parallel verifier agents over disjoint CHECK slices; 25/25 checks executed. rauf backlog validate: valid=true, 0 findings. 7 findings after dedup: 2 gaps (V-001 SC-2 has no verifying AC, V-003 empty legacy templates/ dir unowned), 2 inconsistencies (V-002 six B19 priority inversions on P1 gate 023 depending on P2 items 005/006/013/016/017/018, V-005 notes mis-state distribution: actual 17 P1/6 P2, types 20 chore/1 feature/2 test, no docs type), 3 improvements (V-004 item 005 verify-passes AC, V-006 multi-iteration estimate note, V-007 document dependsOn/specReferences as project-mandatory). 0 errors. Schema fully clean (6/6); dependency graph is a valid DAG, single root 001, single sink 023, max depth 6. V-002 and V-003 need user decisions before fix. APPLIED: all 7 findings resolved (V-002 accept+annotate, V-003 clarifying-note-only per user; V-007 no-op). Post-fix rauf validate clean; counts confirmed 20 chore/1 feature/2 test, 17 P1/6 P2."
     },
     "forge-5-loop": {
-      "status": "pending"
+      "status": "in-progress",
+      "startedAt": "2026-06-13T04:32:31Z"
     },
     "forge-6-docs": {
       "status": "pending"

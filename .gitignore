@@ -18,3 +18,12 @@ Thumbs.db
 # Uncomment if you'd rather keep big PDFs out of git history and store them
 # elsewhere (e.g. cloud drive, git-lfs). For now we version everything.
 # 01-sources/**/*.pdf
+# Rauf runtime — transient files that must never be tracked
+**/.rauf/.loop.lock
+**/.rauf/state.json
+**/.rauf/DONE
+**/.rauf/CANCEL
+**/.rauf/iteration-status.json
+**/.rauf/rauf.log
+**/.rauf/events.ndjson
+**/backlog.json.bak

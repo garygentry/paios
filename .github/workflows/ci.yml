@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: type-check + unit tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Mirrors forge.config.json typeCheckCommand (extended to the test file too).
+      - name: Type-check (py_compile)
+        run: python3 -m py_compile tools/memory.py tools/test_memory.py
+
+      # Mirrors forge.config.json testCommand. The suite is stdlib-only and runs
+      # against a temp vault via AI_OS_REPO_ROOT, so it never touches knowledge/.
+      - name: Unit tests
+        run: python3 -m unittest tools.test_memory
+
+  verify-vault:
+    name: SC-3 convention gate (verify lifecycle notes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Run `verify` over every captured lifecycle note and fail on any violation.
+      # Scope rationale (see meta/sc3-check.md, knowledge/CONVENTIONS.md):
+      #   - inbox/ notes/ archive/ hold lifecycle notes  -> verified
+      #   - README.md files are folder docs, not notes    -> excluded
+      #   - knowledge/templates/ are intentionally non-conformant -> not swept
+      #   - sources/ + maps/ are exempt (verify exits 0)   -> harmless if added
+      - name: Verify lifecycle notes against the convention contract
+        run: |
+          set -uo pipefail
+          notes=$(find knowledge/inbox knowledge/notes knowledge/archive \
+            -type f -name '*.md' ! -name 'README.md' 2>/dev/null | sort)
+          if [ -z "$notes" ]; then
+            echo "No lifecycle notes to verify yet — gate passes (no-op)."
+            exit 0
+          fi
+          fail=0
+          while IFS= read -r note; do
+            echo "::group::verify $note"
+            if python3 tools/memory.py verify "$note"; then
+              echo "PASS: $note"
+            else
+              echo "::error file=$note::SC-3 verify reported violations"
+              fail=1
+            fi
+            echo "::endgroup::"
+          done <<< "$notes"
+          if [ "$fail" -ne 0 ]; then
+            echo "One or more notes violate the convention contract."
+            exit 1
+          fi
+          echo "All lifecycle notes pass the SC-3 convention gate."

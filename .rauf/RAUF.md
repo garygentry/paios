@@ -7,12 +7,12 @@
 Before marking any task as complete, run the full verification pipeline:
 
 ```
-
+python3 -m unittest tools.test_memory && python3 -m py_compile tools/memory.py
 ```
 
 Individual commands:
-- Test: ``
-- Typecheck: ``
+- Test: `python3 -m unittest tools.test_memory`
+- Typecheck: `python3 -m py_compile tools/memory.py`
 - Lint: ``
 - Build: ``
 - Format: ``

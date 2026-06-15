@@ -16,6 +16,13 @@
       ],
       "basedOnVersions": {}
     },
+    "forge-verify-prd": {
+      "status": "findings-applied",
+      "findingsFile": ".verification/VERIFY-prd-2026-06-15.md",
+      "findingsCount": 6,
+      "verifiedAt": "2026-06-15T01:15:06Z",
+      "fixedAt": "2026-06-15T01:15:06Z"
+    },
     "forge-2-tech": {
       "status": "pending"
     },

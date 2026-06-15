@@ -86,6 +86,12 @@ roadmap names it the next phase.
   - Notes: outcome requirement; the enforcement mechanism (e.g. honoring a `sensitivity:` field,
     a denylist, or content heuristics) is deferred to forge-2-tech (OQ-2). No `sensitivity:`
     field exists in the convention yet.
+  - Defended scenario: by posture the vault SHOULD contain **no** secret-tier material at all
+    (`meta/security-posture.md` §2 — secret data never enters the vault). REQ-IDX-05 is therefore
+    a **defense-in-depth backstop** for content that is mis-captured or later marked secret, not
+    the primary control. Its negative-memory eval case (SC-3) is constructed by **deliberately
+    planting** a secret-shaped note (e.g. a fake credential under a sensitivity marker) in an
+    indexable folder and asserting it is excluded from both the index and recall output.
 
 ### 3.2 Query & Results
 
@@ -98,6 +104,10 @@ roadmap names it the next phase.
 - **REQ-RECALL-03:** Full-text query MUST be combinable with **structured metadata filters** at
   least at parity with today's recall: by `tag`, by `type`, and by `status`.
   - Priority: P1
+  - Notes: the parity **baseline is the existing `tools/memory.py recall` flags `--tag`/`--type`/
+    `--status`**. If fts5-recall supersedes that recall surface (see C-4/OQ-4), dropping any of
+    these flags would be a user-visible **regression**; resolve the priority-vs-regression
+    tension when OQ-4 settles the recall surface.
 - **REQ-RECALL-04:** The system MUST produce **human-readable** cited output by default and MUST
   offer an **opt-in machine-readable** output mode (e.g. structured/JSON) carrying the same hits
   for scripts/agents.
@@ -139,6 +149,11 @@ memory pillar's Recall Evaluation Criteria and MUST be actively performed, not o
 - **REQ-EVAL-02:** The feature MUST provide a **repeatable way to run** the eval set against the
   recall tool and report pass/fail per criterion, so the Phase 2 gate has an objective bar.
   - Priority: P0
+  - Notes: a criterion **passes iff** every `expected` case returns its expected note(s)/ordering
+    AND every `failure example` case is correctly avoided/flagged. The harness reports
+    per-criterion pass/fail on that basis — keeping the bar an existence/structure check (defined
+    by the eval cases themselves) rather than a subjective score, including for the active/fuzzy
+    criteria (freshness ordering, conflict-both-flagged, retention demotion).
 - **REQ-EVAL-03:** The feature MUST include a **seed corpus of real notes** in indexable
   lifecycle folders, captured from genuine content (e.g. distilled from the deep-research
   reports), so the eval set runs against real material rather than only fixtures.
@@ -180,8 +195,13 @@ memory pillar's Recall Evaluation Criteria and MUST be actively performed, not o
   rebuilds (timestamps, operation, result counts) — local-only, **no content egress** — as a
   first concrete step toward the `meta/observability.md` posture.
   - Priority: P1
-  - Notes: log location/rotation/format are tech-spec details; what is logged MUST avoid recording
-    secret-tier content.
+  - Notes: log location/rotation/format are tech-spec details. What is logged MUST avoid recording
+    secret-tier content **and MUST treat the query text itself as potentially sensitive** — a
+    recall query can contain sensitive terms, so query text is logged only in a form consistent
+    with the negative-memory posture (verbatim, hashed, or omitted is a tech-spec decision). The
+    log MUST also have a **bounded growth/retention story** (a bound must exist; the exact
+    rotation/retention mechanism is deferred to forge-2-tech), consistent with the retention/decay
+    philosophy of REQ-QUAL-03.
 - **REQ-OBS-02:** Recall MUST give the operator **operational transparency**: an indication of
   index **freshness** (when it was last built / whether it just refreshed) and what was indexed
   vs. skipped (e.g. exempt/secret exclusions).
@@ -237,6 +257,9 @@ memory pillar's Recall Evaluation Criteria and MUST be actively performed, not o
     done; `meta/glossary.md` gains/links an "FTS5 recall" entry if needed.
   - *Next phase unblocked when:* cited local recall passes its eval set, clearing the REQ-MEM-05
     gate that blocks semantic/vector recall (build-plan item 3).
+- **C-7 (currency of cited docs):** Engine/provider-specific claims (e.g. SQLite/FTS5 behavior,
+  flags, limits) MUST cite **current official documentation**, not only the mid-2026 deep-research
+  reports. The reports are a starting point; the authoritative source is the live upstream docs.
 
 ## 6. Out of Scope
 
@@ -279,9 +302,13 @@ memory pillar's Recall Evaluation Criteria and MUST be actively performed, not o
   output, demonstrated by a negative-memory eval case (REQ-IDX-05, REQ-SEC-02).
 - **SC-4 (exempt-folder control):** Recall demonstrably includes or excludes `sources/`/`maps/`
   per the operator's choice, with the documented default behavior (REQ-IDX-04).
-- **SC-5 (freshness & conflict surfaced):** On the staleness pair and the conflict pair in the
-  seed corpus, recall surfaces the current-over-stale ordering with a staleness marker
-  (REQ-QUAL-01) and returns both conflicting notes flagged (REQ-QUAL-02).
+- **SC-5a (freshness surfaced):** On the staleness pair in the seed corpus, recall surfaces the
+  current-over-stale ordering with a staleness marker (REQ-QUAL-01). Unconditional v1 criterion.
+- **SC-5b (conflict surfaced):** On the conflict pair in the seed corpus, recall returns both
+  conflicting notes flagged as a disagreement (REQ-QUAL-02). **Applies if OQ-3 resolves to keep
+  conflict-flagging in v1.** If conflict-flagging drops to a fast-follow (per REQ-QUAL-02 Notes),
+  SC-5b is deferred with it and the eval set still *measures* conflict handling (informational),
+  so the gate stays satisfiable under either OQ-3 outcome.
 - **SC-6 (interactive & local):** A query over a personal-scale vault returns in under ~500 ms
   including the staleness check, with no network egress observed (REQ-PERF-01, REQ-SEC-01).
 - **SC-7 (auto-fresh):** After a note is added/changed, the next query reflects it without a

@@ -1,0 +1,35 @@
+{
+  "feature": "fts5-recall",
+  "createdAt": "2026-06-15T01:15:06Z",
+  "updatedAt": "2026-06-15T01:15:06Z",
+  "pipelineStatus": "active",
+  "currentStage": "forge-2-tech",
+  "notes": "forge-1-prd complete: PRD v1 for local full-text cited recall (roadmap Phase 1 / memory-pillar build-plan item 2, the SC-5 next feature). 28 reqs across indexing/query/recall-quality/eval+seed-corpus/perf/security/observability/maintainability; 5 constraints, 5 out-of-scope, 4 open questions, 8 SCs. Interview decisions: (1) recall CLI surface vs existing memory.py recall = DEFERRED to tech spec (C-4/OQ-4); (2) feature INCLUDES seeding a real corpus (distilled from deep-research reports) so eval runs on genuine content (REQ-EVAL-03); (3) index auto-detects staleness + refreshes before query (REQ-IDX-03); (4) hits = path+title+snippet, relevance-ranked (REQ-RECALL-01/02); (5) secret-tier-never-indexed required as OUTCOME, mechanism deferred (REQ-IDX-05/OQ-2 — no sensitivity: field exists yet); (6) scale = personal vault, sub-500ms interactive (REQ-PERF-01); (7) v1 ACTIVELY does staleness-surfacing + conflict-flagging + retention/decay (REQ-QUAL-01/02/03, all P1; conflict-flag = drop-candidate per OQ-3); (8) output = human default + opt-in --json machine mode (REQ-RECALL-04); (9) FTS5 = OUTCOME-only constraint (local/no-egress/no-3rd-party-dep stdlib), FTS5 marked volatile (REQ-MAINT-01/C-1); (10) exempt folders (sources/maps) = CONFIGURABLE include/exclude, default deferred (REQ-IDX-04/OQ-1 — diverges from roadmap 'exclude' line; note memory.py recall currently walks them); (11) keep structured filter parity tag/type/status (REQ-RECALL-03); (12) basic local audit log of queries+rebuilds, no egress (REQ-OBS-01). Out of scope: semantic/vector (Phase 2), MCP (Phase 3), write/edit/distill, multi-user/sync/hosted. Branch: forge/fts5-recall. Next: forge-verify fts5-recall (recommended) then forge-2-tech.",
+  "stages": {
+    "forge-1-prd": {
+      "status": "complete",
+      "version": 1,
+      "startedAt": "2026-06-15T00:50:00Z",
+      "completedAt": "2026-06-15T01:15:06Z",
+      "artifacts": [
+        "specs/fts5-recall/PRD.md"
+      ],
+      "basedOnVersions": {}
+    },
+    "forge-2-tech": {
+      "status": "pending"
+    },
+    "forge-3-specs": {
+      "status": "pending"
+    },
+    "forge-4-backlog": {
+      "status": "pending"
+    },
+    "forge-5-loop": {
+      "status": "pending"
+    },
+    "forge-6-docs": {
+      "status": "pending"
+    }
+  }
+}

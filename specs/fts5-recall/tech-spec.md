@@ -79,9 +79,11 @@ Internal helpers (private, single-file; names indicative): `_open_index()`, `_re
 ### 3.1 Recall surface: FTS5 behind the existing `recall` (OQ-4, C-4, REQ-RECALL-03)
 
 `cmd_recall` is rewritten to: (1) `_refresh_index()`; (2) build an FTS5 `MATCH` from the
-sanitized `QUERY`; (3) apply `--tag/--type/--status` as metadata predicates (identical semantics
-to today — `_normalize_status` is reused for `--status seed`↔`status/seed`); (4) rank
-(§3.6); (5) render. The three filter flags and the positional optional query are preserved
+sanitized `QUERY`; (3) apply `--tag/--type/--status` as `manifest` metadata predicates joined to
+the FTS candidate set on `path` (the exact join+predicate SQL, including `--tag` exact-membership
+matching, is specified in §3.2 "Query combination"; `_normalize_status` is reused for `--status
+seed`↔`status/seed`, and `--tag` preserves today's list-membership semantics — not substring);
+(4) rank (§3.6); (5) render. The three filter flags and the positional optional query are preserved
 **by construction**, so retiring the substring engine is not a user-visible regression
 (REQ-RECALL-03 Notes). Exit code stays `0` whether or not there are matches (REQ-RECALL-05,
 00 §7). **Alternatives considered:** a separate `search` verb or a standalone `tools/recall.py`
@@ -93,6 +95,10 @@ SQLite DB at `<repo>/.cache/fts5/index.db`, resolved via the existing `repo_root
 `AI_OS_REPO_ROOT` test override is honored). The directory is created on demand and added to
 `.gitignore` (`/.cache/`). The index is **never required in VCS** and is fully reconstructable by
 `index --rebuild` (REQ-IDX-02). It stores no authority — the vault remains the source of truth.
+**C-5 (single-user, single-host):** the index assumes a single local writer; no inter-process
+locking is provided because concurrent multi-process recall is out of scope (C-5). SQLite's
+default file locking suffices for the rare overlapping read, and the index is disposable
+(`--rebuild`) if a crash mid-refresh ever leaves it inconsistent.
 
 **Schema (volatile detail; FTS5 per sqlite.org/fts5.html):**
 
@@ -101,7 +107,8 @@ CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);          -- schema_version,
 CREATE TABLE manifest(                                         -- staleness + filter metadata
   path TEXT PRIMARY KEY,        -- repo-relative
   sha256 TEXT NOT NULL, mtime REAL, size INTEGER,
-  folder TEXT, type TEXT, status TEXT, tags TEXT,             -- status = first status/* tag
+  folder TEXT, type TEXT, status TEXT, tags TEXT,             -- status = first status/* tag;
+                                                              -- tags = delimiter-bounded "|t1|t2|"
   theme TEXT, created TEXT, title TEXT,
   sensitivity TEXT, conflicts_with TEXT,
   excluded INTEGER NOT NULL DEFAULT 0                          -- 1 = tracked but not in FTS (secret)
@@ -115,6 +122,32 @@ CREATE VIRTUAL TABLE notes_fts USING fts5(                     -- searchable con
 `schema_version` in `meta` guards forward changes: a mismatch triggers a full rebuild (graceful,
 REQ-SCALE-01). `porter unicode61` gives Unicode case/diacritic folding + English stemming
 ("routing" matches "route") — good prose-recall defaults; marked volatile.
+
+**Query combination (FTS ↔ manifest).** The relevance `MATCH` runs against `notes_fts`; every
+filter and exclusion predicate lives in `manifest`. The two are combined **in SQL by joining on
+`path`**, so FTS5 ranks only surviving rows (a Python post-filter that ranked-then-dropped would
+break any later result cap). `_fts_search()` issues:
+
+```sql
+SELECT f.path, bm25(notes_fts) AS score
+FROM notes_fts f JOIN manifest m ON m.path = f.path
+WHERE notes_fts MATCH :match            -- omitted entirely when QUERY is empty (§3.9)
+  AND m.excluded = 0                     -- secret notes never reach FTS, belt-and-braces
+  AND (m.sensitivity IS NULL OR m.sensitivity != 'secret')   -- query-time secret floor (§3.5)
+  AND (:type   IS NULL OR m.type   = :type)                  -- --type  parity
+  AND (:status IS NULL OR m.status = :status)                -- --status parity (normalized)
+  -- --tag exact membership (§3.1): see below
+;
+```
+
+The candidate rows (with `score` and the `manifest` metadata columns) are then ranked in Python
+per §3.6. `--type`/`--status` map to simple column equality (status normalized via the reused
+`_normalize_status`). **`--tag` keeps today's exact-membership semantics** (`_passes_filters`
+tests `tag in note.tags` over a parsed list, not a substring): `manifest.tags` is stored
+**delimiter-bounded** (`|theme/memory|status/stable|`) and matched with
+`AND (:tag IS NULL OR m.tags LIKE '%|' || :tag || '|%')`, so `--tag theme/memory` matches
+`theme/memory` but **never** `theme/memory-v2`. (The FTS-tokenized `notes_fts.tags` column exists
+only so tag text contributes to free-text `MATCH`; it is never used for `--tag` filtering.)
 
 ### 3.3 Auto-refresh / staleness (REQ-IDX-03, REQ-PERF-01/02)
 
@@ -270,8 +303,11 @@ co-tagged but off-topic for the precision criterion, and (d) one planted **fake-
 
 CLI is the API (§2 table). No HTTP/RPC. The `--json` recall mode and the `eval --json` summary are
 the machine contracts (REQ-RECALL-04). Exit codes follow the established taxonomy (00 §7):
-`0` success/recall-ran/eval-pass, `1` domain error (e.g. `eval` gate fail, index I/O error),
-`2` argparse usage error. `eval` returns `1` if any criterion fails so CI can gate on it.
+`0` success/recall-ran/eval-pass, `1` domain error, `2` argparse usage error. `eval` returns `1`
+if any criterion fails so CI can gate on it. This **extends 00 §7's taxonomy with two new exit-1
+sources** — `eval` gate failure and `index` I/O error — consistent with its existing "domain
+error → 1" rule (00 §7's "Source" column currently lists only `capture`/`verify`; forge-6-docs
+should add `eval`/`index` to that column when this ships).
 
 **Eval dataset (`tools/recall_eval.json`) shape:**
 
@@ -352,7 +388,9 @@ ordering, presence of `[stale]`/`[aged]`/`⚠ conflict` markers, JSON keys), not
   reflects it, SC-7); stat fast-path no-op on unchanged vault.
 - **Recall:** ranking (status weight), snippet/citation (path+title+snippet, SC-1), filter parity
   (`--tag/--type/--status`), `--json` shape, empty/malformed/no-match graceful (REQ-RECALL-05),
-  exempt-folder include/exclude (SC-4).
+  exempt-folder include/exclude (SC-4). **`--tag` parity guard:** `--tag theme/memory` matches a
+  note tagged `theme/memory` but NOT one tagged `theme/memory-v2` (exact membership, not substring
+  — REQ-RECALL-03 regression guard, §3.2).
 - **Quality:** staleness ordering+marker (SC-5a), seed-age decay + `--include-aged` (REQ-QUAL-03),
   conflict floor + heuristic (SC-5b), negative-memory exclusion at index *and* query (SC-3).
 - **Eval harness:** `memory.py eval` over the seed corpus → 7/7, exit `0`; a deliberately broken

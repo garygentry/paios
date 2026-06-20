@@ -36,6 +36,13 @@
         "forge-1-prd": 1
       }
     },
+    "forge-verify-tech": {
+      "status": "findings-applied",
+      "findingsFile": ".verification/VERIFY-tech-2026-06-20.md",
+      "findingsCount": 4,
+      "verifiedAt": "2026-06-20T00:00:00Z",
+      "fixedAt": "2026-06-20T00:00:00Z"
+    },
     "forge-3-specs": {
       "status": "pending"
     },

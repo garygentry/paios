@@ -46,7 +46,8 @@
       "priorFindingsCount": 4
     },
     "forge-3-specs": {
-      "status": "in-progress",
+      "status": "complete",
+      "commit": "eb5b017",
       "version": 1,
       "startedAt": "2026-06-20T00:00:00Z",
       "completedAt": "2026-06-20T00:00:00Z",

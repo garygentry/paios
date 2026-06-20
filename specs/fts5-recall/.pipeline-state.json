@@ -37,11 +37,13 @@
       }
     },
     "forge-verify-tech": {
-      "status": "findings-applied",
-      "findingsFile": ".verification/VERIFY-tech-2026-06-20.md",
-      "findingsCount": 4,
+      "status": "passed",
+      "findingsFile": ".verification/VERIFY-tech-2026-06-20-confirm.md",
+      "findingsCount": 0,
       "verifiedAt": "2026-06-20T00:00:00Z",
-      "fixedAt": "2026-06-20T00:00:00Z"
+      "fixedAt": "2026-06-20T00:00:00Z",
+      "priorFindingsFile": ".verification/VERIFY-tech-2026-06-20.md",
+      "priorFindingsCount": 4
     },
     "forge-3-specs": {
       "status": "pending"

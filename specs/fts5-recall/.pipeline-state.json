@@ -68,10 +68,13 @@
     },
     "forge-verify-specs": {
       "status": "findings-applied",
-      "findingsFile": ".verification/VERIFY-specs-2026-06-20.md",
-      "findingsCount": 18,
+      "findingsFile": ".verification/VERIFY-specs-2026-06-20-confirm.md",
+      "findingsCount": 6,
       "verifiedAt": "2026-06-20T00:00:00Z",
-      "fixedAt": "2026-06-20T00:00:00Z"
+      "fixedAt": "2026-06-20T00:00:00Z",
+      "priorFindingsFile": ".verification/VERIFY-specs-2026-06-20.md",
+      "priorFindingsCount": 18,
+      "priorFixedAt": "2026-06-20T00:00:00Z"
     },
     "forge-4-backlog": {
       "status": "pending"

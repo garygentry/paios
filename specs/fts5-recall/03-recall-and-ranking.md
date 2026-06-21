@@ -88,13 +88,14 @@ def cmd_recall(args: argparse.Namespace) -> int:
          line (REQ-OBS-01; spec 02 §5).
 
     Exit code is ALWAYS 0 (recall ran; no-match/empty/malformed are normal,
-    REQ-RECALL-05). The index is opened via _open_index_or_rebuild() (spec 02 §6,
-    shared with cmd_index): on IndexError_ corruption it deletes the DB and runs a
-    SINGLE auto _rebuild_index, then retries the open — so a one-time auto-rebuild
-    ALWAYS precedes any non-zero exit. Only if that single rebuild still raises
-    does it fail with exit 1 (REQ-SCALE-01; tech-spec §7). IndexUnavailableError
-    (FTS5 missing — NOT corruption) is not recoverable by rebuild and escapes to
-    exit 1 directly at the command boundary (00 §7).
+    REQ-RECALL-05). The index is opened via _open_index_or_rebuild() (spec 02 §6.1,
+    shared with cmd_index): on IndexError_ corruption it deletes the disposable DB
+    file and retries _open_index() ONCE (recreating an empty store; the subsequent
+    _refresh_index repopulates it) — so a one-time auto-rebuild ALWAYS precedes any
+    non-zero exit. Only if that single retry still raises does it fail with exit 1
+    (REQ-SCALE-01; tech-spec §7). IndexUnavailableError (FTS5 missing — NOT corruption)
+    is not recoverable by rebuild and escapes to exit 1 directly at the command
+    boundary (00 §7).
 
     Args:
         args: argparse Namespace with: query (str | None), tag (str | None),
@@ -110,9 +111,10 @@ def cmd_recall(args: argparse.Namespace) -> int:
 
 ```python
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
-    conn = _open_index_or_rebuild()           # spec 02 §6: open; on IndexError_
-                                              # corruption, delete + _rebuild_index
-                                              # ONCE, then fail exit 1 if still
+    conn = _open_index_or_rebuild()           # spec 02 §6.1: open; on IndexError_
+                                              # corruption, delete the DB + reopen
+                                              # ONCE (empty store; _refresh_index
+                                              # repopulates), then fail exit 1 if still
                                               # broken (REQ-SCALE-01). FTS5-missing
                                               # (IndexUnavailableError) still escapes.
     try:
@@ -255,7 +257,7 @@ bound value (no injection surface).
   the one rebuild still fails.
 - No rows → returns `[]` (a normal outcome, rendered as "no results" / `[]` in §6).
 
-## 4. `_sanitize_match(query)` — neutralize FTS5 operators (REQ-RECALL-05, §3.9)
+## 4. `_sanitize_match(query)` — neutralize FTS5 operators (REQ-RECALL-05, §8)
 
 ```python
 def _sanitize_match(query: str) -> str:

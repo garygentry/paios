@@ -203,6 +203,16 @@ only on 7/7. A unit test also drives `_run_eval` on a **deliberately broken** fi
 asserts a criterion FAILS + exit `1` — proving the gate actually gates (not a rubber stamp). This
 is the Phase-2 gate (SC-2); CI runs it on every push.
 
+**Dataset-error path (`EvalDatasetError`, distinct from the gate-fail above).** The gate-fail
+test exercises a *valid* dataset whose criterion does not pass (→ `<7/7` → exit 1). Separately,
+a unit test drives the three **malformed-dataset** modes that raise `EvalDatasetError` (`00` §7),
+each via an in-memory dict passed straight to `_run_eval`/`cmd_eval` (never the shipped JSON):
+(i) an unsupported `schema_version`; (ii) a `criteria` key set that is not exactly the seven
+`EVAL_CRITERIA`; (iii) a case with no assertion field. Assert each raises `EvalDatasetError`
+(or, at the `cmd_eval` boundary, emits the `f"eval dataset error: {detail}"` stderr message and
+returns exit 1). This is the covering test the §1 coverage floor (c) promises for the
+`EvalDatasetError` exit-1 source — separate from the gate-arithmetic failure.
+
 ## 7. Conventions & guards
 
 - **No third-party imports (SC-8):** a test greps `memory.py` + `test_recall.py` for disallowed
@@ -236,6 +246,8 @@ is the Phase-2 gate (SC-2); CI runs it on every push.
 - [ ] The `--tag` parity guard (`theme/memory` ≠ `theme/memory-v2`) passes.
 - [ ] The broken-eval-fixture test produces exit 1 (gate works) — driven via `_run_eval(dataset)`
       on an in-memory dict, never overwriting `tools/recall_eval.json`.
+- [ ] The `EvalDatasetError` test covers all three malformed-dataset modes (bad `schema_version`,
+      wrong `criteria` keys, no-assertion case) → raises / exit 1 with the `eval dataset error:` message.
 - [ ] The discover-name guard asserts `test_recall.py` matches the `test_*.py` pattern.
 - [ ] The no-socket assertion covers both the `recall` smoke and the `eval` path.
 - [ ] `RecallTestCase` subclasses `test_memory.VaultTestCase`; call sites use `run_cli([...])`.

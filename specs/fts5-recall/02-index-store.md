@@ -186,6 +186,9 @@ verbatim):
             _create_schema(conn)
             _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
         conn.commit()
+    except IndexUnavailableError:               # FTS5 missing — close before propagating
+        conn.close()                            # do not leak the connection (V-006)
+        raise
     except sqlite3.DatabaseError as exc:        # corrupt file (REQ-SCALE-01)
         conn.close()
         raise IndexError_(f"index DB at {path} is unreadable/corrupt: {exc}") from exc
@@ -904,9 +907,15 @@ def _open_index_or_rebuild() -> sqlite3.Connection:
     repopulates it. If the single retry still raises ``IndexError_``, it propagates to the
     command boundary → exit ``1``. ``IndexUnavailableError`` (FTS5-missing host) is NOT corruption
     and is never retried — it propagates directly.
+
+    NOTE: the handler ordering is load-bearing — ``IndexUnavailableError`` *subclasses*
+    ``IndexError_`` (00 §7), so it MUST be caught and re-raised before the corruption branch,
+    or an FTS5-missing host would have its DB wrongly deleted and reopened.
     """
     try:
         return _open_index()
+    except IndexUnavailableError:
+        raise                                     # FTS5 missing — not corruption, never retried
     except IndexError_:
         _index_path().unlink(missing_ok=True)   # discard corrupt, disposable DB (REQ-IDX-02)
         return _open_index()                      # fresh empty store; IndexError_ here → exit 1
@@ -978,7 +987,7 @@ with the query stored only as `q_sha256`.
 not here; listed because the scope/status story spans both docs.)
 
 **Consumed by (these docs call into this store):**
-- `03-recall-and-ranking.md` — `cmd_recall` calls `_open_index` + `_refresh_index` before
+- `03-recall-and-ranking.md` — `cmd_recall` calls `_open_index_or_rebuild` + `_refresh_index` before
   `_fts_search`, and calls `_audit("recall", query, len(hits), scope)` after rendering. The
   recall query joins `notes_fts` ↔ `manifest` (this doc's tables) and relies on the
   delimiter-bounded `manifest.tags` (§3.3) for exact `--tag` membership.

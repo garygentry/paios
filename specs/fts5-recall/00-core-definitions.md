@@ -108,6 +108,12 @@ def _note_conflicts_with(note: ParsedNote) -> str | None:
 
 ## 3. Core Data Types
 
+> **Public surface.** The only consumer-facing contract is the CLI subcommands (per
+> `01-architecture-layout.md` §2) plus the two `--json` shapes — the `RankedHit` projection
+> (`{path, title, snippet, type, status, created, score, markers}`) and the `eval --json`
+> summary object. Every `_`-prefixed helper and every dataclass defined in this document is
+> internal/single-file and may change.
+
 All are `@dataclass(frozen=True)` (the `memory.py` convention). Field docs are normative.
 
 ```python
@@ -143,16 +149,16 @@ class Hit:
     converts and weights it. `snippet` is the rendered matched excerpt (spec 03 §7), or the
     leading body text when the match is in title/tags only.
     """
-    path: str
-    title: str | None
-    snippet: str
-    note_type: str | None
-    status: str | None
-    created: str | None
+    path: str               # repo-relative, == manifest.path
+    title: str | None       # H1 via extract_h1, None if no H1
+    snippet: str            # FTS5 snippet() excerpt
+    note_type: str | None   # frontmatter `type`
+    status: str | None      # first status/* tag, None if none
+    created: str | None     # frontmatter `created` (YYYY-MM-DD), None if absent
     tags: str               # delimiter-bounded form (for conflict theme checks, spec 04)
-    theme: str
-    conflicts_with: str | None
-    bm25: float
+    theme: str              # delimiter-bounded theme/* tags
+    conflicts_with: str | None  # resolved conflicts-with target (00 §2.2), None if absent
+    bm25: float             # raw bm25() score, lower == more relevant
 
 
 @dataclass(frozen=True)
@@ -162,7 +168,7 @@ class RankedHit:
     `markers` holds zero or more of the MARKER_* constants (§6): "stale", "aged",
     "conflict", "possible-conflict". `score` is the final descending-sort key.
     """
-    hit: Hit
+    hit: Hit                # the underlying Hit
     score: float
     markers: tuple[str, ...]
 
@@ -178,12 +184,12 @@ class RecallQuery:
     normalized to the `status/<name>` form via the reused _normalize_status.
     """
     query: str | None
-    tag: str | None
-    note_type: str | None
+    tag: str | None             # exact --tag membership filter, None if unset
+    note_type: str | None       # --type filter (frontmatter `type`), None if unset
     status: str | None          # normalized
-    as_json: bool
-    include_sources: bool
-    include_aged: bool
+    as_json: bool               # --json flag: emit the RankedHit projection (REQ-RECALL-04)
+    include_sources: bool       # --include-sources flag: widen scope to sources/maps
+    include_aged: bool          # --include-aged flag: surface aged seed notes
 
 
 @dataclass(frozen=True)
@@ -208,11 +214,11 @@ class AuditRecord:
     `q_sha256` is the SHA-256 of the normalized query (never the plaintext). `op` is one of
     "recall" | "index" | "eval". `q_sha256` is None for ops without a query (e.g. index).
     """
-    ts: str                 # ISO-8601 UTC
-    op: str
-    q_sha256: str | None
-    hits: int
-    scope: tuple[str, ...]
+    ts: str                 # ISO-8601 UTC timestamp
+    op: str                  # one of "recall" | "index" | "eval"
+    q_sha256: str | None     # SHA-256 of normalized query; None for query-less ops (e.g. index)
+    hits: int                # result/affected count
+    scope: tuple[str, ...]   # active scope folder tuple
 
 
 @dataclass(frozen=True)
@@ -339,7 +345,7 @@ Follows the established taxonomy (`specs/bootstrap/00-core-definitions.md` §7):
 | Exit | Meaning | Sources |
 |------|---------|---------|
 | 0 | success / recall ran / eval passed | `recall` (incl. no-match), `index`, `eval` (7/7) |
-| 1 | domain error | `eval` gate fail (<7/7), `index`/recall I/O or FTS-unavailable error |
+| 1 | domain error | `eval` gate fail (<7/7), `index`/recall I/O or FTS-unavailable error, eval dataset error (`EvalDatasetError`) |
 | 2 | usage error | argparse (unchanged) |
 
 New exception types (caught at the command boundary, mapped to exit 1 with a stderr message —
@@ -354,6 +360,14 @@ class IndexError_(Exception):
 
 class IndexUnavailableError(IndexError_):
     """SQLite was built without FTS5 (probe failed, spec 02 §2). Actionable message; exit 1."""
+
+class EvalDatasetError(Exception):
+    """The recall-eval dataset is malformed or unsupported (spec 05). Maps to exit 1.
+
+    Standalone — NOT an index-store failure (no index is involved). Raised for three modes:
+    (1) a bad/unsupported ``schema_version``; (2) a ``criteria`` object that does not contain
+    exactly the seven ``EVAL_CRITERIA`` keys; (3) an eval case with no assertion field.
+    """
 ```
 
 **Per-note resilience (unchanged pattern):** parse/read failures on an individual note during

@@ -74,17 +74,24 @@ Private helpers added to the single file (names normative; grouped by owning spe
 | Helper | Purpose | Spec |
 |---|---|---|
 | `_open_index()` / `_assert_fts5()` | open/create DB; probe FTS5 (→ `IndexUnavailableError`) | 02 §2 |
+| `_meta_get(conn, key)` / `_meta_set(conn, key, value)` | meta-table key accessors | 02 §2 |
+| `_create_schema(conn)` / `_drop_schema(conn)` | apply/teardown the DDL | 02 §2 |
 | `_indexable_notes(scope)` | walk in-scope folders, skip README/secret | 02 §3 |
 | `_file_sha256(path)` | content hash (REQ-IDX-03) | 02 §3 |
 | `_index_one(conn, note)` / `_build_index_row(note)` | upsert one note → manifest + notes_fts | 02 §3 |
 | `_refresh_index(conn, scope)` → `IndexStats` | content-hash incremental reconcile | 02 §3 |
+| `_count_exempt_on_disk(scope)` | count exempt-folder `.md` files for the OBS-02 footer | 02 §4 |
 | `_rebuild_index(conn, scope)` | drop + recreate (`--rebuild`) | 02 §6 |
+| `_open_index_or_rebuild()` | shared open path: `_open_index()` + one auto-rebuild on corruption | 02 §6 |
+| `_read_stats(conn, scope)` → `IndexStats` | read-only stats builder for `index --status` | 02 §6 |
+| `_print_index_status(stats)` | freshness-summary printer | 02 §6 |
 | `_fts_search(conn, q)` → `list[Hit]` | sanitized MATCH joined to manifest | 03 §4 |
 | `_sanitize_match(query)` | quote tokens, neutralize FTS operators | 03 §6 |
 | `_rank_hits(hits, q)` → `list[RankedHit]` | status weight + seed decay + markers | 03 §5 |
 | `_status_weight(status)` / `_seed_age_penalty(status, created)` | ranking terms | 03 §5 |
 | `_make_snippet(...)` | FTS5 `snippet()` excerpt | 03 §7 |
 | `_detect_conflicts(ranked)` | floor + heuristic flagging | 04 §2/§3 |
+| `_body_of(hit)` | re-read note body via `parse_note(repo_root()/hit.path).body` for the conflict heuristic's durable-tier pair set (read-only) | 04 §3 |
 | `_render_hits_human(ranked, stats)` / `_render_hits_json(ranked)` | output | 03 §8 |
 | `_audit(op, query, hits, scope)` / `_rotate_audit()` | hashed JSONL audit | 02 §5 |
 | `_run_eval(dataset)` → `list[CriterionResult]` | eval harness | 05 §3 |

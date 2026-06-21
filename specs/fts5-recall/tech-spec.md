@@ -153,7 +153,7 @@ only so tag text contributes to free-text `MATCH`; it is never used for `--tag` 
 
 `_refresh_index()` runs at the top of every `recall`/`eval` (and `index` without `--status`):
 
-1. Enumerate indexable `*.md` (§3.4), skipping `README.md` (folder docs, 00 §1.1) and unparseable
+1. Enumerate indexable `*.md` (§3.4), skipping `README.md` (folder docs, `specs/bootstrap/00-core-definitions.md` §1.1) and unparseable
    notes (skip-with-warning, never abort — mirrors today's recall).
 2. For each file compute `sha256`; compare to `manifest.sha256`. **Changed/new** → re-`parse_note`,
    recompute metadata, `DELETE` then `INSERT` its `notes_fts` row (unless secret, §3.5) and
@@ -427,7 +427,11 @@ Per `meta/security-posture.md` §3 / `meta/integration.md`:
   walk is confined to `vault_root()` subfolders; (4) *FTS injection / crash via crafted query* →
   token-quoting sanitizer (§3.9); (5) *unbounded growth* — index is disposable; audit rotates;
   seed decay bounds active recall. The fake-credential seed note uses an obviously-non-functional
-  token so it is safe to commit.
+  token so it is safe to commit. **Index-size posture (REQ-SCALE-01):** the index DB size scales
+  linearly with indexed content (and grows further under `--include-sources`, which admits the
+  large reports' full body into `notes_fts`), and is intentionally unbounded — it is a derived,
+  gitignored artifact reconstructable via `--rebuild` and deletable at any time; large-vault
+  index-size optimization (e.g. external-content FTS5) is explicitly deferred.
 
 ## 11. Roadmap Entry/Exit Gate Block (C-6 / REQ-ROAD-01, spec-addendum addition 4)
 

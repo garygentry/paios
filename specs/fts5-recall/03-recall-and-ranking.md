@@ -42,7 +42,7 @@
 
 | Owns (specified here) | Defers to |
 |---|---|
-| `cmd_recall` pipeline wiring (§2) | `_refresh_index` / `_audit` → `02-index-store.md` |
+| `cmd_recall` pipeline wiring (§2) | `_open_index_or_rebuild` / `_refresh_index` / `_audit` → `02-index-store.md` |
 | `_fts_search` MATCH+manifest join (§3) | schema (`manifest`, `notes_fts`) → `00-core-definitions.md` §4 |
 | `_sanitize_match` (§4) | `Hit` / `RankedHit` / `RecallQuery` types → `00-core-definitions.md` §3 |
 | `_rank_hits`, `_status_weight`, `_seed_age_penalty` (§5) | `STATUS_WEIGHTS`, `SEED_DECAY_DAYS`, markers → `00-core-definitions.md` §6 |
@@ -88,10 +88,13 @@ def cmd_recall(args: argparse.Namespace) -> int:
          line (REQ-OBS-01; spec 02 §5).
 
     Exit code is ALWAYS 0 (recall ran; no-match/empty/malformed are normal,
-    REQ-RECALL-05). The only non-zero exit is an index/DB I/O failure that even a
-    single auto --rebuild cannot recover, surfaced as exit 1 by the index layer
-    (spec 02 §2; 00 §7) — that escapes this function as IndexError_/
-    IndexUnavailableError and is mapped to exit 1 at the command boundary.
+    REQ-RECALL-05). The index is opened via _open_index_or_rebuild() (spec 02 §6,
+    shared with cmd_index): on IndexError_ corruption it deletes the DB and runs a
+    SINGLE auto _rebuild_index, then retries the open — so a one-time auto-rebuild
+    ALWAYS precedes any non-zero exit. Only if that single rebuild still raises
+    does it fail with exit 1 (REQ-SCALE-01; tech-spec §7). IndexUnavailableError
+    (FTS5 missing — NOT corruption) is not recoverable by rebuild and escapes to
+    exit 1 directly at the command boundary (00 §7).
 
     Args:
         args: argparse Namespace with: query (str | None), tag (str | None),
@@ -107,7 +110,11 @@ def cmd_recall(args: argparse.Namespace) -> int:
 
 ```python
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
-    conn = _open_index()                      # spec 02 §2 (creates/probes FTS5)
+    conn = _open_index_or_rebuild()           # spec 02 §6: open; on IndexError_
+                                              # corruption, delete + _rebuild_index
+                                              # ONCE, then fail exit 1 if still
+                                              # broken (REQ-SCALE-01). FTS5-missing
+                                              # (IndexUnavailableError) still escapes.
     try:
         stats = _refresh_index(conn, scope)   # spec 02 §3 -> IndexStats (REQ-IDX-03)
 
@@ -243,8 +250,9 @@ bound value (no injection surface).
 - `sqlite3.OperationalError` on MATCH (a malformed FTS expression the sanitizer did not
   fully neutralize) → **caught**, logged at debug, return `[]` (treated as no-results,
   REQ-RECALL-05). Recall never crashes.
-- `sqlite3.DatabaseError` / corruption → propagates to the index layer's single auto
-  `--rebuild`-then-fail path (spec `02` §2; `00-core-definitions.md` §7), exit 1.
+- `sqlite3.DatabaseError` / corruption → propagates to `_open_index_or_rebuild`'s single
+  auto-rebuild-then-fail path (spec `02` §6; `00-core-definitions.md` §7), exit 1 only if
+  the one rebuild still fails.
 - No rows → returns `[]` (a normal outcome, rendered as "no results" / `[]` in §6).
 
 ## 4. `_sanitize_match(query)` — neutralize FTS5 operators (REQ-RECALL-05, §3.9)
@@ -425,6 +433,11 @@ def _seed_age_penalty(status: str | None, created: str | None) -> tuple[float, t
 > the seed corpus (Q-T1); the **stable principle** is "an aged seed is demoted below fresh
 > notes and is hidden by default."
 
+> **Producer↔consumer contract (03 → 04, V-005):** The ranker does not carry note
+> bodies forward; `Hit` has no body field. The conflict heuristic (`04-conflict-detection.md`
+> §3.3) re-reads bodies on demand via `parse_note(repo_root()/hit.path).body` for the small
+> durable-tier pair set (read-only, REQ-SEC-03).
+
 **Worked example (SC-5a freshness ordering).** Two notes on one topic match a query: a
 current `status/stable` note (`relevance = 2.0`, `weight = 1.0` → `score = 2.0`) and a
 superseded `status/archived` note (`relevance = 2.2`, `weight = 0.3` → `score = 0.66`,
@@ -576,7 +589,7 @@ and malformed input are all *normal* outcomes (`00-core-definitions.md` §7).
 | **Empty / whitespace `QUERY`** | `_sanitize_match` returns `""` → §3 omits the MATCH clause → lists filter-matched notes ranked by **status weight only** (parity with today's bare recall) | §3, §4, §5 |
 | **Malformed `QUERY`** (FTS operators / punctuation) | `_sanitize_match` quotes every token → no `OperationalError`; residual error caught in §3 → `[]` | §3, §4 |
 | **No matches** | `_render_hits_human` prints `no results` to **stderr** (nothing to stdout); `_render_hits_json` prints `[]` to stdout. Exit **0** | §6 |
-| **DB I/O / corruption** | index layer auto `--rebuild` once, else `IndexError_` → exit **1** (the *only* non-zero recall exit) | `00` §7, spec `02` §2 |
+| **DB I/O / corruption** | `_open_index_or_rebuild` auto-rebuilds once, else `IndexError_` → exit **1** (the *only* non-zero recall exit) | `00` §7, spec `02` §6 |
 
 This row-by-row table is the REQ-RECALL-05 contract; every cell is exercised by the §9
 verification checklist and spec `06` tests.
@@ -627,8 +640,10 @@ Confirm an implementation matches this spec:
   - `00-core-definitions.md` — `Hit`, `RankedHit`, `RecallQuery`, `IndexStats`,
     `STATUS_WEIGHTS`, `DEFAULT_STATUS_WEIGHT`, `SEED_DECAY_DAYS`, `TAG_DELIM`, the `MARKER_*`
     constants, the schema (`manifest`/`notes_fts`), and the error model (§7).
-  - `02-index-store.md` — `_open_index()`, `_refresh_index()` (→ `IndexStats`), and
-    `_audit()`, all called by the `cmd_recall` pipeline (§2).
+  - `02-index-store.md` — `_open_index_or_rebuild()` (open with single auto-rebuild
+    on corruption, REQ-SCALE-01), `_refresh_index()` (→ `IndexStats`), and `_audit()`,
+    all called by the `cmd_recall` pipeline (§2). The bare `_open_index()` it wraps and
+    `_rebuild_index()` are owned by spec 02 §6 — referenced here, not redefined.
   - `04-conflict-detection.md` — `_detect_conflicts(ranked)`, called between ranking and
     render (§2); produces the conflict markers this doc renders (§6).
 - **Binds to existing `memory.py`:** `_normalize_status` (L613), `_first_status` (L627),

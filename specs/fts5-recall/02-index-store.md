@@ -47,15 +47,23 @@ following private helpers added to `tools/memory.py`:
 | Helper | Purpose | Section |
 |---|---|---|
 | `_open_index()` | open/create the DB, create schema, guard `schema_version` | 2 |
+| `_open_index_or_rebuild()` | `_open_index()` with one auto-rebuild on corruption (`IndexError_`); shared open path for `cmd_index`/`cmd_recall`/`cmd_eval` | 6 |
 | `_assert_fts5(conn)` | probe FTS5 availability → `IndexUnavailableError` | 2 |
+| `_meta_get(conn, key)` | meta-table accessor (read one `meta.value`) | 2 |
+| `_meta_set(conn, key, value)` | meta-table accessor (upsert one `meta` row) | 2 |
+| `_create_schema(conn)` | DDL apply — create `meta`/`manifest`/`notes_fts` (00 §4) | 2 |
+| `_drop_schema(conn)` | DDL teardown — drop the three tables (schema rebuild / `--rebuild`) | 2 |
 | `_indexable_notes(scope)` | walk in-scope folders; skip README/unparseable; classify folder | 3 |
 | `_file_sha256(path)` | content hash of file bytes (freshness signal) | 3 |
 | `_build_index_row(note, ...)` → `IndexRow` | build the manifest row from a `ParsedNote` | 3 |
 | `_index_one(conn, row, body)` | upsert one note → `manifest` (+ `notes_fts` unless excluded) | 3 |
 | `_refresh_index(conn, scope)` → `IndexStats` | content-hash incremental reconcile | 4 |
+| `_count_exempt_on_disk(scope)` | count exempt-folder `*.md` on disk for the OBS-02 footer | 4 |
 | `_rebuild_index(conn, scope)` → `IndexStats` | drop + recreate both tables, full re-index | 6 |
 | `_audit(op, query, hits, scope)` | append one hashed `AuditRecord` JSONL line | 5 |
 | `_rotate_audit()` | bound `audit.log` to `AUDIT_KEEP_LINES` at `AUDIT_MAX_BYTES` | 5 |
+| `_read_stats(conn, scope)` → `IndexStats` | read-only stats builder for `index --status` (no refresh) | 6 |
+| `_print_index_status(stats)` | freshness summary printer (REQ-OBS-02) | 6 |
 | `cmd_index(args)` | the `index` subcommand handler | 6 |
 
 `_fts_search`, `_rank_hits`, `_make_snippet`, `_detect_conflicts`, `_render_hits_*`, and
@@ -229,7 +237,7 @@ stderr message, never a traceback (`00` §7).
 
 Mirrors today's `_iter_recall_notes` walk pattern (`tools/memory.py` L543: per-folder
 `base.rglob("*.md")`, sorted, with `parse_note` and per-note resilience) but adds: **scope
-selection** (REQ-IDX-04), **README skip** (folder docs, `00` §1.1), and **folder
+selection** (REQ-IDX-04), **README skip** (folder docs, `specs/bootstrap/00-core-definitions.md` §1.1), and **folder
 classification**. It does **not** itself drop secret notes — secret notes must still be tracked
 in the manifest with `excluded=1` (so staleness keeps working), so the secret decision is made
 in `_build_index_row`/`_refresh_index`, not here.
@@ -244,7 +252,8 @@ def _indexable_notes(scope: tuple[str, ...]) -> list[tuple[str, ParsedNote]]:
     path handles read failures uniformly (00 §7 per-note resilience).
 
     Skips (never returned):
-        * ``README.md`` files (folder docs, 00 §1.1) — case-sensitive ``name == "README.md"``.
+        * ``README.md`` files (folder docs, specs/bootstrap/00-core-definitions.md §1.1) —
+          case-sensitive ``name == "README.md"``.
 
     Does NOT skip:
         * Unparseable notes (``parse_error is not None``) — returned so the caller can emit the
@@ -270,7 +279,7 @@ def _indexable_notes(scope: tuple[str, ...]) -> list[tuple[str, ParsedNote]]:
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*.md")):
-            if path.name == "README.md":      # folder docs, 00 §1.1
+            if path.name == "README.md":      # folder docs, specs/bootstrap/00-core-definitions.md §1.1
                 continue
             try:
                 results.append((folder, parse_note(path)))
@@ -323,6 +332,12 @@ Builds the `IndexRow` (`00` §3) from a parsed note, computing every `manifest` 
 recall query's exact `--tag` membership works (spec `03` §4 / tech-spec §3.2). Sensitivity and
 `conflicts-with` are extracted via the `00` §2 accessors. `excluded` is set True iff
 `sensitivity == "secret"` (REQ-IDX-05).
+
+> **Null/empty/ill-typed `tags:`.** A note with absent, empty, or ill-typed `tags:`
+> frontmatter yields `tags=""`, `theme=""`, `status=None` (via the existing
+> `ParsedNote.tags`/`_first_status` coercion — scalar/`None`/non-list `tags:` normalizes to
+> `[]`). Such a note is still indexed, ranks at `DEFAULT_STATUS_WEIGHT`, and never matches a
+> `--tag` filter — no crash, no special-casing.
 
 ```python
 def _build_index_row(
@@ -609,6 +624,14 @@ def _count_exempt_on_disk(scope: tuple[str, ...]) -> int:
     return n
 ```
 
+> **Exempt-count walk cost (REQ-PERF-01).** `_count_exempt_on_disk` performs a recursive
+> `rglob("*.md")` over the exempt folders (`sources/`, `maps/`) on **every** recall — even on
+> the default scope where those folders are not indexed — to produce the OBS-02 footer count.
+> This is a directory walk in tension with the otherwise stat-only sub-500ms budget, but it is
+> bounded as acceptable at personal-vault scale (REQ-PERF-01): the exempt folders hold a handful
+> of files and the walk is `os.scandir`-backed with no per-file read or hash. (Caching this
+> count keyed on exempt-folder mtime is a possible future optimization, deferred.)
+
 > **Scope reconciliation detail (REQ-IDX-04).** Because step 4 deletes any manifest path not in
 > the freshly-walked in-scope set, narrowing scope (dropping `--include-sources`) automatically
 > prunes the `sources/`/`maps/` rows on the next refresh, and widening it indexes them. No
@@ -619,6 +642,13 @@ def _count_exempt_on_disk(scope: tuple[str, ...]) -> int:
 `stat()` per note plus one indexed `SELECT` — sub-100 ms at a few thousand notes, "no
 perceptible latency." A full content change re-hashes and re-indexes only the changed notes.
 The full-rebuild path (§6) is "within a few seconds" (tech-spec §3.3).
+
+**Index size posture (REQ-SCALE-01).** The index DB scales linearly with indexed content (and
+grows further under `--include-sources`, which pulls the large reports' full body into
+`notes_fts`); it is intentionally **unbounded**. This is acceptable because the DB is a derived,
+gitignored artifact reconstructable via `--rebuild` and deletable at any time (REQ-IDX-02).
+Large-vault index-size optimization (e.g. external-content FTS5 that stores only an offset back
+into the source file rather than a copy of the body) is explicitly deferred (REQ-SCALE-01).
 
 ## 5. Audit log (REQ-OBS-01)
 
@@ -709,6 +739,12 @@ untouched regardless). The log contains **no plaintext query and no note content
 hash, op, count, timestamp, and scope (REQ-OBS-01 / REQ-SEC-02). No network call anywhere
 (C-2/REQ-SEC-01).
 
+**Concurrency (C-5 scope-out).** The single-writer assumption (C-5) extends to the audit log:
+concurrent recall/index/eval invocations are out of scope, so the `_rotate_audit`
+read-modify-write race (a second invocation appending between the rotate's read and its
+`os.replace`) is accepted. Audit is best-effort observability and a lost line under concurrent
+invocation is non-fatal.
+
 ## 6. The `index` subcommand (REQ-IDX-01/02/03, REQ-OBS-02, REQ-PERF-02, REQ-SCALE-01)
 
 `cmd_index` manages the derived store directly. It is wired into `build_parser()` as the
@@ -724,8 +760,10 @@ def cmd_index(args: argparse.Namespace) -> int:
         * ``--status``: report freshness ONLY — open the index, read ``IndexStats`` from the
           current store (do NOT refresh/rebuild), print the freshness summary, exit 0. This is
           the read-only transparency mode (REQ-OBS-02): ``built_at`` (human time + "stale?"
-          hint), indexed/skipped counts, and the stored scope. No vault walk beyond the exempt
-          count.
+          hint), indexed/skipped counts, and the stored scope. The store is not refreshed,
+          but the exempt count itself is a recursive `rglob` over `sources/`/`maps/`
+          (`_count_exempt_on_disk`, §4) — a bounded directory walk, the only vault access on
+          this read-only path.
         * ``--rebuild``: full rebuild — ``_rebuild_index(conn, scope)`` (drop+recreate both
           tables, re-index every in-scope note from scratch, REQ-IDX-02). Prints the resulting
           ``IndexStats``. Use after a schema change or to recover a corrupt store.
@@ -744,8 +782,11 @@ def cmd_index(args: argparse.Namespace) -> int:
     """
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
     try:
-        conn = _open_index()
-    except IndexUnavailableError as exc:
+        conn = _open_index_or_rebuild()           # §6.1: open; one auto-rebuild on corruption
+    except IndexUnavailableError as exc:          # FTS5-missing host — unrecoverable
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except IndexError_ as exc:                     # corruption survived the single rebuild
         print(f"error: {exc}", file=sys.stderr)
         return 1
     try:
@@ -761,7 +802,8 @@ def cmd_index(args: argparse.Namespace) -> int:
         _audit("index", None, stats.indexed, scope)
         return 0
     except IndexError_ as exc:
-        # REQ-SCALE-01 graceful degradation: a corrupt store auto-rebuilds once, then fails.
+        # Open-time corruption already got its one auto-rebuild in _open_index_or_rebuild (§6.1);
+        # an IndexError_ here is a mid-write/refresh SQL failure → report and fail (REQ-SCALE-01).
         print(f"error: {exc}", file=sys.stderr)
         return 1
     finally:
@@ -822,29 +864,65 @@ def _read_stats(conn: sqlite3.Connection, requested_scope: tuple[str, ...]) -> I
 def _print_index_status(stats: IndexStats) -> None:
     """Print the human freshness summary to stdout (REQ-OBS-02). Stable, parseable lines.
 
-    Example:
+    The ``(refreshed N, removed M this run)`` parenthetical on the ``built:`` line is printed
+    ONLY when this invocation actually refreshed/removed something — i.e. it is OMITTED when
+    ``stats.refreshed == 0 and stats.deleted == 0``. This keeps the read-only ``index --status``
+    path (where ``_read_stats`` hardcodes ``refreshed=0, deleted=0``) from printing a misleading
+    "(refreshed 0, removed 0 this run)" that implies a refresh ran (matches the §8 ``--status``
+    example).
+
+    Example (refresh/rebuild path — counts present):
         index: 42 notes indexed  (scope: inbox,notes,archive)
         built: 2026-06-20T14:03:11Z  (refreshed 3, removed 1 this run)
         skipped: 3 exempt (sources/maps), 1 secret (sensitivity:secret)
+
+    Example (``--status`` read-only path — parenthetical omitted):
+        index: 42 notes indexed  (scope: inbox,notes,archive)
+        built: 2026-06-20T14:03:11Z
+        skipped: 3 exempt (sources/maps), 1 secret (sensitivity:secret)
+
     ``built_at == 0.0`` (never built) prints ``built: never`` so the operator sees an unbuilt
     store rather than a 1970 epoch.
     """
 ```
 
-> **REQ-SCALE-01 auto-rebuild-once (tech-spec §7).** When `_open_index` or `_refresh_index`
-> raises `IndexError_` from a *corrupt* store (not an FTS5-missing host), the recommended
-> recovery — applied by both `cmd_index` and `cmd_recall` (spec `03` §3) — is to delete the DB
-> file and call `_rebuild_index` **once**; if it still fails, report and exit `1`. The index is
-> disposable (REQ-IDX-02), so discarding a corrupt DB loses no authority. This doc specifies the
-> rebuild primitive; the one-retry wrapping is shared with spec `03`'s recall path (both call
-> the same `_open_index`/`_rebuild_index`).
+### 6.1 `_open_index_or_rebuild` — shared open path with auto-rebuild-once (REQ-SCALE-01, tech-spec §7)
+
+The one-retry corruption recovery is factored into a single named helper (owned here per `01`
+§3) so `cmd_index`, `cmd_recall` (spec `03` §2), and `cmd_eval` (spec `05` §3) all obtain a
+connection the same way and the auto-rebuild behavior is realized in exactly one place rather
+than re-described per command:
+
+```python
+def _open_index_or_rebuild() -> sqlite3.Connection:
+    """Open the index, auto-rebuilding **once** on corruption (REQ-SCALE-01, tech-spec §7).
+
+    The shared open path for ``cmd_index``/``cmd_recall``/``cmd_eval``. Tries ``_open_index()``;
+    if it raises ``IndexError_`` from a *corrupt* store, the disposable DB file (REQ-IDX-02) is
+    deleted and ``_open_index()`` is retried **once** against the now-absent path — which
+    recreates an empty, schema-current store. The caller's subsequent ``_refresh_index``
+    repopulates it. If the single retry still raises ``IndexError_``, it propagates to the
+    command boundary → exit ``1``. ``IndexUnavailableError`` (FTS5-missing host) is NOT corruption
+    and is never retried — it propagates directly.
+    """
+    try:
+        return _open_index()
+    except IndexError_:
+        _index_path().unlink(missing_ok=True)   # discard corrupt, disposable DB (REQ-IDX-02)
+        return _open_index()                      # fresh empty store; IndexError_ here → exit 1
+```
+
+The index is disposable (REQ-IDX-02), so discarding a corrupt DB loses no authority. This is the
+only place the delete-and-rebuild-once policy lives; both this document's `cmd_index` and spec
+`03`'s `cmd_recall` call `_open_index_or_rebuild()` (not bare `_open_index()`).
 
 ## 7. Error handling summary
 
 | Operation | Failure | Handling | Exit |
 |---|---|---|---|
 | `_assert_fts5` | SQLite lacks FTS5 | raise `IndexUnavailableError` → boundary message | 1 |
-| `_open_index` | DB open / corruption | raise `IndexError_` (after attempting schema rebuild) → auto-rebuild-once then fail | 1 |
+| `_open_index` | DB open / corruption | raise `IndexError_` (after attempting schema rebuild) | 1 |
+| `_open_index_or_rebuild` | corrupt store at open | delete disposable DB, retry `_open_index` once (§6.1); propagate `IndexError_` if still corrupt | 1 |
 | `_indexable_notes` / `_refresh_index` | per-note read/parse failure | skip-with-stderr-warning, never abort (mirrors `_iter_recall_notes`, 00 §7) | 0 |
 | `_file_sha256` | unreadable file | caller (`_refresh_index`) skips-with-warning | 0 |
 | `_index_one` / SQL layer | `sqlite3.Error` mid-write | propagate → `IndexError_` at boundary | 1 |

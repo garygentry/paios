@@ -321,8 +321,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
         dataset/index cannot be loaded (domain error).
 
     Raises:
-        Nothing escapes: IndexError_/IndexUnavailableError (00 §7) and a malformed
-        dataset are caught here, written to stderr, and mapped to exit 1.
+        Nothing escapes: IndexError_/IndexUnavailableError and EvalDatasetError (00 §7 —
+        EvalDatasetError is raised for a malformed dataset: bad schema_version, wrong
+        criteria keys, or a case with no assertion field) are caught here, written to
+        stderr (the EvalDatasetError message as ``f"eval dataset error: {detail}"``), and
+        mapped to exit 1.
     """
 ```
 
@@ -332,9 +335,15 @@ Behavior:
    ships beside `memory.py` in `tools/`, `01-architecture-layout.md` §1). Missing/unparseable file
    → stderr error + exit 1.
 2. Validate `schema_version` and that `criteria` has exactly the seven `EVAL_CRITERIA` keys
-   (`00-core-definitions.md` §6). Mismatch → stderr error + exit 1.
-3. `conn = _open_index()` then `_refresh_index(conn, scope=tuple(dataset["corpus_scope"]))`
-   (`02-index-store.md`) so the eval always runs against a current index of the real seed
+   (`00-core-definitions.md` §6). A bad/unsupported `schema_version`, or a `criteria` object
+   that does not contain exactly the seven `EVAL_CRITERIA` keys, causes `_run_eval` (via
+   `cmd_eval`) to raise `EvalDatasetError` (`00-core-definitions.md` §7 — a standalone
+   `Exception`, **not** a subclass of `IndexError_`, mapping to exit 1). `cmd_eval` catches it
+   at the command boundary, writes a user-facing message to stderr — `f"eval dataset error:
+   {detail}"` — and returns exit 1.
+3. `conn = _open_index_or_rebuild()` then `_refresh_index(conn, scope=tuple(dataset["corpus_scope"]))`
+   (`02-index-store.md` §6.1 — the shared open path: one auto-rebuild on a corrupt store before
+   failing, REQ-SCALE-01) so the eval always runs against a current index of the real seed
    corpus (SC-7 freshness applies here too). `_assert_fts5()` first → `IndexUnavailableError` →
    exit 1 with an actionable message.
 4. `results = _run_eval(dataset)` (§3.2) → `list[CriterionResult]` in `EVAL_CRITERIA` order.
@@ -422,7 +431,8 @@ testing-strategy "assert on structure, not text" rule, `06-testing-strategy.md`)
 
 `why` names the first failed field and the offending path so a CI failure is diagnosable
 (e.g. `"expect_top: got knowledge/archive/...md"`). A case with **no** assertion field present
-is a dataset error → `_run_eval` raises a caught error mapped to exit 1 by `cmd_eval` (§3.1).
+is a dataset error → `_run_eval` raises `EvalDatasetError` (`00-core-definitions.md` §7),
+caught at the command boundary by `cmd_eval` and mapped to a stderr message + exit 1 (§3.1).
 
 ### 3.4 Output (REQ-RECALL-04 parity; SC-2 gate line)
 
@@ -715,8 +725,11 @@ Stray idea: maybe cache embeddings somewhere someday to speed up recall. Never d
 
 > **`created` is load-bearing here.** This note must be older than `SEED_DECAY_DAYS` relative to
 > the eval run. Pin it well in the past (e.g. `2026-01-05`) so the eval is not date-fragile; the
-> testing strategy (`06-testing-strategy.md`) additionally tests decay with a synthetic clock so
-> the gate does not silently flip as wall-clock advances. The **retention** failure case asserts
+> testing strategy (`06-testing-strategy.md` §4) additionally tests decay stdlib-only (no mock
+> framework) by writing seed/aged notes with real `created` dates far enough in the past to cross
+> `SEED_DECAY_DAYS`, with the expected aged/stale state computed relative to
+> `datetime.date.today()` (never a hardcoded date), so the gate does not silently flip as
+> wall-clock advances. The **retention** failure case asserts
 > `must_not_contain` this note for a default query (`stray idea about caching embeddings someday`).
 > The **preferred** retention *expected* case (§2.4 note 1) sets `filters` unused and instead the
 > implementer SHOULD add a variant with `include_aged=True` asserting `expect_contains` +
@@ -775,7 +788,7 @@ deterministic existence check (SC-2).
   `EVAL_CRITERIA`, the marker constants (`MARKER_STALE`/`MARKER_AGED`/`MARKER_CONFLICT`/
   `MARKER_POSSIBLE_CONFLICT`), `INDEX_SCOPE_DEFAULT`, `SEED_DECAY_DAYS`, the §2 frontmatter
   fields (`sensitivity`, `conflicts-with`), and the exit-1 gate rule (§7).
-- `02-index-store.md` — `_open_index()`, `_refresh_index()`, `_assert_fts5()`, `_audit()`
+- `02-index-store.md` — `_open_index_or_rebuild()`, `_refresh_index()`, `_assert_fts5()`, `_audit()`
   (the eval refreshes the index and audits its run).
 - `03-recall-and-ranking.md` — `_fts_search()`, `_rank_hits()`, `_make_snippet()`,
   `RecallQuery`, the rendered `RankedHit` markers/snippet the matchers (§3.3) read. The eval

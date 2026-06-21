@@ -50,8 +50,8 @@ def _detect_conflicts(ranked: list[RankedHit]) -> list[RankedHit]:
         This is the layer the eval's pass/fail relies on (REQ-EVAL-02).
 
       • Heuristic (§3.x, ADVISORY): among DURABLE-tier hits only, co-returned pairs that
-        share a theme/up: topic AND carry an opposition cue get MARKER_POSSIBLE_CONFLICT
-        on BOTH. Best-effort; never a basis for eval pass/fail.
+        share a theme/* topic (v1 theme-only) AND carry an opposition cue get
+        MARKER_POSSIBLE_CONFLICT on BOTH. Best-effort; never a basis for eval pass/fail.
 
     The result set is returned with the SAME hits in the SAME order; only ``markers`` is
     extended. Both members of any flagged pair stay as separate hits — recall never merges
@@ -128,7 +128,7 @@ def _resolve_conflict_target(target: str, ranked: list[RankedHit]) -> RankedHit 
         The matching RankedHit, or None if the target is not present in this result set
         (then no pair is formed and nothing is flagged — REQ-QUAL-02 needs both members).
         Returns the FIRST match in result order if (pathologically) two hits share a slug;
-        slug uniqueness is a vault invariant (bootstrap 00 §4.1), so this is deterministic.
+        slug uniqueness is a vault invariant (bootstrap 00 §4.2), so this is deterministic.
 
     Notes:
         A target that resolves to its own declaring hit must be discarded by the caller
@@ -247,38 +247,30 @@ def _is_durable_tier(hit: Hit) -> bool:
 
 ### 3.2 Gate (b): shared topic
 
-Two durable-tier hits share a topic iff they share **at least one `theme/*` tag** OR they
-declare the **same `up:` MOC**. The `theme` check uses the delimiter-bounded `Hit.theme`
-string (00 §3/§6, form `"|theme/x|theme/y|"`): they share a theme iff the intersection of
-their parsed `theme/*` members is non-empty.
+Two durable-tier hits share a topic iff they share **at least one `theme/*` tag**. The
+`theme` check uses the delimiter-bounded `Hit.theme` string (00 §3/§6, form
+`"|theme/x|theme/y|"`): they share a theme iff the intersection of their parsed `theme/*`
+members is non-empty.
 
-The `up:` MOC is a frontmatter field parsed by `parse_note` (`memory.py`; `up:` is preserved
-as a scalar string, same mechanism noted in the dispatch brief). It is **not** currently a
-column in the manifest schema (00 §4). This document therefore specifies the topic gate on
-the data that **is** available on `Hit` — `theme` — and records the `up:` arm as a
-**schema-dependent extension**:
-
-> **WARNING / verify-before-implement:** `Hit`/`manifest` (00 §3/§4) do **not** carry an
-> `up` field today. To honor the "same `up:` MOC" arm of the topic gate (tech-spec §3.7),
-> the implementer must EITHER (i) add an `up` column to `manifest` + an `up` field to
-> `IndexRow`/`Hit` (an additive change to 00 §3/§4, coordinated with
-> [02-index-store.md](02-index-store.md)), OR (ii) ship the heuristic with
-> the **`theme/*`-only** topic gate in v1 and defer the `up:` arm. The `theme/*` arm is
-> sufficient for the seed conflict pair (which shares a `theme/*` tag — tech-spec §4 data
-> model, eval seed) and for SC-5b (which the floor satisfies regardless). The `up:` arm is
-> an advisory enhancement; its absence does not affect any eval pass/fail.
+> **DECISION (v1 — theme-only; `up:` arm DEFERRED):** v1 ships the **`theme/*`-only** topic
+> gate. The `up:` (MOC) arm of the topic gate is **deferred** — **no `up` column is added to
+> `manifest`/`IndexRow`/`Hit` in v1**. `Hit`/`manifest` (00 §3/§4) carry no `up` field, so
+> there is no data to gate on; adding one is out of scope for this feature and **must not** be
+> scheduled. The `theme/*` arm is sufficient for the seed conflict pair (which shares a
+> `theme/*` tag — tech-spec §4 data model, eval seed) and for SC-5b (which the floor satisfies
+> regardless). The `up:` arm was only ever an advisory enhancement; its absence does not
+> affect any eval pass/fail. If a future revision adds an `up` column, the gate can grow a
+> second arm then.
 
 ```python
 def _shared_topic(a: Hit, b: Hit) -> bool:
-    """True iff two hits share a theme/* tag (or the same up: MOC, if available) (§3.2)."""
+    """True iff two hits share a theme/* tag (§3.2).
+
+    v1 is theme-only; the up:/MOC arm is deferred (no `up` field on Hit/manifest).
+    """
     themes_a = {t for t in a.theme.split(TAG_DELIM) if t.startswith("theme/")}
     themes_b = {t for t in b.theme.split(TAG_DELIM) if t.startswith("theme/")}
-    if themes_a & themes_b:
-        return True
-    # up: arm — only when an `up` attribute is present on Hit (see WARNING above).
-    up_a = getattr(a, "up", None)
-    up_b = getattr(b, "up", None)
-    return bool(up_a) and up_a == up_b
+    return bool(themes_a & themes_b)
 ```
 
 ### 3.3 Gate (c): the opposition cue (Q-T2 — testable grammar)
@@ -324,14 +316,15 @@ Two notes carry an **opposition cue** iff:
   durable+shared-topic constraints** and is the first thing to drop if the heuristic is
   noisy — §3.4.)
 
-> **Body availability:** the claim/decision/negation scan needs the note **body**, which is
-> indexed in `notes_fts.body` but is **not** a field on `Hit` (00 §3). Two implementation
-> options, equivalent for this spec: (i) the ranker/search stage carries the body forward on
-> a transient field, or (ii) `_detect_conflicts` re-reads the two candidate notes' bodies via
-> `parse_note(path)` **only for the small set of durable-tier shared-topic pairs** (bounded
-> work — durable-tier hits in a single result page). Option (ii) keeps `Hit` unchanged and is
-> preferred; it touches the vault **read-only** (REQ-SEC-03). Record whichever is chosen in
-> [02-index-store.md](02-index-store.md) / [03-recall-and-ranking.md](03-recall-and-ranking.md).
+> **Body availability (DECISION — option ii, v1):** the claim/decision/negation scan needs
+> the note **body**, which is indexed in `notes_fts.body` but is **not** a field on `Hit`
+> (00 §3). v1 re-reads the body on demand: `_body_of(hit)` returns
+> `parse_note(repo_root() / hit.path).body`, re-reading the note from disk **only for the
+> bounded set of durable-tier shared-topic pairs** (durable-tier hits in a single result
+> page — small, bounded work). `Hit` and the §3 SQL are **unchanged**, and the vault is
+> touched **read-only** (REQ-SEC-03). The ranker/search stage does **not** carry body forward
+> on any transient field. (`_body_of`, owner: spec 04, is listed in the
+> [01-architecture-layout.md](01-architecture-layout.md) §3 helper inventory.)
 
 ```python
 _NEG_PREFIXES = ("not-", "no-", "never-")
@@ -371,16 +364,17 @@ for x in range(len(durable)):
             heuristic_flagged.add(j)   # BOTH members (REQ-QUAL-02)
 ```
 
-(`_body_of` is the body-access shim from the §3.3 note — re-read via `parse_note` or a
-carried field.) The pair iteration is **deterministic** (result-order indices, ascending
-pairs), so even the advisory layer is reproducible.
+(`_body_of(hit)` re-reads the note body via `parse_note(repo_root() / hit.path).body`, per
+the §3.3 decision — read-only, no body carried forward.) The pair iteration is
+**deterministic** (result-order indices, ascending pairs), so even the advisory layer is
+reproducible.
 
 **Determinism / precision contract (this is the OQ-3 / REQ-EVAL-02 guarantee):**
 
 | Layer | Flagged when… | NOT flagged when… | Eval role |
 |---|---|---|---|
 | **Floor** (`MARKER_CONFLICT`) | both members of a `conflicts-with` pair are in the result set | partner absent from result set; self-link; no `conflicts-with` field | **Pass/fail anchor** (deterministic — REQ-EVAL-02, SC-5b) |
-| **Heuristic** (`MARKER_POSSIBLE_CONFLICT`) | both durable-tier (notes/, stable/open) **and** share a `theme/*` (or `up:`) **and** opposition cue | either non-durable; no shared topic; same/absent claim values | **Advisory only** — never asserted as pass/fail |
+| **Heuristic** (`MARKER_POSSIBLE_CONFLICT`) | both durable-tier (notes/, stable/open) **and** share a `theme/*` (v1 theme-only) **and** opposition cue | either non-durable; no shared topic; same/absent claim values | **Advisory only** — never asserted as pass/fail |
 
 Stability statement for the eval (spec 05): the **floor fires deterministically** on the
 seed conflict pair whenever a query returns both notes, independent of the heuristic. The
@@ -457,14 +451,16 @@ Example (`--json` fragment, same pair):
   and the frozen-dataclass convention.
 - **Binds to existing `memory.py`:** `slug` (L188), `extract_h1` (L340, for title→slug
   identity), `_first_status` (L627, status already on `Hit.status`), `parse_note` (for the
-  optional body re-read of §3.3). No change to these functions.
+  body re-read of §3.3 via `_body_of`). No change to these functions.
 - **Used by:** [03-recall-and-ranking.md](03-recall-and-ranking.md) — calls
-  `_detect_conflicts` in the recall pipeline after ranking, owns rendering of the marker
-  strings, and (if option (i) of §3.3 is chosen) carries body text forward.
-- **Possible additive schema touch:** the `up:` topic arm (§3.2) needs an `up` field on
-  `IndexRow`/`Hit`/`manifest` — coordinate with
-  [02-index-store.md](02-index-store.md) if implemented; otherwise ship
-  `theme/*`-only.
+  `_detect_conflicts` in the recall pipeline after ranking and owns rendering of the marker
+  strings. It does **not** carry note body forward: `_detect_conflicts` re-reads bodies via
+  `_body_of`/`parse_note` for the bounded durable-tier pair set (§3.3 decision).
+- **No additive schema touch in v1:** the `up:` topic arm (§3.2) is **deferred** — **no `up`
+  column/field is added** to `manifest`/`IndexRow`/`Hit` in v1, and none must be scheduled.
+  v1 ships the `theme/*`-only topic gate (see the §3.2 DECISION). Should a future revision
+  introduce an `up` column, the heuristic can grow the second arm at that time; this feature
+  does not.
 - **Exercised by:** [05-eval-and-seed-corpus.md](05-eval-and-seed-corpus.md) — the conflict
   criterion asserts on the floor (`MARKER_CONFLICT`) over the seed conflict pair (SC-5b);
   the near-miss seed note (co-tagged, same claim) asserts NO false flag.

@@ -117,11 +117,13 @@
       "fixCommit": "e541163"
     },
     "forge-verify-impl": {
-      "status": "findings-applied",
-      "findingsFile": "specs/fts5-recall/.verification/VERIFY-impl-2026-06-22.md",
-      "findingsCount": 15,
+      "status": "passed",
+      "findingsFile": "specs/fts5-recall/.verification/VERIFY-impl-2026-06-22-confirm.md",
+      "findingsCount": 1,
       "verifiedAt": "2026-06-22T00:00:00Z",
-      "fixedAt": "2026-06-22T00:00:00Z"
+      "priorFindingsFile": "specs/fts5-recall/.verification/VERIFY-impl-2026-06-22.md",
+      "priorFindingsCount": 15,
+      "priorFixedAt": "2026-06-22T00:00:00Z"
     }
   }
 }

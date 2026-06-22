@@ -137,7 +137,7 @@ are all expected at this stage and are non-issues.
   but gives forge-3 no tiebreaker, risking an arbitrary or stalled choice.
 - **Suggested fix:** Add a default selection criterion to §3.7 (or §10): e.g. "default the first
   roadmap feature to the phase that most directly unblocks automated *recall* over the existing
-  hand-captured vault (local FTS5 recall, build-plan item 2), unless Gary directs otherwise." Gives
+  hand-captured vault (local FTS5 recall, build-plan item 2), unless the operator directs otherwise." Gives
   forge-3 a concrete default while leaving room to override.
 - **References:** PRD SC-5, REQ-ROAD-01; tech-spec.md §3.7, §10
 - **Checklist:** CHECK-T (success-criteria coverage / SC-5 actionability)
@@ -205,7 +205,7 @@ are all expected at this stage and are non-issues.
 - **Addresses:** V-006
 - **Checklist:** CHECK-T (SC-5 actionability)
 - **Action:** Add a default-first-feature criterion (recommend: the phase that unblocks automated
-  recall — local FTS5, build-plan item 2 — unless Gary directs otherwise).
+  recall — local FTS5, build-plan item 2 — unless the operator directs otherwise).
 - **Depends on:** none
 - **Rationale:** Low-risk quality improvement; order-independent.
 

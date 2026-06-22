@@ -1,6 +1,6 @@
 # Spec Addendum — Future Implementation-Spec Contract
 
-This is the project-level **future-spec contract**: a thin layer **on** the feature-forge pipeline, not a standalone spec template. It applies to **every future executable pillar feature** (REQ-SPEC-01). It is the single canonical home for the additions PAI-OS layers on top of forge.
+This is the project-level **future-spec contract**: a thin layer **on** the feature-forge pipeline, not a standalone spec template. It applies to **every future executable pillar feature** (REQ-SPEC-01). It is the single canonical home for the additions paios layers on top of forge.
 
 This document **complements feature-forge — it does not replace it.** Future specs are still authored with the forge pipeline (`forge-1-prd → forge-2-tech → forge-3-specs → …`); this addendum names only the delta forge does not already cover.
 

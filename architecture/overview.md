@@ -1,6 +1,6 @@
-# PAI-OS — Architecture Overview
+# paios — Architecture Overview
 
-This is the master architecture document for PAI-OS — a **P**ersonal **AI** **O**perating
+This is the master architecture document for paios — a **P**ersonal **AI** **O**perating
 **S**ystem. It is the opinionated, committal definition of what the system is and how it is
 organized. It is deliberately thin: the system-level material lives here; each pillar's
 decision and rationale live in its own linked deep-dive under `architecture/pillars/`, so a
@@ -10,16 +10,16 @@ single pillar can be revised without rewriting the whole set. Cross-pillar coupl
 This is a definition, not a survey — where the research reports disagree or leave a choice
 open, this document and the pillar docs make a call and record why.
 
-## What PAI-OS Is / Is Not
+## What paios Is / Is Not
 
-PAI-OS is a **personal operating substrate**: a durable, versioned home for one person's
+paios is a **personal operating substrate**: a durable, versioned home for one person's
 knowledge and the agentic harness that operates over it. It is defined as much by what it
 deliberately is *not* as by what it is. Three comparators fix the boundary.
 
-| Comparator | PAI-OS **is** | PAI-OS **is not** |
+| Comparator | paios **is** | paios **is not** |
 |------------|---------------|-------------------|
 | A **chatbot** | A versioned substrate with durable, cross-session memory: notes persist in a plain-text vault, survive any single conversation, and are recalled by hand or by tool on demand. | A turn-by-turn conversational product. There is no "session" that owns the state — the vault owns the state, and conversations are transient operators over it. |
-| An **agent framework** | A *personal operating substrate that uses* agents and coding-agent harnesses to act over one person's data. It integrates existing harnesses (the `~/.claude` ecosystem) rather than re-implementing them. | A framework or library *for building* general-purpose agents. PAI-OS does not ship an agent-authoring API; it is the substrate a harness operates on, not a toolkit others build agents with. |
+| An **agent framework** | A *personal operating substrate that uses* agents and coding-agent harnesses to act over one person's data. It integrates existing harnesses (the `~/.claude` ecosystem) rather than re-implementing them. | A framework or library *for building* general-purpose agents. paios does not ship an agent-authoring API; it is the substrate a harness operates on, not a toolkit others build agents with. |
 | A **traditional OS** | OS-*analogous* in its decomposition: memory ≈ brain (RAM + disk), storage/retrieval ≈ filesystem, orchestration/harness ≈ kernel, model routing ≈ CPU / scheduler, the MCP tool surface ≈ the syscall layer. The analogy organizes the five pillars (see [Operating Model](#operating-model)). | A literal operating system. There is no kernel scheduler, no process isolation, no memory protection in the literal sense. The OS framing is an **analogy that structures the design**, not an implementation claim. |
 
 Each row asserts both an "is" and an "is-not"; the operating-model section below strengthens
@@ -28,7 +28,7 @@ script.
 
 ## The Five Pillars
 
-PAI-OS is organized into five pillars. The pillar set and the OS-analogy column are fixed;
+paios is organized into five pillars. The pillar set and the OS-analogy column are fixed;
 each pillar's decision is committed in its linked deep-dive. This table is canonical — the
 pillar docs bind to the names and roles here.
 
@@ -38,7 +38,7 @@ pillar docs bind to the names and roles here.
 | Storage & Retrieval | filesystem | The vault is the filesystem; retrieval is the read path — staged, hand-first, then progressively automated. | [[2-storage-retrieval]] |
 | Orchestration & Harness | kernel | The coding-agent harness is the kernel; MCP is the syscall layer; integrate-with (not absorb) `~/.claude`. | [[3-orchestration]] |
 | Model Routing | CPU / scheduler | Choosing which model runs a given call, along an enumerated set of policy dimensions; cloud-first frontier default. | [[4-model-routing]] |
-| Deployment & Interface | I/O + syscall surface | Where PAI-OS runs and how the human operator works with it; single-machine now, multi-machine + phone directional. | [[5-deployment-interface]] |
+| Deployment & Interface | I/O + syscall surface | Where paios runs and how the human operator works with it; single-machine now, multi-machine + phone directional. | [[5-deployment-interface]] |
 
 ## Operating Model
 
@@ -60,7 +60,7 @@ five pillars** — this section reconciles them rather than inventing a third ta
 | Deployment & Interface | Deployment plane | I/O + syscall surface (MCP = syscall) |
 
 The GPT "five runtime planes" and the Claude OS analogy are two lenses on one decomposition;
-PAI-OS adopts both and adds no novel taxonomy on top.
+paios adopts both and adds no novel taxonomy on top.
 
 ### Authority & data flow
 
@@ -93,7 +93,7 @@ restatement of it. The canonical approval rules live in [[integration]] and [[se
 
 ### What makes this "OS-like" vs a helper script
 
-A helper script runs, returns, and forgets. PAI-OS is OS-like because it has properties a
+A helper script runs, returns, and forgets. paios is OS-like because it has properties a
 helper script lacks — at minimum:
 
 1. **Persistent durable state across sessions.** The vault outlives any conversation; memory

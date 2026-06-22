@@ -1,6 +1,6 @@
 # Sources
 
-Map-of-Content indexing the three AI OS research reports that ground the PAI-OS architecture definition. Each pillar doc's `## Sources` section and `architecture/overview.md` point back here.
+Map-of-Content indexing the three AI OS research reports that ground the paios architecture definition. Each pillar doc's `## Sources` section and `architecture/overview.md` point back here.
 
 ## Research Reports
 

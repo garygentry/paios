@@ -1,6 +1,6 @@
 # Glossary
 
-Canonical home for PAI-OS domain vocabulary (REQ-SCAF-07, REQ-NFR-AGENT-01). Every other doc that uses a term links here; no other doc redefines a term.
+Canonical home for paios domain vocabulary (REQ-SCAF-07, REQ-NFR-AGENT-01). Every other doc that uses a term links here; no other doc redefines a term.
 
 ---
 
@@ -10,9 +10,9 @@ Canonical home for PAI-OS domain vocabulary (REQ-SCAF-07, REQ-NFR-AGENT-01). Eve
 
 **GraphRAG** — Retrieval over a knowledge *graph* (entities + relations), not just text chunks; the `graphify` tool is a future enabler per the memory build plan in `architecture/pillars/1-memory.md`.
 
-**harness** — The agent runtime (e.g., Claude Code) that loads context, calls tools and models, and applies approval gates — the concrete thing acting as kernel in PAI-OS.
+**harness** — The agent runtime (e.g., Claude Code) that loads context, calls tools and models, and applies approval gates — the concrete thing acting as kernel in paios.
 
-**kernel** — The orchestration/harness core that schedules work and mediates tool calls; in PAI-OS the coding-agent harness plays this role (OS analogy). See `architecture/pillars/3-orchestration.md`.
+**kernel** — The orchestration/harness core that schedules work and mediates tool calls; in paios the coding-agent harness plays this role (OS analogy). See `architecture/pillars/3-orchestration.md`.
 
 **MCP** — Model Context Protocol — the standard "syscall layer" by which agents reach external tools and data. Security caveats: `meta/security-posture.md`.
 
@@ -24,4 +24,4 @@ Canonical home for PAI-OS domain vocabulary (REQ-SCAF-07, REQ-NFR-AGENT-01). Eve
 
 **substrate** — This repository: the version-controlled home that holds the system's parts — architecture definition, knowledge vault, and glue scripts.
 
-**vault** — The Obsidian-openable `knowledge/` tree of Markdown notes and `[[wikilinks]]`; the memory substrate of PAI-OS.
+**vault** — The Obsidian-openable `knowledge/` tree of Markdown notes and `[[wikilinks]]`; the memory substrate of paios.

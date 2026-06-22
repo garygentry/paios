@@ -16,7 +16,7 @@ model, or refusal-to-egress) is a deliberate, dimension-driven exception — nev
 around.**
 
 - **Cloud-first frontier default (C-1).** The default route for a unit of work is the strongest
-  frontier hosted model that fits the task. PAI-OS does not start from "run everything locally
+  frontier hosted model that fits the task. paios does not start from "run everything locally
   and reach for the cloud only when forced"; it starts from the frontier and steps *down* or
   *off-host* only when a routing dimension demands it. Capability is the default optimization
   target; cost, latency, and locality are constraints applied on top.
@@ -61,7 +61,7 @@ made here compounds across the whole system. Recorded so the decision is revisit
 re-running the research**:
 
 - **Cloud-first maximizes the thing that is actually scarce: capability.** The frontier hosted
-  models are, for most of PAI-OS's reasoning-heavy work, materially better than anything
+  models are, for most of paios's reasoning-heavy work, materially better than anything
   runnable on a single Linux host (C-2). Starting from the frontier and stepping down only when
   a dimension forces it keeps the default experience as capable as possible; starting from local
   and reaching up would cap quality on undifferentiated cost savings. The leverage is in the

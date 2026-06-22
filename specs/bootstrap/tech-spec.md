@@ -1,7 +1,7 @@
 # Bootstrap — Technical Specification
 
 > Feature: `bootstrap` · Forge pipeline stage 0 · Based on PRD v3
-> System identity: **Personal AI OS (PAI-OS)** — descriptive working name; codename deferred (resolves OQ-1).
+> System identity: **Personal AI OS (paios)** — descriptive working name; codename deferred (resolves OQ-1).
 
 ## 1. Overview
 
@@ -120,7 +120,7 @@ most "OS-shaped" but over-built for bootstrap, where only memory is specified de
 ### 3.2 Agent entry point — `AGENTS.md` canonical + `CLAUDE.md` stub (REQ-SCAF-03, REQ-NFR-AGENT-01)
 
 **Decision.** `AGENTS.md` at repo root is the single source of truth for repo conventions
-(vendor-neutral, readable by any agent). `CLAUDE.md` is a 2-line stub: "This is a PAI-OS repo;
+(vendor-neutral, readable by any agent). `CLAUDE.md` is a 2-line stub: "This is a paios repo;
 conventions live in `AGENTS.md` — read it first." Each convention rule has exactly one
 authoritative home; `CLAUDE.md` only redirects.
 
@@ -180,7 +180,7 @@ cloud-first frontier default); **deployment/interface** → C-2 (single-machine 
 phone directional); **orchestration** → C-3 (integrate-with-not-absorb the ~/.claude ecosystem);
 every pillar additionally cites C-1 wherever model posture bears on the decision.
 
-`overview.md` additionally carries the **is / is-not** boundary (REQ-DEF-03 — PAI-OS vs chatbot
+`overview.md` additionally carries the **is / is-not** boundary (REQ-DEF-03 — paios vs chatbot
 vs agent framework vs traditional OS) and a 5-pillar summary table (REQ-DEF-02).
 
 **Provenance (REQ-DEF-05, REQ-OBS-01).** Claims cite reports inline via `[[wikilink]]`; each
@@ -291,7 +291,7 @@ memory** (secrets/credentials/transient/sensitive data never indexed) — and lo
 roadmap phase gate (§3.13, REQ-ROAD-03). Grounded in `[[aois-deep-research-claude]]` (LongMemEval,
 Deep Memory Retrieval) and `[[aois-deep-research-gpt]]` (temporal/conflict failure modes).
 
-**Default first roadmap feature (SC-5 tiebreaker).** Unless Gary directs otherwise, `roadmap.md`
+**Default first roadmap feature (SC-5 tiebreaker).** Unless the operator directs otherwise, `roadmap.md`
 should name as the first follow-on forge feature the phase that most directly unblocks **automated
 recall** over the already-hand-captured vault — i.e. build-plan item (2), local full-text recall
 (SQLite FTS5). It delivers the soonest leverage on the existing notes and is the smallest credible
@@ -529,13 +529,13 @@ Documented in `meta/integration.md`. The seams (verified from `~/.claude`):
 - **Skills** (`~/.claude/skills/`: `graphify`, `diagram-generator`, `playwright-cli`,
   `starlight-docs`, and symlinks `feature-forge`, `rauf`, `find-skills`). The repo *references*
   these by convention; it does not copy them in.
-- **`feature-forge`** is a symlink to `/home/gary/workspace/feature-forge`. **Data-flow
+- **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
   direction:** the ai-os repo is *consumed by* feature-forge (the pipeline operates on
   `specs/`), not vice-versa. No import risk; documented for clarity.
 - **`graphify`** (trigger `/graphify`): can write into an Obsidian vault (`--obsidian`) and serve
   the graph over MCP (`--mcp`). Cited in the §3.7 storage/retrieval build plan as an existing tool
   to leverage later — **not** wired up in bootstrap.
-- **Per-project agent memory** (`~/.claude/projects/-home-gary-workspace-ai-os/memory/`) and the
+- **Per-project agent memory** (`~/.claude/projects/<project-slug>/memory/`) and the
   in-repo `.claude/agent-memory/` (forge verifier) use the `name`/`description`/`metadata.type`
   schema. This is a **distinct layer** from the vault's `tags`/`up`/`type` schema: agent
   per-session working memory vs. the durable knowledge substrate. `meta/integration.md` states the
@@ -647,7 +647,7 @@ drivers).
 
 ## 10. Open Technical Questions
 
-- **OQ-1 (name):** resolved here as *descriptive* "Personal AI OS (PAI-OS)"; a codename may still
+- **OQ-1 (name):** resolved here as *descriptive* "Personal AI OS (paios)"; a codename may still
   be chosen later without rework.
 - **OQ-2 (glue), OQ-3 (layout), OQ-4 (sensitivity tiers):** resolved in §3.6, §3.1, §3.9.
 - **OQ-5 (is feature-forge the permanent pillar mechanism):** unresolved — a roadmap/process

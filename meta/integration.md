@@ -1,6 +1,6 @@
 # Integration Boundary
 
-This is the **single canonical home** for the boundary between the PAI-OS substrate (this
+This is the **single canonical home** for the boundary between the paios substrate (this
 repo) and the surrounding `~/.claude` ecosystem: the integration seam, the precedence /
 ownership model, the approval boundaries, and the (documented-only) future source-of-truth
 path. Other docs — including `AGENTS.md` and
@@ -23,7 +23,7 @@ it in. The seams (verified against `~/.claude`):
   `playwright-cli`, `starlight-docs`, and the symlinked `feature-forge`, `rauf`,
   `find-skills`. These are **referenced, not absorbed** — they remain reusable global
   capabilities; the repo does not vendor copies of them.
-- **`feature-forge`** is a symlink to `/home/gary/workspace/feature-forge`. **Data-flow
+- **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
   direction:** the ai-os repo is *consumed by* feature-forge — the pipeline operates on this
   repo's `specs/` tree. Data flows **INTO** forge, not out of it. There is no import
   dependency from the repo onto forge; the seam is documented only for clarity.
@@ -39,7 +39,7 @@ it in. The seams (verified against `~/.claude`):
   indexed or served over MCP.
 - **Per-project agent memory vs. the vault schema — DISTINCT LAYERS THAT DO NOT MERGE.** The
   global per-project memory at
-  `~/.claude/projects/-home-gary-workspace-ai-os/memory/` and the in-repo
+  `~/.claude/projects/<project-slug>/memory/` and the in-repo
   `.claude/agent-memory/` (forge verifier memory) use a `name` / `description` /
   `metadata.type` schema — agent **per-session working memory**. This is a **separate layer**
   from the vault's `tags` / `up` / `type` frontmatter schema (the durable knowledge

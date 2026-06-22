@@ -1,6 +1,6 @@
 # Memory / Context
 
-> The deepest pillar. PAI-OS exists to give one person a durable memory; this doc commits
+> The deepest pillar. paios exists to give one person a durable memory; this doc commits
 > the memory model, the lifecycle, the bar recall must clear, and the ordered plan for
 > automating it. The frontmatter schema and tag taxonomy are **not** redefined here — they
 > are owned by [[CONVENTIONS]] (canonical) and the core-definitions contract. This pillar is
@@ -8,7 +8,7 @@
 
 ## Decision
 
-PAI-OS memory is a **tiered, plain-text, file-as-identity vault** operated through an
+paios memory is a **tiered, plain-text, file-as-identity vault** operated through an
 explicit **capture → distill → recall** lifecycle, **hand-usable before it is automated**.
 
 - **Three tiers, expressed as folders + status, not as a database.**

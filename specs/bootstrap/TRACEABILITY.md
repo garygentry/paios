@@ -22,7 +22,7 @@
 
 ## 1. Functional Requirements
 
-### 1.1 PAI-OS Definition & Architecture (REQ-DEF-*)
+### 1.1 paios Definition & Architecture (REQ-DEF-*)
 
 | REQ ID | P | Covered in | Section(s) |
 |--------|---|-----------|------------|
@@ -132,7 +132,7 @@ Constraints (PRD §5) are not requirements but bind decisions; recorded here for
 
 | OQ | Disposition | Where |
 |----|-------------|-------|
-| OQ-1 (name) | descriptive "PAI-OS"; codename deferred | tech-spec §10; `00`/`01` headers |
+| OQ-1 (name) | descriptive "paios"; codename deferred | tech-spec §10; `00`/`01` headers |
 | OQ-2 (glue capability) | capture + recall + verify | `02` §3–§5 |
 | OQ-3 (substrate layout) | domain split | `01` §1 |
 | OQ-4 (sensitivity tiers) | 3 tiers (open/sensitive/secret) | `00` §5; `05` §5.1 |

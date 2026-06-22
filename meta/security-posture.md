@@ -1,6 +1,6 @@
 # Security Posture
 
-This is the **single canonical home** for PAI-OS's data-sensitivity posture and minimum
+This is the **single canonical home** for paios's data-sensitivity posture and minimum
 threat model. The normative mirror in [`00-core-definitions.md` §5](../specs/bootstrap/00-core-definitions.md)
 is the forge-internal reference; the two must agree. Other docs — including
 [`knowledge/CONVENTIONS.md`](../knowledge/CONVENTIONS.md) and `AGENTS.md` — **link here**
@@ -17,7 +17,7 @@ rather than redefining the tiers.
 
 ## 1. The three sensitivity tiers
 
-PAI-OS classifies data into three sensitivity tiers. The tiers describe **where data may go**
+paios classifies data into three sensitivity tiers. The tiers describe **where data may go**
 — which models, providers, and storage are permissible for each class. This table reproduces
 [`00-core-definitions.md` §5](../specs/bootstrap/00-core-definitions.md) verbatim in meaning.
 

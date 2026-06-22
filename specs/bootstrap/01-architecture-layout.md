@@ -167,7 +167,7 @@ stable paths, and states the approval boundaries (`meta/integration.md`). Conten
 `knowledge/CONVENTIONS.md` verbatim in meaning (REQ-NFR-AGENT-01: one authoritative home,
 others link).
 
-**`CLAUDE.md`** (repo root) is a **2-line stub**: "This is a PAI-OS repo; conventions live
+**`CLAUDE.md`** (repo root) is a **2-line stub**: "This is a paios repo; conventions live
 in `AGENTS.md` — read it first." It only redirects; it defines no rule. (Distinct from the
 global `~/.claude/CLAUDE.md`, which is unaffected — see `meta/integration.md`.)
 
@@ -255,7 +255,7 @@ Path-/structure-level integration only; the *authored* boundary doc (precedence 
 model, future source-of-truth path) is `meta/integration.md`, specified in `05`.
 
 - **`~/.claude` ecosystem** — referenced, not absorbed (C-3). No config is moved into the
-  repo. `feature-forge` is a symlink to `/home/gary/workspace/feature-forge`; data flows
+  repo. `feature-forge` is a symlink to `<workspace>/feature-forge`; data flows
   *into* forge (it operates on `specs/`), not out. `graphify` is cited in the memory build
   plan (`04`) as a future tool, not wired up.
 - **Forge / VCS** (C-5) — `specs/` unchanged; work on branch `forge/bootstrap`; commits use

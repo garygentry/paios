@@ -486,7 +486,7 @@ traceability infrastructure**:
 This bootstrap suite already does inline REQ traceability (the coverage table above; inline
 `(REQ-…)` / `(SC-…)` references throughout), so the project introduces **no project-specific
 traceability table format or tool**. The provenance trail for *definition claims* (REQ-OBS-01:
-claims/decisions traceable to the research reports or Gary's stated constraints) is carried by
+claims/decisions traceable to the research reports or the operator's stated constraints) is carried by
 the architecture docs' `## Sources` `[[wikilinks]]` and the `knowledge/maps/Sources.md` MOC
 (see `04-architecture-definition.md`), not by the test suite — the test suite's traceability
 obligation is only the REQ-ID coverage linkage.

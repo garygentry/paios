@@ -2,7 +2,7 @@
 
 **Status: PLANNED — nothing is built in bootstrap.**
 
-This document records the lightweight audit/observability plan for future executable capabilities of PAI-OS. It is the single canonical home for this posture (REQ-OBS-02). No logging is implemented in bootstrap; this is the plan that future executable specs must satisfy.
+This document records the lightweight audit/observability plan for future executable capabilities of paios. It is the single canonical home for this posture (REQ-OBS-02). No logging is implemented in bootstrap; this is the plan that future executable specs must satisfy.
 
 ---
 

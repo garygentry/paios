@@ -84,7 +84,7 @@ Check tallies by dimension:
 
 ### V-007: dependsOn / specReferences are schema-optional but project-mandatory — document the convention
 - **Severity:** improvement
-- **Location:** Project backlog convention vs rauf schema (`/home/gary/workspace/rauf/schemas/backlog.schema.json`)
+- **Location:** Project backlog convention vs rauf schema (`<workspace>/rauf/schemas/backlog.schema.json`)
 - **Issue:** The rauf schema marks only 7 fields required (id, type, priority, title, description, acceptanceCriteria, status); `dependsOn` and `specReferences` are optional. Every item in this backlog populates both, but a future item omitting them would be schema-valid while violating the forge convention that every item carries dependency and spec-traceability info. This is not a defect in the current artifact — all 23 items are complete — but the convention is currently enforced only by review, not by the schema.
 - **Suggested fix:** No change to backlog.json. Optionally document in the forge backlog conventions that `dependsOn` and `specReferences` are project-mandatory even though schema-optional, so the convention is enforced intentionally.
 - **References:** rauf schema `required` array, all 23 items in backlog.json

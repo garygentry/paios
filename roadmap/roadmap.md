@@ -1,6 +1,6 @@
 # Roadmap
 
-> The phased, pillar-by-pillar plan for PAI-OS. **Bootstrap is stage 0**; every subsequent
+> The phased, pillar-by-pillar plan for paios. **Bootstrap is stage 0**; every subsequent
 > pillar or major capability is framed as **its own forge feature** (`forge-1-prd → …`), so
 > there is always a concrete next-action path. Deferred items (the bootstrap non-goals) appear
 > here as **future phases, not walled-off non-goals** — nothing is dropped, only sequenced.
@@ -44,10 +44,15 @@ Phase 1.
 
 ---
 
-## Phase 1 — Local full-text recall (SQLite FTS5)
+## Phase 1 — Local full-text recall (SQLite FTS5) ✅
 
-**The next forge feature (SC-5).** This is build-plan item (2) in the memory pillar
-([[1-memory]] `## Build Plan`) and the SC-5 default first roadmap phase.
+**Shipped.** This was build-plan item (2) in the memory pillar
+([[1-memory]] `## Build Plan`) and the SC-5 default first roadmap phase. It is now
+delivered: `tools/memory.py recall` is backed by a local SQLite **FTS5** index, with
+`index` (build/refresh the derived store) and `eval` (the REQ-MEM-05 recall-quality gate)
+subcommands alongside it. Recall returns ranked, cited hits with freshness/conflict
+markers, never indexes the exempt folders or secret-tier data, and passes the REQ-MEM-05
+eval set (`tools/recall_eval.json`) at 7/7. **Phase 2 (below) is the next forge feature.**
 
 **Scope sketch (sufficient to start `forge-1-prd`).** A documented one-command tool that indexes
 the `knowledge/` vault into a **local SQLite FTS5** store and answers recall queries with
@@ -80,7 +85,7 @@ on the already-hand-captured vault.
 
 ## Phase 2 — Semantic / vector recall (eval-gated)
 
-Build-plan item (3) in [[1-memory]]: an embedded vector store over the vault (local embedding
+**The next forge feature (SC-5).** Build-plan item (3) in [[1-memory]]: an embedded vector store over the vault (local embedding
 model optional), adding semantic recall on top of the text index. **Gated behind Phase 1** — no
 semantic recall is built until cited text recall ships and passes the REQ-MEM-05 eval set, so the
 new machinery is measured against a proven baseline rather than optimizing storage before "good

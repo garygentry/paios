@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
   "project": "ai-os — bootstrap",
-  "description": "Stage-0 bootstrap of PAI-OS: reorganize the repo from a numbered-folder layout into a substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/), author the opinionated architecture definition + memory-layer conventions, ship one stdlib-only capture/recall/verify glue script with tests, and write the meta foundation + phased roadmap. Built foundation-first per the forge implementation specs (specs/bootstrap/00–06). Each item runs in a fresh loop context and is self-contained.",
+  "description": "Stage-0 bootstrap of paios: reorganize the repo from a numbered-folder layout into a substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/), author the opinionated architecture definition + memory-layer conventions, ship one stdlib-only capture/recall/verify glue script with tests, and write the meta foundation + phased roadmap. Built foundation-first per the forge implementation specs (specs/bootstrap/00–06). Each item runs in a fresh loop context and is self-contained.",
   "items": [
     {
       "id": "001",
@@ -162,9 +162,9 @@
       "type": "chore",
       "priority": 1,
       "title": "Author architecture/overview.md (master overview)",
-      "description": "Author architecture/overview.md — the master architecture overview, per spec 04 §2. This is the source of truth the five per-pillar docs bind to. Required sections:\n1. `## What PAI-OS Is / Is Not` — the opinionated is/is-not framing with 3 comparators (REQ-DEF-03, §2.1).\n2. `## The Five Pillars` — a summary table naming all five pillars (Memory/Context, Storage & Retrieval, Orchestration & Harness, Model Routing, Deployment & Interface) and pointing at architecture/pillars/{1-memory,2-storage-retrieval,3-orchestration,4-model-routing,5-deployment-interface}.md (REQ-DEF-02, §2.2).\n3. `## Operating Model` — planes + authority/data flow (REQ-DEF-07, SC-7, §2.3).\n4. `## Sources` — grounding [[wikilink]] citations (§2.4).\n\nWrite plain Markdown; this is a committal, opinionated definition (not a survey).",
+      "description": "Author architecture/overview.md — the master architecture overview, per spec 04 §2. This is the source of truth the five per-pillar docs bind to. Required sections:\n1. `## What paios Is / Is Not` — the opinionated is/is-not framing with 3 comparators (REQ-DEF-03, §2.1).\n2. `## The Five Pillars` — a summary table naming all five pillars (Memory/Context, Storage & Retrieval, Orchestration & Harness, Model Routing, Deployment & Interface) and pointing at architecture/pillars/{1-memory,2-storage-retrieval,3-orchestration,4-model-routing,5-deployment-interface}.md (REQ-DEF-02, §2.2).\n3. `## Operating Model` — planes + authority/data flow (REQ-DEF-07, SC-7, §2.3).\n4. `## Sources` — grounding [[wikilink]] citations (§2.4).\n\nWrite plain Markdown; this is a committal, opinionated definition (not a survey).",
       "acceptanceCriteria": [
-        "architecture/overview.md exists with all four sections (What PAI-OS Is / Is Not, The Five Pillars, Operating Model, Sources)",
+        "architecture/overview.md exists with all four sections (What paios Is / Is Not, The Five Pillars, Operating Model, Sources)",
         "The Five Pillars table names all 5 pillars and the names/links match the pillar doc filenames",
         "The Operating Model section is present (SC-7)",
         "The Is/Is-Not section includes the 3 comparators per spec 04 §2.1"
@@ -440,7 +440,7 @@
       "type": "chore",
       "priority": 1,
       "title": "Author AGENTS.md (canonical first-read) + CLAUDE.md stub",
-      "description": "Author the two repo-root agent entry points, per spec 05 §1–§2 and spec 01 §3.\n1. AGENTS.md — the CANONICAL first-read conventions entry, vendor-neutral. It (a) summarizes and LINKS to knowledge/CONVENTIONS.md for the full memory contract, (b) reproduces the stable-paths table from spec 01 §3 (first-read conventions, full conventions, capture/recall, durable notes, templates, glossary, sensitivity posture, architecture decisions, roadmap), and (c) states the approval boundaries, linking meta/integration.md and meta/security-posture.md. It restates rules verbatim-in-meaning and NEVER redefines them (REQ-NFR-AGENT-01: one authoritative home, others link).\n2. CLAUDE.md — a 2-line stub: 'This is a PAI-OS repo; conventions live in AGENTS.md — read it first.' It only redirects; it defines no rule. (Distinct from the global ~/.claude/CLAUDE.md, which is unaffected.)",
+      "description": "Author the two repo-root agent entry points, per spec 05 §1–§2 and spec 01 §3.\n1. AGENTS.md — the CANONICAL first-read conventions entry, vendor-neutral. It (a) summarizes and LINKS to knowledge/CONVENTIONS.md for the full memory contract, (b) reproduces the stable-paths table from spec 01 §3 (first-read conventions, full conventions, capture/recall, durable notes, templates, glossary, sensitivity posture, architecture decisions, roadmap), and (c) states the approval boundaries, linking meta/integration.md and meta/security-posture.md. It restates rules verbatim-in-meaning and NEVER redefines them (REQ-NFR-AGENT-01: one authoritative home, others link).\n2. CLAUDE.md — a 2-line stub: 'This is a paios repo; conventions live in AGENTS.md — read it first.' It only redirects; it defines no rule. (Distinct from the global ~/.claude/CLAUDE.md, which is unaffected.)",
       "acceptanceCriteria": [
         "AGENTS.md exists at the repo root and links to knowledge/CONVENTIONS.md as the full memory contract",
         "AGENTS.md includes the stable-paths table from spec 01 §3",
@@ -516,7 +516,7 @@
       "type": "chore",
       "priority": 1,
       "title": "Rewrite README.md (human entry point)",
-      "description": "Rewrite README.md at the repo root — the human entry point for the reorganized repo, per spec 05 §3 (REQ-SCAF-01). It should orient a human to the substrate layout and point at the key entry points: AGENTS.md (agent/convention first-read), architecture/overview.md (what PAI-OS is), knowledge/CONVENTIONS.md (memory conventions), roadmap/roadmap.md (where it's going), and tools/memory.py (the capture/recall/verify glue, with the one-command smoke usage). Replace the old README content entirely.",
+      "description": "Rewrite README.md at the repo root — the human entry point for the reorganized repo, per spec 05 §3 (REQ-SCAF-01). It should orient a human to the substrate layout and point at the key entry points: AGENTS.md (agent/convention first-read), architecture/overview.md (what paios is), knowledge/CONVENTIONS.md (memory conventions), roadmap/roadmap.md (where it's going), and tools/memory.py (the capture/recall/verify glue, with the one-command smoke usage). Replace the old README content entirely.",
       "acceptanceCriteria": [
         "README.md is rewritten to describe the substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/)",
         "It links AGENTS.md, architecture/overview.md, knowledge/CONVENTIONS.md, roadmap/roadmap.md, and tools/memory.py",

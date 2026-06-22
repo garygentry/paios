@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/memory.py — minimal capture/recall/verify glue for the PAI-OS vault.
+"""tools/memory.py — minimal capture/recall/verify glue for the paios vault.
 
 Single-file, Python-3-stdlib-only proof that the knowledge/ memory conventions
 (see knowledge/CONVENTIONS.md) work end-to-end. ``verify`` is the machine form of
@@ -480,7 +480,7 @@ def slug(title: str) -> str:
 def parse_note(path: Path) -> ParsedNote:
     """Parse one Markdown note's frontmatter and body (tech-spec §5.4).
 
-    Recognizes the flat PAI-OS frontmatter schema (00 §2.1) without any YAML
+    Recognizes the flat paios frontmatter schema (00 §2.1) without any YAML
     dependency: a leading ``---\\n`` fence, ``key: value`` scalar lines, and
     ``tags: [a, b]`` list lines. Surrounding single/double quotes are stripped
     from scalar values. Keys with empty values map to the empty string.
@@ -2479,7 +2479,7 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="memory.py",
-        description="Minimal capture/recall/verify glue for the PAI-OS vault.",
+        description="Minimal capture/recall/verify glue for the paios vault.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

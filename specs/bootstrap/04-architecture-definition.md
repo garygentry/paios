@@ -2,7 +2,7 @@
 
 > Feature: `bootstrap` · Based on PRD v3, tech-spec v2 · Forge implementation spec
 >
-> This is the **authoring contract** for the opinionated PAI-OS definition: the master
+> This is the **authoring contract** for the opinionated paios definition: the master
 > `architecture/overview.md` and the five `architecture/pillars/*.md` decision deep-dives.
 > It fixes the **required structure**, the **per-pillar content obligations**, the
 > **substance floors**, the **constraint binding**, and the **traceability** so the
@@ -81,15 +81,15 @@ rationale, so editing one pillar touches one file. The authoring must preserve t
 overview stays a thin index over the pillar docs; cross-pillar coupling is via `[[wikilink]]`,
 not duplicated prose.
 
-### 2.1 `## What PAI-OS Is / Is Not` (REQ-DEF-03)
+### 2.1 `## What paios Is / Is Not` (REQ-DEF-03)
 
 The boundary section. It must state, in an explicit and readable form (a two-column
 is / is-not table is acceptable; prose is acceptable if both sides are explicit), where
-PAI-OS sits relative to **three** named comparators:
+paios sits relative to **three** named comparators:
 
 | Comparator | The contract |
 |------------|--------------|
-| a **chatbot** | name ≥1 thing PAI-OS is that a chatbot is not (e.g. durable cross-session memory, a versioned substrate) AND ≥1 thing it deliberately is not (e.g. not a turn-by-turn conversational product). |
+| a **chatbot** | name ≥1 thing paios is that a chatbot is not (e.g. durable cross-session memory, a versioned substrate) AND ≥1 thing it deliberately is not (e.g. not a turn-by-turn conversational product). |
 | an **agent framework** | distinguish "a personal operating substrate that *uses* agents/harnesses" from "a framework for building agents." |
 | a **traditional OS** | state which OS analogies hold (the brain/filesystem/kernel/CPU/syscall mapping §2.3) and where the analogy breaks (no kernel scheduler/process isolation in the literal sense; it is an *analogy*, not an implementation claim). |
 
@@ -338,11 +338,11 @@ Beyond the §3 template:
 
   | Workflow | Acceptance criterion (Given/When/Then shape) |
   |----------|----------------------------------------------|
-  | **Start a session** | Given the repo, When Gary opens it, Then the agent-facing entry (`AGENTS.md`) + conventions are reachable without prompting. |
-  | **Capture a thought** | Given a raw thought, When Gary captures it, Then it lands in `knowledge/inbox/` as a conformant note. |
-  | **Ask for recall** | Given a question, When Gary asks for recall, Then matching notes are returned with provenance. |
-  | **Review proposed memory writes** | Given an agent-proposed memory write, When it is surfaced, Then Gary can approve/reject before it persists (HITL). |
-  | **Distinguish working vs durable** | Given a note, When Gary inspects it, Then its tier (working/durable) is unambiguous from folder + status. |
+  | **Start a session** | Given the repo, When the operator opens it, Then the agent-facing entry (`AGENTS.md`) + conventions are reachable without prompting. |
+  | **Capture a thought** | Given a raw thought, When the operator captures it, Then it lands in `knowledge/inbox/` as a conformant note. |
+  | **Ask for recall** | Given a question, When the operator asks for recall, Then matching notes are returned with provenance. |
+  | **Review proposed memory writes** | Given an agent-proposed memory write, When it is surfaced, Then the operator can approve/reject before it persists (HITL). |
+  | **Distinguish working vs durable** | Given a note, When the operator inspects it, Then its tier (working/durable) is unambiguous from folder + status. |
 
   Each row, when authored, is a full Given/When/Then statement. The **Windows / phone**
   experience is stated as *directional* acceptance ("once those phases arrive…") — no

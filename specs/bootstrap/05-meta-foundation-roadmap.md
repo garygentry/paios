@@ -53,8 +53,8 @@ rule). AGENTS.md links, it does not redefine.
 
 **Required-sections outline** (the structural floor for SC-7):
 
-1. **What this repo is (one paragraph).** "This is the PAI-OS substrate — the canonical,
-   version-controlled home of Gary's Personal AI OS." One sentence on the domain split
+1. **What this repo is (one paragraph).** "This is the paios substrate — the canonical,
+   version-controlled home of a Personal AI OS." One sentence on the domain split
    (`architecture/` · `knowledge/` · `tools/` · `meta/`). Link `README.md` for the human
    tour, `architecture/overview.md` for the system definition.
 2. **Read-first contract for agents.** A 2–4 line statement that an agent acting on this
@@ -101,7 +101,7 @@ it defines no rule (tech-spec §3.2, `01-architecture-layout.md` §3).
 **Exact content** (the stub, verbatim — both lines required):
 
 ```markdown
-# PAI-OS repo
+# paios repo
 
 This is a Personal AI OS substrate. Conventions for agents live in [AGENTS.md](AGENTS.md) — read it first.
 ```
@@ -127,8 +127,8 @@ map `01-architecture-layout.md` §2.1). The **human entry point** — distinct f
 
 **Required-sections outline:**
 
-1. **What this repo is.** The PAI-OS substrate: the canonical, version-controlled home of
-   Gary's Personal AI OS — its definition, its knowledge substrate, and its (minimal)
+1. **What this repo is.** The paios substrate: the canonical, version-controlled home of
+   a Personal AI OS — its definition, its knowledge substrate, and its (minimal)
    running glue. One sentence on scope: bootstrap is **stage 0** (definition + scaffold +
    one proof-of-conventions script), not a pillar implementation. Link `roadmap/roadmap.md`.
 2. **Top-level map.** A short table or tree of the domain split with a one-line gloss each:
@@ -149,7 +149,7 @@ map `01-architecture-layout.md` §2.1). The **human entry point** — distinct f
    memory conventions → `knowledge/CONVENTIONS.md`; roadmap / next steps →
    `roadmap/roadmap.md`; glossary → `meta/glossary.md`.
 
-**Substance floor.** README must (a) name the system (PAI-OS), (b) show the top-level map,
+**Substance floor.** README must (a) name the system (paios), (b) show the top-level map,
 (c) give the literal Obsidian-open instruction, (d) give the literal one-command glue
 invocation, and (e) link `architecture/` and `roadmap/`. Verified in `06`.
 
@@ -170,7 +170,7 @@ to the doc that elaborates it. Definitions are crisp and shared-vocabulary-grade
 
 | Term | Definition floor (must convey) |
 |------|--------------------------------|
-| **kernel** | The orchestration/harness core that schedules work and mediates tool calls; in PAI-OS the coding-agent harness plays this role (OS analogy). Link `architecture/pillars/3-orchestration.md`. |
+| **kernel** | The orchestration/harness core that schedules work and mediates tool calls; in paios the coding-agent harness plays this role (OS analogy). Link `architecture/pillars/3-orchestration.md`. |
 | **harness** | The agent runtime (e.g., Claude Code) that loads context, calls tools/models, and applies approval gates — the concrete thing acting as kernel. |
 | **MCP** | Model Context Protocol — the standard "syscall layer" by which agents reach external tools/data; security caveats live in `meta/security-posture.md`. |
 | **substrate** | This repository: the version-controlled home that holds the system's parts (definition, knowledge, glue). |
@@ -317,7 +317,7 @@ by convention; it does **not** copy them in:
 - **Skills** (`~/.claude/skills/`): `graphify` (trigger `/graphify`), `diagram-generator`,
   `playwright-cli`, `starlight-docs`, and the symlinked `feature-forge`, `rauf`,
   `find-skills`. Referenced, not absorbed.
-- **`feature-forge`** is a symlink to `/home/gary/workspace/feature-forge`. **Data-flow
+- **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
   direction:** the ai-os repo is *consumed by* feature-forge (the pipeline operates on
   `specs/`) — data flows **INTO** forge, not out. No import risk; documented for clarity.
 - **`graphify`**: can write into an Obsidian vault (`--obsidian`) and serve a graph over MCP
@@ -328,7 +328,7 @@ by convention; it does **not** copy them in:
   (`sources/`, `maps/`) and the negative-memory floor (`secret`-tier data must never be
   indexed or served over MCP).
 - **Per-project agent memory vs. the vault schema — DISTINCT LAYERS THAT DO NOT MERGE.**
-  `~/.claude/projects/-home-gary-workspace-ai-os/memory/` and the in-repo
+  `~/.claude/projects/<project-slug>/memory/` and the in-repo
   `.claude/agent-memory/` (forge verifier) use a `name` / `description` / `metadata.type`
   schema — agent per-session working memory. This is a **separate layer** from the vault's
   `tags` / `up` / `type` schema (the durable knowledge substrate). State the relationship
@@ -542,7 +542,7 @@ phases, not walled off (REQ-ROAD-02). Verified in `06`.
       approval boundaries via `meta/integration.md`.
 - [ ] **CLAUDE.md** is the 2-line stub linking `AGENTS.md`, defines no rule, and notes its
       distinctness from the global `~/.claude/CLAUDE.md` (§2).
-- [ ] **README.md** (rewritten) names PAI-OS, shows the top-level map, gives the Obsidian-open
+- [ ] **README.md** (rewritten) names paios, shows the top-level map, gives the Obsidian-open
       instruction and the one-command glue invocation, and links `architecture/` + `roadmap/`
       (§3).
 - [ ] **meta/glossary.md** is the single canonical vocabulary home and defines **all eleven**

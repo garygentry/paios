@@ -9,7 +9,7 @@
 > (frontmatter schema §2, tag taxonomy §2.2, folder↔status invariant §3, filename/slug §4, the
 > SC-3 predicate §1.3) — it must match `00` **verbatim in meaning**, never redefine it
 > (REQ-NFR-AGENT-01). `00` is the forge-internal normative reference; the artifacts specified
-> here are the documents Gary and agents actually read and author from.
+> here are the documents the operator and agents actually read and author from.
 
 ## Requirement Coverage
 

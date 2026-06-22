@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
   "project": "fts5-recall",
-  "description": "Local full-text cited recall for the PAI-OS memory vault: extend tools/memory.py in place with a SQLite FTS5 derived index, a rewritten cited+ranked recall pipeline (staleness/conflict/decay surfacing), a named eval gate, and a real seed corpus. stdlib-only, no network, no new package. Implements the specs/fts5-recall spec suite (00-06).",
+  "description": "Local full-text cited recall for the paios memory vault: extend tools/memory.py in place with a SQLite FTS5 derived index, a rewritten cited+ranked recall pipeline (staleness/conflict/decay surfacing), a named eval gate, and a real seed corpus. stdlib-only, no network, no new package. Implements the specs/fts5-recall spec suite (00-06).",
   "items": [
     {
       "id": "001",

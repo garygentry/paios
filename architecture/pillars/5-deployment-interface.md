@@ -1,7 +1,7 @@
 # Deployment & Interface
 
 > The "I/O + syscall surface" pillar. Where [[3-orchestration]] is the kernel and
-> [[4-model-routing]] is the CPU, this pillar fixes *where PAI-OS runs* and *how its human
+> [[4-model-routing]] is the CPU, this pillar fixes *where paios runs* and *how its human
 > operator interacts with it*. The governing bet is **single-machine now, multi-machine +
 > phone directional**: the substrate lives and runs on one Linux host today, the interface is
 > the repository itself (Obsidian over the vault, the agent harness over `AGENTS.md`, the
@@ -11,7 +11,7 @@
 
 ## Decision
 
-**PAI-OS deploys as a single-machine, repository-native substrate: the Linux host is the home
+**paios deploys as a single-machine, repository-native substrate: the Linux host is the home
 deployment, the git repository (vault + tools + conventions) *is* the interface, and
 multi-machine / Windows-desktop / phone surfaces are a stated direction reached in later
 phases — not built now.**
@@ -22,7 +22,7 @@ phases — not built now.**
   harness and/or Obsidian. This keeps the deployment surface small enough to reason about and
   defers every distributed-systems problem (sync, conflict, auth across machines) to a phase
   that explicitly owns it.
-- **The repository is the interface — no bespoke UI.** PAI-OS deliberately ships *no custom
+- **The repository is the interface — no bespoke UI.** paios deliberately ships *no custom
   application*. The human-operator surfaces are the ones that already exist over a repo:
   **Obsidian** for reading/writing/searching the vault by hand (the SC-2 hand-usable path),
   the **coding-agent harness** reading `AGENTS.md` for agent-driven operation, and
@@ -35,7 +35,7 @@ phases — not built now.**
   other two are *stated acceptance directions*, not features.
 - **Operator workflows are specified as acceptance criteria, not a UI.** The human-operator
   experience is pinned by **Given/When/Then** acceptance criteria (below, REQ-UX-01) — what
-  must be true when Gary starts a session, captures a thought, asks for recall, reviews a
+  must be true when the operator starts a session, captures a thought, asks for recall, reviews a
   proposed memory write, or distinguishes a working from a durable note. These constrain
   *behavior*, not pixels; there is no UI design in bootstrap.
 - **Later surfaces inherit the same substrate, not a new stack.** When the Windows-desktop and
@@ -51,11 +51,11 @@ pillar.
 
 | Workflow | Acceptance criterion (Given / When / Then) |
 |----------|--------------------------------------------|
-| **Start a session** | **Given** the checked-out repository, **When** Gary (or an agent) opens it, **Then** the agent-facing entry point (`AGENTS.md`) and the memory conventions ([[CONVENTIONS]]) are reachable from the repo root without any external prompting or out-of-band instruction. |
-| **Capture a thought** | **Given** a raw thought or source, **When** Gary captures it (by hand or via `python3 tools/memory.py capture …`), **Then** it lands in `knowledge/inbox/` as a single conformant note (correct frontmatter core, H1, `status/seed`) that passes `tools/memory.py verify` with zero violations. |
-| **Ask for recall** | **Given** a question, **When** Gary asks for recall (Obsidian tag/text search by hand, or `python3 tools/memory.py recall <query>`), **Then** the matching notes are returned and each result points back to its source note/report (provenance is preserved, not flattened). |
-| **Review proposed memory writes** | **Given** an agent-proposed memory write, **When** the proposal is surfaced, **Then** Gary can approve or reject it before it is persisted to the vault — no agent silently writes durable memory (the HITL boundary owned by [[integration]] and [[security-posture]]). |
-| **Distinguish working vs durable** | **Given** any note, **When** Gary inspects it, **Then** its tier (working vs durable) is unambiguous from its **folder + status tag** alone (`inbox/` ⇒ `status/seed` working; `notes/` ⇒ `developing`/`stable`/`open` durable; `archive/` ⇒ `archived`) — no separate lookup is needed. |
+| **Start a session** | **Given** the checked-out repository, **When** the operator (or an agent) opens it, **Then** the agent-facing entry point (`AGENTS.md`) and the memory conventions ([[CONVENTIONS]]) are reachable from the repo root without any external prompting or out-of-band instruction. |
+| **Capture a thought** | **Given** a raw thought or source, **When** the operator captures it (by hand or via `python3 tools/memory.py capture …`), **Then** it lands in `knowledge/inbox/` as a single conformant note (correct frontmatter core, H1, `status/seed`) that passes `tools/memory.py verify` with zero violations. |
+| **Ask for recall** | **Given** a question, **When** the operator asks for recall (Obsidian tag/text search by hand, or `python3 tools/memory.py recall <query>`), **Then** the matching notes are returned and each result points back to its source note/report (provenance is preserved, not flattened). |
+| **Review proposed memory writes** | **Given** an agent-proposed memory write, **When** the proposal is surfaced, **Then** the operator can approve or reject it before it is persisted to the vault — no agent silently writes durable memory (the HITL boundary owned by [[integration]] and [[security-posture]]). |
+| **Distinguish working vs durable** | **Given** any note, **When** the operator inspects it, **Then** its tier (working vs durable) is unambiguous from its **folder + status tag** alone (`inbox/` ⇒ `status/seed` working; `notes/` ⇒ `developing`/`stable`/`open` durable; `archive/` ⇒ `archived`) — no separate lookup is needed. |
 
 **Windows / phone are directional acceptance.** The Windows-desktop and phone experiences are
 stated as *directional* criteria — "once those phases arrive, the same capture / recall /
@@ -90,7 +90,7 @@ Recorded so the decision is revisitable **without re-running the original resear
 
 ## Alternatives Considered
 
-- **Build a bespoke PAI-OS application / GUI now (rejected).** Ship a custom desktop or web app
+- **Build a bespoke paios application / GUI now (rejected).** Ship a custom desktop or web app
   as the operator interface from the start. Rejected because it couples the interface to a UI
   stack that must be maintained independently of the substrate, breaks the SC-2 hand-usable
   property (you can no longer run the system with just Obsidian and a shell), and spends

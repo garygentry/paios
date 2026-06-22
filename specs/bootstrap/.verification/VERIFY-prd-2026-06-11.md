@@ -14,7 +14,7 @@ Check tally:
 - CHECK-P07 pass (every requirement carries P0/P1/P2)
 - CHECK-P08 **fail** (REQ-NFR-AGENT-01 has no defined pass/fail check → V-003)
 - CHECK-P09 pass (tech mentions like wikilinks/MCP/Obsidian appear only as labeled constraints C-3/C-4/C-7 with justification, not as requirement-level mandates)
-- CHECK-P10 pass (all three actors — Gary, AI agents, future collaborator — have stories)
+- CHECK-P10 pass (all three actors — the operator, AI agents, future collaborator — have stories)
 - CHECK-P11 pass (NFRs that are N/A are explicitly marked non-applicable in REQ-NFR-NA-01)
 - CHECK-P12 pass (REQ-SEC-01 makes posture explicit; enforcement correctly deferred in §6)
 - CHECK-P13 **fail** (§5 constraints are all mandates; PRD mixes should/nice-to-have language into P1/P2 requirements without a clear mandate-vs-preference split → V-004)

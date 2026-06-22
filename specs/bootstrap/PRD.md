@@ -1,24 +1,24 @@
 # Bootstrap — Product Requirements Document
 
 > Feature: `bootstrap` · Forge pipeline stage 0 · Status: v3
-> Working title for the system: **AI OS / Personal AI OS (PAI-OS)** — final name is an open question.
+> Working title for the system: **AI OS / Personal AI OS (paios)** — final name is an open question.
 
 ## 1. Problem Statement
 
-Gary wants to leverage AI/LLMs efficiently and coherently across three life domains —
+The operator wants to leverage AI/LLMs efficiently and coherently across three life domains —
 **coding projects, business/work, and personal life** — as a single individual. Today
 that leverage is ad hoc: capabilities are scattered (a large but loosely organized
 Claude Code ecosystem, raw research, one-off scripts), the central concept ("a Personal
 AI OS") is only vaguely defined, and this repository is a placeholder Obsidian vault with
 seed notes and three raw deep-research reports.
 
-There is no shared, durable foundation that answers *"what is my Personal AI OS, what are
+There is no shared, durable foundation that answers *"what is the Personal AI OS, what are
 its parts, and how do I build it?"* — and no version-controlled home to hold those parts
 as they come into being.
 
 **Bootstrap solves the foundation problem.** It turns this repository into the canonical,
 version-controlled **home (substrate) of the Personal AI OS** by producing:
-1. a crisp, **opinionated definition/architecture** of *Gary's* PAI-OS (decisions + the
+1. a crisp, **opinionated definition/architecture** of *the* paios (decisions + the
    credible alternatives that were set aside), grounded in the three research reports and
    organized around the field's converged 5-pillar model;
 2. a **repo scaffold and conventions** to hold the system's future parts, legible to
@@ -35,14 +35,14 @@ proof — and **no other executable pillar implementation** (see C-6, REQ-GLUE-0
 
 **Why now.** The research is in hand and the field has converged on a recognizable
 "assembly" pattern (memory · retrieval · orchestration · routing · deployment, stitched
-by MCP, often with a coding-agent harness as the kernel). Gary already operates a heavy
+by MCP, often with a coding-agent harness as the kernel). The operator already operates a heavy
 Claude Code setup to integrate with. Capturing the definition and scaffold now prevents
 the next phases from being built on sand.
 
 ## 2. User Stories
 
-**Primary actor — Gary (author, operator, sole user):**
-- As the builder, I want a single document set that unambiguously defines what my PAI-OS
+**Primary actor — the operator (author, sole user):**
+- As the builder, I want a single document set that unambiguously defines what the paios
   *is* and *is not*, so I stop re-deriving the concept every time I sit down to work on it.
 - As the builder, I want each of the five pillars to have a recorded decision plus the
   alternatives I rejected and why, so future-me (and collaborators) can trust the choices
@@ -69,9 +69,9 @@ the next phases from being built on sand.
 
 ## 3. Functional Requirements
 
-### 3.1 PAI-OS Definition & Architecture
+### 3.1 paios Definition & Architecture
 
-- **REQ-DEF-01**: Produce an opinionated architecture for *Gary's* PAI-OS that, for each
+- **REQ-DEF-01**: Produce an opinionated architecture for *the* paios that, for each
   pillar, commits to a specific approach AND documents the credible alternatives set aside,
   with rationale. (Decision document, not a neutral survey.)
   - Priority: P0
@@ -80,7 +80,7 @@ the next phases from being built on sand.
   (d) Model Routing ("CPU"), and (e) Deployment & Interface (incl. the Linux-server /
   Windows-desktop / phone split).
   - Priority: P0
-- **REQ-DEF-03**: The architecture must explicitly answer "what the PAI-OS *is* and *is
+- **REQ-DEF-03**: The architecture must explicitly answer "what the paios *is* and *is
   not*" — its boundary versus a chatbot, an agent framework, and a traditional OS.
   - Priority: P0
 - **REQ-DEF-04**: Decisions must reflect the captured constraints: pragmatic
@@ -201,8 +201,8 @@ the next phases from being built on sand.
 
 ### 3.6 Integration Boundary (existing ~/.claude ecosystem)
 
-- **REQ-INT-01**: Document the boundary and integration seams between the PAI-OS repo
-  (substrate) and Gary's existing Claude Code ecosystem (~/.claude skills, plugins, agents,
+- **REQ-INT-01**: Document the boundary and integration seams between the paios repo
+  (substrate) and the operator's existing Claude Code ecosystem (~/.claude skills, plugins, agents,
   memory directory, and skills such as graphify). The repo references/coordinates with that
   layer; it does not move that config in.
   - Priority: P1
@@ -261,7 +261,7 @@ the next phases from being built on sand.
 
 ### 4.3 Provenance & Observability
 - **REQ-OBS-01** (traceability): Definition claims and decisions are traceable to their
-  source (the research reports or Gary's stated constraints), so the reasoning trail is
+  source (the research reports or the operator's stated constraints), so the reasoning trail is
   auditable.
   - Priority: P1
 - **REQ-OBS-02** (operational audit): Future executable capabilities must **plan** lightweight
@@ -308,7 +308,7 @@ the next phases from being built on sand.
 
 ### 4.7 Human Operator Experience
 - **REQ-UX-01**: The deployment/interface pillar must define **workflow-level acceptance criteria**
-  for the human operator (not only agent-legibility): how Gary starts a session, captures a thought,
+  for the human operator (not only agent-legibility): how the operator starts a session, captures a thought,
   asks for recall, reviews proposed memory writes, distinguishes working from durable notes, and how
   Windows/phone access should feel once those phases arrive. No UI design now — workflow acceptance
   criteria only. **Substance floor:** each workflow is expressed as a Given/When/Then-style
@@ -358,7 +358,7 @@ of bootstrap but are sequenced as future forge phases (§3.5):
 
 ## 7. Open Questions
 
-- **OQ-1:** Final **name/identity** for the system (currently "AI OS / PAI-OS").
+- **OQ-1:** Final **name/identity** for the system (currently "AI OS / paios").
 - **OQ-2:** Which **minimal glue** capability ships (capture, recall, or both) and its
   runtime/implementation — to be resolved in the tech spec (REQ-GLUE-01).
 - **OQ-3:** Exact **substrate folder layout** — to be proposed in the tech spec; the PRD
@@ -372,11 +372,11 @@ of bootstrap but are sequenced as future forge phases (§3.5):
 
 Bootstrap is **done** when (the "agent-actionable" bar):
 
-- **SC-1:** Reading the repo, Gary can unambiguously state what his PAI-OS is and is not,
+- **SC-1:** Reading the repo, the operator can unambiguously state what the paios is and is not,
   and **every one of the five pillars has a documented decision**. Each pillar decision
   records (a) the chosen approach, (b) at least one credible rejected alternative with
   rationale, and (c) at least one citation/link to a source report (per REQ-DEF-05).
-- **SC-2:** The **memory/knowledge conventions are usable by hand today** — Gary can capture
+- **SC-2:** The **memory/knowledge conventions are usable by hand today** — the operator can capture
   and recall a real note following only the written conventions.
 - **SC-3:** An **AI agent can read the repo and correctly act on its conventions** without
   extra prompting. **Concrete check:** a fresh AI agent, given only the repo's root context

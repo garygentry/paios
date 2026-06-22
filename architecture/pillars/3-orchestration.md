@@ -2,8 +2,8 @@
 
 > The "kernel" pillar. If [[1-memory]] decides *what* memory is and [[2-storage-retrieval]]
 > decides the substrate it sits on, this pillar decides *what runs over it* — the agentic
-> harness that reads the vault, calls models, invokes tools, and acts on Gary's behalf. The
-> governing bet is that PAI-OS does not build its own kernel: it **adopts the existing
+> harness that reads the vault, calls models, invokes tools, and acts on the operator's behalf. The
+> governing bet is that paios does not build its own kernel: it **adopts the existing
 > coding-agent harness as the kernel and MCP as the syscall layer**, and integrates with the
 > `~/.claude` ecosystem rather than absorbing it. The precedence/ownership and approval rules
 > referenced here are owned canonically by [[integration]]; this pillar is the *decision and
@@ -11,13 +11,13 @@
 
 ## Decision
 
-**The coding-agent harness is the kernel; MCP is the syscall layer; PAI-OS integrates with
+**The coding-agent harness is the kernel; MCP is the syscall layer; paios integrates with
 the `~/.claude` ecosystem rather than re-implementing or absorbing it.**
 
 - **The harness is the kernel — adopted, not built.** The orchestration plane is an existing
   coding-agent harness (Claude Code and the `~/.claude` ecosystem), not a bespoke agent
   runtime authored in this repo. It is what schedules work, assembles context from the vault,
-  decides when to call a model, and dispatches tool calls. PAI-OS supplies the *substrate it
+  decides when to call a model, and dispatches tool calls. paios supplies the *substrate it
   operates on* (the vault, the conventions, the `tools/` glue) — it does not supply the
   scheduler.
 - **MCP is the syscall layer.** Tools reach the outside world — the vault, the filesystem,
@@ -25,7 +25,7 @@ the `~/.claude` ecosystem rather than re-implementing or absorbing it.**
   stable, narrow boundary between "the agent reasoning" and "effects on the world," the same
   role syscalls play between a process and the kernel. New capabilities are added as MCP tools
   behind that boundary, not as ad-hoc reach-arounds.
-- **Integrate, not absorb (C-3).** PAI-OS treats `~/.claude` as a peer ecosystem it composes
+- **Integrate, not absorb (C-3).** paios treats `~/.claude` as a peer ecosystem it composes
   with by reference. No `~/.claude` config is moved into the repo; existing tools (e.g.
   `graphify`) are *referenced* as future capabilities, not vendored. Data flows **into** the
   repo's conventions (the harness operates on the vault and `specs/`), not out of them; the
@@ -50,7 +50,7 @@ least differentiated — the leverage is in the *substrate*, not in re-implement
 - **The kernel already exists and is better than one we'd write.** A mature coding-agent
   harness already does context assembly, tool dispatch, retries, and approval prompting. Re-
   implementing that would spend the entire complexity budget on undifferentiated plumbing and
-  produce something worse. Adopting it as the kernel lets PAI-OS spend its effort on what is
+  produce something worse. Adopting it as the kernel lets paios spend its effort on what is
   actually personal and durable: the memory model, the conventions, the retrieval staging.
 - **MCP-as-syscall keeps the effect boundary narrow and auditable.** Funnelling all world-
   effects through a single typed tool surface means there is one place to reason about what an
@@ -70,14 +70,14 @@ least differentiated — the leverage is in the *substrate*, not in re-implement
   human-approved — keeps the contract stable under automation.
 
 Recorded so the decision is revisitable **without re-running the research**: if a future
-maintainer wants PAI-OS to ship its own orchestration runtime, the reasoning against it
+maintainer wants paios to ship its own orchestration runtime, the reasoning against it
 (undifferentiated cost, volatility, the value being in the substrate, the MCP boundary as the
 real durable asset) is written here, not merely implied.
 
 ## Alternatives Considered
 
 - **Build a bespoke agent runtime / orchestration engine (rejected).** Author an in-repo
-  scheduler, tool-dispatch loop, and context-assembly engine owned entirely by PAI-OS.
+  scheduler, tool-dispatch loop, and context-assembly engine owned entirely by paios.
   Rejected because it is the most expensive and least differentiated thing to build, it
   duplicates a mature harness that already does the job better, and it bakes today's agent-
   framework choices into the substrate as a volatile dependency (C-7). The orchestration layer
@@ -117,7 +117,7 @@ real durable asset) is written here, not merely implied.
 ## Stability
 
 - **Stable principles** (durable bets, unlikely to change on a tool cycle):
-  - **Harness-as-kernel** — PAI-OS adopts an existing coding-agent harness as the orchestration
+  - **Harness-as-kernel** — paios adopts an existing coding-agent harness as the orchestration
     plane rather than building its own runtime.
   - **MCP-as-syscall** — world-effects funnel through a narrow, typed tool surface that is the
     durable boundary between reasoning and effects.

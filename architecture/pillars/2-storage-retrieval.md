@@ -81,7 +81,7 @@ written here, not merely implied.
   GraphRAG pattern in [[aois-deep-research-gemini]]. Genuinely powerful for multi-hop questions,
   but rejected as the *bootstrap* retrieval substrate: it is the heaviest mechanism, it duplicates
   what `git`/MOC/wikilinks + a future FTS index already give for the current vault size, and the
-  ecosystem already offers `graphify` for exactly this — so PAI-OS *references* it (C-3) rather
+  ecosystem already offers `graphify` for exactly this — so paios *references* it (C-3) rather
   than building a graph store. Revisit when multi-hop recall demonstrably beats FTS + hand
   traversal on a real eval set.
 - **A database/document store as the storage substrate (rejected).** Put notes in SQLite/Postgres

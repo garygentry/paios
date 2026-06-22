@@ -32,7 +32,7 @@ roadmap names it the next phase.
 
 ## 2. User Stories
 
-**Primary actor — Gary (operator, sole user):**
+**Primary actor — the operator (sole user):**
 - As the operator, I want to query my vault and get the **most relevant** notes first, with a
   path and a matched snippet, so I can find and cite the right note in seconds instead of
   scanning substring hits.

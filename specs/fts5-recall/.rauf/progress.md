@@ -80,3 +80,9 @@
 - Followed spec frontmatter verbatim including the additive `up:`/`source:`/`conflicts-with:` keys — verify treats them as additive (item 002), all 5 pass `memory.py verify`.
 - Bodies cite real Sources.md wikilink slugs ([[aois-deep-research-claude]]/[[aois-deep-research-gpt]]); no placeholder tokens.
 - Notes 6-11 (provenance/precision/aged/secret) are item 013, NOT authored here.
+
+## Item 013 — seed corpus pt.2 (provenance / precision / aged / secret)
+- Authored notes 6-11 per 05 §4.5/§4.6/§4.7 verbatim frontmatter: temporal-knowledge-graphs (notes/stable, theme/memory, usefulness #1), memory-decay-models (notes/stable, provenance), markdown-vault-is-portable-memory (notes/stable, precision near-miss), microvm-sandboxing (notes/stable, theme/security+agents, off-topic near-miss), maybe-cache-embeddings-later (inbox/seed, created 2026-01-05 = aged >30d), vault-sync-automation-credentials (inbox/seed, sensitivity: secret, FAKE token).
+- AC: distilled notes 6,7,8,9 each carry a BODY wikilink to a Sources.md slug ([[aois-deep-research-gpt/gemini/claude]]) in addition to the spec's source: frontmatter — spec normative bodies had no body wikilink, so I wove one sentence in. Notes 10/11 are stubs (no wikilink required).
+- Fake secret token: VAULT_SYNC_TOKEN=fake-do-not-use-...-EXAMPLE (obviously bogus, safe to commit).
+- All 6 pass `memory.py verify`; test_memory 48/48 green; py_compile clean.

@@ -327,8 +327,8 @@
         "Each of the 6 notes passes python3 tools/memory.py verify <path>",
         "Note bodies contain no placeholder tokens (lorem/TODO/TBD/xxx); the distilled notes (6,7,8,9) each cite at least one wikilink slug from knowledge/maps/Sources.md (note 10 is an aged seed stub and note 11 is a planted-secret stub with a fake credential)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-22T03:42:56.099Z",
       "dependsOn": [
         "002"
       ],

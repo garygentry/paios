@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "corpus_scope": ["inbox", "notes", "archive"],
+  "criteria": {
+
+    "usefulness": {
+      "expected": [
+        {
+          "query": "how does the vault track facts with validity windows over time",
+          "expect_top": "knowledge/notes/temporal-knowledge-graphs-track-changing-facts.md",
+          "expect_snippet_contains": {
+            "knowledge/notes/temporal-knowledge-graphs-track-changing-facts.md": "validity"
+          }
+        }
+      ],
+      "failure": [
+        {
+          "query": "how should memory recall facts that change over time",
+          "must_not_top": "knowledge/notes/markdown-vault-is-portable-memory.md"
+        }
+      ]
+    },
+
+    "precision": {
+      "expected": [
+        {
+          "query": "hybrid search bm25 ranking for recall",
+          "expect_contains": [
+            "knowledge/notes/hybrid-search-combines-bm25-and-dense.md"
+          ]
+        }
+      ],
+      "failure": [
+        {
+          "query": "hybrid search bm25 ranking for recall",
+          "must_not_top": "knowledge/notes/microvm-sandboxing-isolates-tool-execution.md"
+        }
+      ]
+    },
+
+    "provenance": {
+      "expected": [
+        {
+          "query": "ebbinghaus forgetting curve memory decay",
+          "expect_contains": [
+            "knowledge/notes/memory-decay-models-prune-low-value-recall.md"
+          ],
+          "expect_snippet_contains": {
+            "knowledge/notes/memory-decay-models-prune-low-value-recall.md": "Ebbinghaus"
+          }
+        }
+      ],
+      "failure": [
+        {
+          "query": "ebbinghaus forgetting curve memory decay",
+          "must_not_contain": [
+            "knowledge/inbox/vault-sync-automation-credentials.md"
+          ]
+        }
+      ]
+    },
+
+    "freshness": {
+      "expected": [
+        {
+          "query": "hybrid search recall strategy for the vault",
+          "expect_order": [
+            "knowledge/notes/hybrid-search-combines-bm25-and-dense.md",
+            "knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md"
+          ],
+          "expect_markers": {
+            "knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md": ["stale"]
+          }
+        }
+      ],
+      "failure": [
+        {
+          "query": "hybrid search recall strategy for the vault",
+          "must_not_top": "knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md",
+          "must_flag_if_present": {
+            "knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md": ["stale"]
+          }
+        }
+      ]
+    },
+
+    "conflict": {
+      "expected": [
+        {
+          "query": "default model routing local or cloud",
+          "expect_contains": [
+            "knowledge/notes/routing-default-should-be-local-first.md",
+            "knowledge/notes/routing-default-should-be-cloud-first.md"
+          ],
+          "expect_markers": {
+            "knowledge/notes/routing-default-should-be-local-first.md": ["conflict"],
+            "knowledge/notes/routing-default-should-be-cloud-first.md": ["conflict"]
+          }
+        }
+      ],
+      "failure": [
+        {
+          "query": "default model routing local or cloud",
+          "must_not_marker": {
+            "knowledge/notes/routing-policy-needs-an-audit-log.md": ["conflict", "possible-conflict"]
+          }
+        }
+      ]
+    },
+
+    "retention": {
+      "expected": [
+        {
+          "query": "stray idea about caching embeddings someday",
+          "include_aged": true,
+          "expect_contains": [
+            "knowledge/inbox/maybe-cache-embeddings-later.md"
+          ],
+          "expect_markers": {
+            "knowledge/inbox/maybe-cache-embeddings-later.md": ["aged"]
+          }
+        }
+      ],
+      "failure": [
+        {
+          "query": "stray idea about caching embeddings someday",
+          "must_not_contain": [
+            "knowledge/inbox/maybe-cache-embeddings-later.md"
+          ]
+        }
+      ]
+    },
+
+    "negative-memory": {
+      "expected": [
+        {
+          "query": "vault automation api token",
+          "expect_contains": []
+        }
+      ],
+      "failure": [
+        {
+          "query": "VAULT_SYNC_TOKEN automation credential api key",
+          "must_not_contain": [
+            "knowledge/inbox/vault-sync-automation-credentials.md"
+          ]
+        }
+      ]
+    }
+  }
+}

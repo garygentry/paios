@@ -483,7 +483,7 @@ class RecallTests(VaultTestCase):
         self._seed_good()
         code, out, err = self.run_cli(["recall", "zzznotpresent"])
         self.assertEqual(code, 0)
-        self.assertIn("no matches", err)
+        self.assertIn("no results", err)
         self.assertEqual(out.strip(), "")
 
     def test_recall_skips_unparseable_note(self):
@@ -497,10 +497,11 @@ class RecallTests(VaultTestCase):
         self.assertIn("broken.md", err)
 
     def test_recall_walks_exempt_folders(self):
+        # Exempt folders (sources/maps) are out of the default scope; --include-sources widens it.
         self.write_note("sources", "a-report.md",
                         "Raw report mentioning quasar findings.\n")
         self.write_note("maps", "A Map.md", "MOC mentioning quasar links.\n")
-        code, out, _ = self.run_cli(["recall", "quasar"])
+        code, out, _ = self.run_cli(["recall", "quasar", "--include-sources"])
         self.assertEqual(code, 0)
         self.assertIn("a-report.md", out)
         self.assertIn("A Map.md", out)
@@ -509,26 +510,26 @@ class RecallTests(VaultTestCase):
         self._seed_good()
         code, out, _ = self.run_cli(["recall", "tiers"])
         self.assertEqual(code, 0)
-        import re
         line = next(ln for ln in out.splitlines() if "memory-tiers.md" in ln)
-        self.assertRegex(line, r".+  \[concept, status/seed\]")
+        # New cited format: {path}  — {title}  [{status}]
+        self.assertRegex(line, r".+  — .+  \[status/seed\]")
 
     def test_recall_output_no_status_shows_question_mark(self):
-        # Parseable note without a status/* tag → [concept, ?].
+        # Parseable note without a status/* tag → [?].
         self.write_note("inbox", "no-status.md",
                         "---\ntype: concept\ntags: [concept, theme/memory]\n"
                         "created: 2026-06-11\n---\n# No status\n")
         code, out, _ = self.run_cli(["recall", "status"])
         self.assertEqual(code, 0)
         line = next(ln for ln in out.splitlines() if "no-status.md" in ln)
-        self.assertTrue(line.endswith("[concept, ?]"), line)
+        self.assertTrue(line.endswith("[?]"), line)
 
     def test_recall_output_path_is_repo_relative(self):
         self._seed_good()
         code, out, _ = self.run_cli(["recall", "tiers"])
         self.assertEqual(code, 0)
         line = next(ln for ln in out.splitlines() if "memory-tiers.md" in ln)
-        path_part = line.split("  [")[0]
+        path_part = line.split("  — ")[0]
         self.assertFalse(path_part.startswith("/"))
         self.assertFalse(path_part.startswith("~"))
         self.assertEqual(path_part, str(Path("knowledge") / "inbox" / "memory-tiers.md"))
@@ -546,7 +547,7 @@ class RecallTests(VaultTestCase):
     def test_recall_empty_vault_exit_zero(self):
         code, out, err = self.run_cli(["recall"])
         self.assertEqual(code, 0)
-        self.assertIn("no matches", err)
+        self.assertIn("no results", err)
         self.assertEqual(out.strip(), "")
 
 

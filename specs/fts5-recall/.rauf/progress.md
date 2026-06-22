@@ -33,3 +33,12 @@
 - Best-effort: OSError on write OR rotate is caught and warned to stderr, never raised — observability never breaks recall/index/eval exit code.
 - Rotation is atomic: write sibling `.log.tmp` then `os.replace`; common path is a single stat (no read) when under AUDIT_MAX_BYTES.
 - Removed the `if "_audit" in globals()` guard in cmd_index (item 005 placeholder) — now calls `_audit("index", None, stats.indexed, scope)` directly.
+
+## Item 007 — FTS5 search + sanitizer + two-layer secret filter
+- Added `_sanitize_match`, `_FTS_BODY_COL`/`_FTS_SNIPPET_EXPR`, `_FTS_SEARCH_SQL_MATCH`/`_FTS_SEARCH_SQL_NOMATCH`, `_fts_search` immediately before `_rebuild_index`.
+- GOTCHA: the SQL contains literal `%` (the `LIKE '%|'...'|%'` tag predicate), so you CANNOT use `% _FTS_BODY_COL` printf-formatting on it — it raises "not enough arguments for format string". Build the snippet col index via string concat instead.
+- SELECT joins `notes_fts f JOIN manifest m ON m.path=f.path` and selects `m.path` (path is UNINDEXED in fts, but reading from manifest is equivalent and simpler). bm25() returned (lower==more relevant, raw); ranking/negation is item 008.
+- Two SQL forms: MATCH form (with bm25 + snippet()) vs no-match form (score 0.0, snippet ''). Empty/whitespace query -> `_sanitize_match` returns '' -> no-match form (filter-only mode).
+- Secret floor is in BOTH forms' WHERE: `m.excluded = 0 AND (m.sensitivity IS NULL OR m.sensitivity != 'secret')`. All filter values bound params; tag delimiter bounds concatenated in SQL keeping :tag a single bound value.
+- `sqlite3.OperationalError` from MATCH caught -> return [] (backstop; sanitizer is first line of defense).
+- snippet() body col index = 3 (00 §4 DDL order: 0=path,1=title,2=tags,3=body). Snippet refinement/fallback is item 010.

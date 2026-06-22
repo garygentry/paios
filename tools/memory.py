@@ -1439,6 +1439,133 @@ def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexSta
     )
 
 
+def _sanitize_match(query: str) -> str:
+    """Turn a free-text query into a safe FTS5 MATCH expression (spec 03 §4).
+
+    Splits on whitespace and wraps EACH token as a quoted FTS5 string literal
+    (``"tok"``), doubling any embedded double-quote per FTS5 string rules. Quoting
+    neutralizes every FTS5 operator (AND/OR/NOT, NEAR, column filters ``:``, prefix
+    ``*``, parentheses, ``-``), so arbitrary user punctuation is treated as literal
+    search terms and can NEVER raise ``sqlite3.OperationalError``. Tokens are joined
+    by a space (implicit AND-of-terms).
+
+    Returns ``""`` for an empty/whitespace query; the caller (``_fts_search``) then
+    OMITS the MATCH clause entirely (filter-only mode, spec 03 §8) rather than
+    passing an empty MATCH (which FTS5 rejects).
+
+    Args:
+        query: the raw positional QUERY string (may be empty/whitespace/punctuation).
+
+    Returns:
+        An FTS5 MATCH expression (e.g. ``'"routing" "policy"'``), or ``""`` when the
+        query has no tokens.
+    """
+    tokens = query.split()                     # whitespace split; drops empty tokens
+    if not tokens:
+        return ""
+    quoted = ['"' + t.replace('"', '""') + '"' for t in tokens]
+    return " ".join(quoted)
+
+
+# notes_fts column order (00 §4 DDL): 0=path[UNINDEXED], 1=title, 2=tags, 3=body.
+# snippet() over the body column => column index 3 (C-7: verified against the live FTS5
+# build at implementation; sqlite.org/fts5.html).
+_FTS_BODY_COL = 3
+
+# The recall join SQL (tech-spec §3.2). Two assembled forms: the MATCH clause and the
+# bm25/snippet columns are present iff the query is non-empty. Every filter value is a
+# BOUND parameter (no string interpolation, REQ-SEC-03). The secret floor
+# (excluded=0 AND sensitivity != 'secret') is the query-time half of the two-layer SC-3
+# defense (REQ-SEC-02) — a secret note can never surface even if somehow indexed.
+_FTS_SNIPPET_EXPR = "snippet(notes_fts, " + str(_FTS_BODY_COL) + ", '«', '»', '…', 12)"
+
+_FTS_SEARCH_SQL_MATCH = (
+    "SELECT m.path, "
+    "bm25(notes_fts) AS score, "
+    + _FTS_SNIPPET_EXPR + " AS snippet, "
+    "m.title, m.type, m.status, m.created, m.tags, m.theme, m.conflicts_with "
+    "FROM notes_fts f JOIN manifest m ON m.path = f.path "
+    "WHERE notes_fts MATCH :match "
+    "AND m.excluded = 0 "
+    "AND (m.sensitivity IS NULL OR m.sensitivity != 'secret') "
+    "AND (:type IS NULL OR m.type = :type) "
+    "AND (:status IS NULL OR m.status = :status) "
+    "AND (:tag IS NULL OR m.tags LIKE '%|' || :tag || '|%')"
+)
+
+_FTS_SEARCH_SQL_NOMATCH = (
+    "SELECT m.path, "
+    "0.0 AS score, "
+    "'' AS snippet, "
+    "m.title, m.type, m.status, m.created, m.tags, m.theme, m.conflicts_with "
+    "FROM notes_fts f JOIN manifest m ON m.path = f.path "
+    "WHERE m.excluded = 0 "
+    "AND (m.sensitivity IS NULL OR m.sensitivity != 'secret') "
+    "AND (:type IS NULL OR m.type = :type) "
+    "AND (:status IS NULL OR m.status = :status) "
+    "AND (:tag IS NULL OR m.tags LIKE '%|' || :tag || '|%')"
+)
+
+
+def _fts_search(conn: sqlite3.Connection, q: RecallQuery) -> list["Hit"]:
+    """Run the recall query: FTS5 MATCH joined to manifest filter predicates (spec 03 §3).
+
+    Builds the candidate set per tech-spec §3.2. When ``q.query`` is empty/whitespace
+    the MATCH clause is OMITTED entirely (filter-only list mode, spec 03 §8). A non-empty
+    query is run through ``_sanitize_match`` (§4) first, so user punctuation can never raise
+    ``sqlite3.OperationalError``; as a backstop, a MATCH that still errors is caught and
+    returns ``[]`` (no crash, REQ-RECALL-05).
+
+    The WHERE clause enforces the two-layer secret filter (REQ-SEC-02/SC-3,
+    defense-in-depth): ``m.excluded = 0 AND (m.sensitivity IS NULL OR m.sensitivity !=
+    'secret')`` — a secret note can never surface even if somehow indexed. Filter
+    predicates use bound parameters only (no interpolation).
+
+    Args:
+        conn: open index connection (spec 02 §2).
+        q: the parsed RecallQuery (00 §3).
+
+    Returns:
+        list[Hit] — one per surviving row, UNRANKED, carrying bm25 + the manifest
+        metadata the ranker (§5) and conflict detector (spec 04) need. Empty list on
+        no match or a caught MATCH error.
+    """
+    match = _sanitize_match(q.query or "")
+    params = {
+        "type": q.note_type,
+        "status": q.status,
+        "tag": q.tag,
+    }
+    if match:
+        sql = _FTS_SEARCH_SQL_MATCH
+        params["match"] = match
+    else:
+        sql = _FTS_SEARCH_SQL_NOMATCH
+
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    except sqlite3.OperationalError:
+        return []                                  # malformed MATCH backstop -> no results
+
+    hits: list[Hit] = []
+    for r in rows:
+        hits.append(
+            Hit(
+                path=r["path"],
+                title=r["title"],
+                snippet=r["snippet"] or "",
+                note_type=r["type"],
+                status=r["status"],
+                created=r["created"],
+                tags=r["tags"] or "",
+                theme=r["theme"] or "",
+                conflicts_with=r["conflicts_with"],
+                bm25=float(r["score"]),
+            )
+        )
+    return hits
+
+
 def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
     """Full rebuild: drop and recreate both tables, then index every in-scope note (REQ-IDX-02).
 

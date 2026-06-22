@@ -58,3 +58,11 @@
 - Floor is tier-agnostic (any hit with conflicts-with co-returned); heuristic is durable-tier only (knowledge/notes/ + status/stable|open) AND shared theme/* AND opposing claim:/decision: line.
 - `_body_of` re-reads via parse_note read-only (try/except → ""), Hit unchanged, vault never written. Bodies cached per-index in a dict to avoid re-reading the same note across pairs.
 - `_opposition_cue` requires BOTH claim values present and slug-normalized-different (same/absent claim → no flag → near-miss guard).
+
+## Item 010 — output renderers, snippet, transparency footer
+- Added `_make_snippet`, `_leading_body_snippet`, `_render_markers`, `_render_hits_human`, `_print_footer`, `_render_hits_json`, and `_MARKER_GLYPHS` after `_detect_conflicts` (before `_rebuild_index`).
+- C-7 VERIFIED against live FTS5: snippet body col index = 3; arg order `snippet(notes_fts, 3, '«', '»', '…', N)`. Reused `_FTS_BODY_COL` constant.
+- `_make_snippet` selects snippet() for a single path (`WHERE path=:path AND notes_fts MATCH :match`); catches sqlite3.Error and falls back to leading-body; never raises.
+- `_render_hits_json` key set is the public contract — EXACTLY {path,title,snippet,type,status,created,score,markers}; markers are raw MARKER_* values (not glyphs); empty -> `[]`.
+- `_render_hits_human` footer + `no results` go to STDERR (stdout pipe-clean for piping); footer always emitted; status renders '?' when absent (parity with old cmd_recall).
+- cmd_recall wiring is item 011 (not touched here).

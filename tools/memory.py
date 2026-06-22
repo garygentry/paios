@@ -1827,6 +1827,153 @@ def _detect_conflicts(ranked: list["RankedHit"]) -> list["RankedHit"]:
     return out
 
 
+# --- Output layer (spec 03 §6/§7): snippet + human/json renderers ---
+
+# Glyph rendering for RankedHit.markers (spec 03 §6.1 table). The raw MARKER_*
+# values (00 §6) are the stable machine contract; these are the human glyphs only.
+_MARKER_GLYPHS = {
+    MARKER_STALE: "[stale]",
+    MARKER_AGED: "[aged]",
+    MARKER_CONFLICT: "⚠ conflict",
+    MARKER_POSSIBLE_CONFLICT: "⚠ possible conflict",
+}
+
+
+def _make_snippet(
+    conn: sqlite3.Connection,
+    path: str,
+    match: str,
+    body: str,
+    *,
+    max_tokens: int = 12,
+) -> str:
+    """Return a matched-excerpt snippet for a hit (spec 03 §7, REQ-RECALL-02).
+
+    Uses FTS5's ``snippet()`` over the BODY column (col index 3 — C-7 verified
+    against the live FTS5 build: ``snippet(notes_fts, 3, '«', '»', '…', N)``).
+    When ``match`` is empty (empty-query mode) or the matched term is in
+    title/tags only (snippet() returns empty), falls back to the leading body
+    text (first ``max_tokens``-ish words, ``…``-suffixed).
+
+    Never raises: any failure degrades to the leading-body fallback (REQ-RECALL-05).
+
+    Args:
+        conn: open index connection.
+        path: the hit's manifest path (row selector).
+        match: the sanitized MATCH expression (§4), or "" in empty-query mode.
+        body: the note body text (fallback source).
+        max_tokens: snippet width in tokens (default 12; volatile).
+
+    Returns:
+        A single-line excerpt with «matched» terms highlighted, or a leading-body
+        fallback. "" only when both the match and the body are empty.
+    """
+    if match:
+        try:
+            sql = (
+                "SELECT snippet(notes_fts, " + str(_FTS_BODY_COL)
+                + ", '«', '»', '…', :n) "
+                "FROM notes_fts WHERE path = :path AND notes_fts MATCH :match"
+            )
+            row = conn.execute(
+                sql, {"n": max_tokens, "path": path, "match": match}
+            ).fetchone()
+            if row is not None:
+                excerpt = (row[0] or "").strip()
+                if excerpt:
+                    return " ".join(excerpt.split())
+        except sqlite3.Error:
+            pass  # degrade to the leading-body fallback below
+    return _leading_body_snippet(body, max_tokens)
+
+
+def _leading_body_snippet(body: str, max_tokens: int) -> str:
+    """First ``max_tokens`` words of the body, ``…``-suffixed if truncated (spec 03 §7)."""
+    words = (body or "").split()
+    if not words:
+        return ""
+    head = words[:max_tokens]
+    text = " ".join(head)
+    if len(words) > max_tokens:
+        text += " …"
+    return text
+
+
+def _render_markers(markers: tuple[str, ...]) -> str:
+    """Render a hit's markers as a space-joined glyph string (spec 03 §6.1)."""
+    glyphs = [_MARKER_GLYPHS[m] for m in markers if m in _MARKER_GLYPHS]
+    return " ".join(glyphs)
+
+
+def _render_hits_human(ranked: list["RankedHit"], stats: IndexStats) -> None:
+    """Print ranked cited hits to stdout + a transparency footer to stderr (spec 03 §6.1).
+
+    Per hit (REQ-RECALL-02 — path + H1 title + matched snippet)::
+
+        {path}  — {title}  [{status}]{markers}
+            {snippet}
+
+    Status renders as today ('?' when absent — parity with the old cmd_recall).
+    On no match, prints ``no results`` to STDERR (nothing to stdout, so a piped
+    consumer sees clean/empty stdout; recall still exits 0, REQ-RECALL-05).
+
+    The transparency footer (REQ-OBS-02) always goes to STDERR (keeps stdout
+    pipe-clean): index freshness + indexed/skipped counts from IndexStats.
+    """
+    for rh in ranked:
+        h = rh.hit
+        title = h.title or "?"
+        markers = _render_markers(rh.markers)
+        header = f"{h.path}  — {title}  [{h.status or '?'}]"
+        if markers:
+            header += f" {markers}"
+        print(header)
+        if h.snippet:
+            print(f"    {h.snippet}")
+
+    if not ranked:
+        print("no results", file=sys.stderr)
+
+    _print_footer(stats)
+
+
+def _print_footer(stats: IndexStats) -> None:
+    """Write the OBS-02 transparency footer to stderr (spec 03 §6.1)."""
+    scope = ",".join(stats.scope)
+    footer = (
+        f"index: {stats.indexed} notes "
+        f"(refreshed {stats.refreshed}, removed {stats.deleted}); "
+        f"skipped {stats.skipped_exempt} exempt, {stats.skipped_secret} secret; "
+        f"scope={scope}"
+    )
+    print(footer, file=sys.stderr)
+
+
+def _render_hits_json(ranked: list["RankedHit"]) -> None:
+    """Print the ranked hits as a JSON array to stdout (spec 03 §6.2, REQ-RECALL-04).
+
+    Each element carries EXACTLY the machine-contract key set (00 §3 RankedHit
+    projection): ``{path, title, snippet, type, status, created, score, markers}``.
+    ``markers`` is the list of raw MARKER_* values (NOT the rendered glyphs).
+    No-match prints ``[]`` (REQ-RECALL-05). The footer is NOT emitted here so
+    stdout stays valid JSON.
+    """
+    payload = [
+        {
+            "path": rh.hit.path,
+            "title": rh.hit.title,
+            "snippet": rh.hit.snippet,
+            "type": rh.hit.note_type,
+            "status": rh.hit.status,
+            "created": rh.hit.created,
+            "score": rh.score,
+            "markers": list(rh.markers),
+        }
+        for rh in ranked
+    ]
+    print(json.dumps(payload, ensure_ascii=False))
+
+
 def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
     """Full rebuild: drop and recreate both tables, then index every in-scope note (REQ-IDX-02).
 

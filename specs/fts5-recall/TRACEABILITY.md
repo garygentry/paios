@@ -59,9 +59,9 @@
 - **No orphaned implementation details:** every section in `00`–`06` traces to a REQ via its
   per-document Requirement Coverage table.
 - **`up:` MOC conflict arm (`04` §3.2):** v1 ships the **`theme/*`-only** topic gate; the `up:`
-  arm degrades to a no-op via `getattr` (no `up` column added — avoids gold-plating). The seed
-  conflict pair shares a `theme/*` tag, so SC-5b and the eval are unaffected. Adding an `up`
-  column is a documented future enhancement (does not change any eval pass/fail).
+  arm is deferred — removed from `_shared_topic`, with no `up` column added (avoids gold-plating).
+  The seed conflict pair shares a `theme/*` tag, so SC-5b and the eval are unaffected. Adding an
+  `up` column is a documented future enhancement (does not change any eval pass/fail).
 - **C-7 drift points** flagged for implementation-time verification against live FTS5 docs:
   the `bm25()` sign convention (`03` §5) and `snippet()` column index / argument order (`03` §7).
 - **Q-T follow-ups** (tech-spec §12) intentionally deferred: Q-T1 (tune weights/decay/rotation

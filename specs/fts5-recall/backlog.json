@@ -1,0 +1,386 @@
+{
+  "project": "fts5-recall",
+  "description": "Local full-text cited recall for the PAI-OS memory vault: extend tools/memory.py in place with a SQLite FTS5 derived index, a rewritten cited+ranked recall pipeline (staleness/conflict/decay surfacing), a named eval gate, and a real seed corpus. stdlib-only, no network, no new package. Implements the specs/fts5-recall spec suite (00-06).",
+  "items": [
+    {
+      "id": "001",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add core definitions: dataclasses, exceptions, constants, DDL, cache paths",
+      "description": "Extend tools/memory.py in place with the fts5-recall type/constant foundation from spec 00. Add the frozen dataclasses Hit, RankedHit, IndexRow, IndexStats, AuditRecord, RecallQuery, CriterionResult exactly as defined in 00 §3 (every field documented). Add the exception hierarchy in 00 §7: class IndexError_(Exception), class IndexUnavailableError(IndexError_) (subclass — FTS5 missing), and a STANDALONE class EvalDatasetError(Exception) (NOT a subclass of IndexError_). Add the constants from 00 §6: STATUS_WEIGHTS (stable/open 1.0, developing 0.8, seed 0.6, archived 0.3), the MARKER_* strings (MARKER_STALE, MARKER_AGED, MARKER_CONFLICT, MARKER_POSSIBLE_CONFLICT), SEED_DECAY_DAYS (=30), SEED_AGE_PENALTY (=1000.0), EVAL_CRITERIA (the 7-tuple), SCHEMA_VERSION, TOKENIZER (porter unicode61), INDEX_SCOPE_DEFAULT and INDEX_SCOPE_SOURCES, TAG_DELIM. Add the schema DDL string constant(s) verbatim from 00 §4 (meta + manifest + notes_fts FTS5). Add the cache-path helpers _cache_dir(), _index_path() (-> <repo>/.cache/fts5/index.db), _audit_path() (-> .cache/fts5/audit.log) from 00 §5, all honoring AI_OS_REPO_ROOT for test isolation and creating the dir on demand. This item adds declarations only — no command behavior changes yet. Do NOT alter capture/recall/verify behavior.",
+      "acceptanceCriteria": [
+        "tools/memory.py defines all 7 dataclasses (Hit, RankedHit, IndexRow, IndexStats, AuditRecord, RecallQuery, CriterionResult) with the fields from 00 §3",
+        "IndexUnavailableError is a subclass of IndexError_; EvalDatasetError is a standalone Exception (not under IndexError_)",
+        "STATUS_WEIGHTS, MARKER_* (4), SEED_DECAY_DAYS, SEED_AGE_PENALTY, EVAL_CRITERIA (len 7), SCHEMA_VERSION, TOKENIZER, INDEX_SCOPE_DEFAULT, INDEX_SCOPE_SOURCES, TAG_DELIM are all defined",
+        "_cache_dir()/_index_path()/_audit_path() resolve under AI_OS_REPO_ROOT when set and create the directory on demand",
+        "python3 -c \"import tools.memory\" imports cleanly and the new symbols are accessible",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Foundation for items 002-016. Names are normative (01 §3 helper inventory, 00 §6). Lays groundwork for the entire feature; keep it declarations-only so capture/recall/verify stay byte-identical.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/00-core-definitions.md",
+        "specs/fts5-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "002",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add additive sensitivity/conflicts-with frontmatter field support",
+      "description": "Implement the two additive optional frontmatter fields from spec 00 §2.1/§2.2 in tools/memory.py. Add _note_sensitivity(note) -> str | None (returns the normalized sensitivity tier; only the literal 'secret' is meaningful for exclusion; absent/empty/non-string -> None) and _note_conflicts_with(note) -> str | None (the conflicts-with target string, guarded with isinstance(raw, str) and raw.strip(), else None). Add _resolve_conflict_target(value) -> str | None which resolves a conflicts-with value to a target note slug/path using slug uniqueness as a vault invariant (see specs/bootstrap/00-core-definitions.md §4.2, the no-overwrite rule). Ensure the existing parse_note path carries these fields through ParsedNote.frontmatter and that `memory.py verify` ACCEPTS notes that include optional `sensitivity:` and `conflicts-with:` keys (additive — they must not cause a verify failure), while notes WITHOUT them remain valid. Do not add an `up:` column or any other field. Do not change required-field validation for existing notes.",
+      "acceptanceCriteria": [
+        "_note_sensitivity returns 'secret' for sensitivity: secret, and None for absent/empty/non-string values",
+        "_note_conflicts_with returns the trimmed string or None; _resolve_conflict_target resolves a value to a target or None",
+        "A note containing optional `sensitivity: secret` and `conflicts-with: \"...\"` passes python3 tools/memory.py verify <path>",
+        "A note WITHOUT these fields still passes verify (additive, no regression)",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Required before the index layer (004) can exclude secrets and before the conflict floor (009) and the seed corpus (012/013) which carry these fields. slug-uniqueness invariant: specs/bootstrap/00-core-definitions.md §4.2.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "003",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add index DB lifecycle helpers and gitignore /.cache/",
+      "description": "Implement the SQLite FTS5 index store lifecycle from spec 02 §2 in tools/memory.py. Add _open_index() -> sqlite3.Connection (resolve _index_path() from 00 §5; sqlite3.connect; row_factory=sqlite3.Row; call _assert_fts5(conn); _create_schema(conn); guard schema_version via _meta_get/_meta_set — on mismatch _drop_schema then _create_schema then set version; on sqlite3.DatabaseError raise IndexError_ with the corrupt-file message; on IndexUnavailableError close conn before propagating so no connection leaks). Add _assert_fts5(conn) which probes FTS5 availability and raises IndexUnavailableError (00 §7) with the actionable message from 02 §2.1 when the SQLite build lacks FTS5. Add _create_schema(conn)/_drop_schema(conn) applying/dropping the meta+manifest+notes_fts DDL from 00 §4, and _meta_get(conn, key)/_meta_set(conn, key, value) meta-table accessors. Separately, add `/.cache/` to the repo-root .gitignore so the derived store is never committed (REQ-IDX-02, 01 §5). No CLI wiring yet (cmd_index lands in 005).",
+      "acceptanceCriteria": [
+        "_open_index() creates .cache/fts5/index.db with the 00 §4 schema and sets schema_version; a schema_version mismatch drops+recreates",
+        "_assert_fts5 raises IndexUnavailableError when FTS5 is unavailable; _open_index closes the connection on that path (no leak)",
+        "_create_schema/_drop_schema/_meta_get/_meta_set behave per spec 02 §2",
+        ".gitignore contains /.cache/ and `git status` shows .cache/ untracked after an index is created",
+        "python3 -c \"from tools import memory; c=memory._open_index(); c.close()\" succeeds under a temp AI_OS_REPO_ROOT",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Index DB is derived/disposable (REQ-IDX-02). Connection-leak guard on the IndexUnavailableError path is a verified spec requirement (02 §2.2). The DDL is authoritative in 00 §4 — copy it verbatim.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/02-index-store.md",
+        "specs/fts5-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "004",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement index build, content-hash refresh, and secret exclusion",
+      "description": "Implement the index build/refresh layer from spec 02 §3/§4 in tools/memory.py. Add _indexable_notes(scope) which walks the in-scope folders (INDEX_SCOPE_DEFAULT excludes sources/maps; mirrors the existing _iter_recall_notes rglob pattern) and yields ParsedNotes, skipping README.md (see specs/bootstrap/00-core-definitions.md §1.1), unparseable notes (skip-with-stderr-warning, never abort), and recording secret-tier notes as excluded. Add _file_sha256(path) (content hash, the REQ-IDX-03 freshness signal). Add _build_index_row(note) -> IndexRow (manifest row; a note with absent/empty/ill-typed tags: yields tags=\"\", theme=\"\", status=None via ParsedNote.tags/_first_status — no crash, never matches --tag). Add _index_one(conn, row, body) which upserts the manifest row and inserts into notes_fts ONLY when the note is not excluded (secret-tier never enters notes_fts — REQ-IDX-05/SC-3). Add _refresh_index(conn, scope) -> IndexStats: content-hash incremental reconcile with a stat(mtime+size) fast-path (hash authoritative), inserting/updating changed notes, deleting manifest rows for vanished files, returning IndexStats. Add _count_exempt_on_disk(scope) (recursive rglob of the exempt folders for the OBS-02 footer; documented per-recall cost, bounded at personal scale).",
+      "acceptanceCriteria": [
+        "_refresh_index builds the manifest + notes_fts from the in-scope vault and is idempotent on an unchanged vault (stat fast-path, no rewrites)",
+        "A secret-tier note (sensitivity: secret) is recorded excluded and never appears in notes_fts",
+        "Changing a note's body then re-refreshing updates its indexed content (content-hash detects the change); deleting a note removes its manifest row",
+        "A note with no/empty/ill-typed tags: indexes with tags=\"\"/theme=\"\"/status=None and does not crash",
+        "README.md and unparseable notes are skipped without aborting the build",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003", "002"],
+      "notes": "Secret exclusion here is the index-time layer of the two-layer SC-3 defense (the query-time layer lands in 007). Content-hash is authoritative; stat is only a fast-path (REQ-SCALE-01).",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/fts5-recall/02-index-store.md"
+      ]
+    },
+    {
+      "id": "005",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add rebuild, shared open path, and the `index` subcommand",
+      "description": "Implement spec 02 §6 in tools/memory.py. Add _rebuild_index(conn, scope) -> IndexStats (drop + recreate both tables via _drop_schema/_create_schema, reset schema_version, then full re-index by delegating to _refresh_index against the empty store). Add _open_index_or_rebuild() -> the SHARED open path used by cmd_index/cmd_recall/cmd_eval: try _open_index(); `except IndexUnavailableError: raise` FIRST (FTS5-missing is NOT corruption and must never be retried — and it subclasses IndexError_, so ordering is load-bearing); `except IndexError_:` then _index_path().unlink(missing_ok=True) and return _open_index() once (fresh empty store; the caller's _refresh_index repopulates); if the single retry still raises IndexError_ it propagates -> exit 1. Add _read_stats(conn, scope) -> IndexStats (read-only stats from the CURRENT store, refreshed=0/deleted=0, no refresh) and _print_index_status(stats) (freshness summary to stdout; OMIT the \"(refreshed N, removed M this run)\" parenthetical when refreshed==0 and deleted==0). Add cmd_index(args) handling --status (read-only, no refresh, exit 0), --rebuild (_rebuild_index), default (_refresh_index), with scope = INDEX_SCOPE_SOURCES if --include-sources else INDEX_SCOPE_DEFAULT; audit on write paths only. Wire the `index` subparser (--rebuild/--status/--include-sources) into build_parser() (01 §2) with a func default.",
+      "acceptanceCriteria": [
+        "python3 tools/memory.py index builds/refreshes and prints the IndexStats summary; --rebuild does a full drop+recreate+reindex; --status reports without refreshing",
+        "_open_index_or_rebuild re-raises IndexUnavailableError WITHOUT unlinking the DB, and on IndexError_ corruption unlinks + reopens exactly once",
+        "_print_index_status omits the run-counts parenthetical on the --status read-only path",
+        "memory.py --help lists `index`; index --help shows --rebuild/--status/--include-sources",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["004"],
+      "notes": "_open_index_or_rebuild handler ORDERING is load-bearing because IndexUnavailableError subclasses IndexError_ (00 §7) — catch/re-raise it before the corruption branch (verified spec requirement, 02 §6.1).",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/02-index-store.md",
+        "specs/fts5-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "006",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add the hashed-query audit log",
+      "description": "Implement the local audit log from spec 02 §5 in tools/memory.py. Add _audit(op, query, hits, scope) which appends ONE AuditRecord (00 §3) as a JSONL line to _audit_path(): the query is stored as a SHA-256 hash ONLY (q_sha256), never plaintext (REQ-OBS-01/REQ-SEC-02); for op='index'/'eval' the query is None so q_sha256 is None. Record op, ts (ISO-8601 UTC), hits, scope. Audit is best-effort: an OSError is warned to stderr and never raised, so observability failure never breaks recall/index/eval, and no network call is made (REQ-SEC-01). Add _rotate_audit() which bounds audit.log to AUDIT_KEEP_LINES at AUDIT_MAX_BYTES using an atomic temp-file write + os.replace (a crash mid-rotation never corrupts the log). Per C-5 (single local writer) the rotate read-modify-write race under concurrent invocation is out of scope and a lost line is non-fatal. Define AUDIT_KEEP_LINES and AUDIT_MAX_BYTES constants if not already present from item 001.",
+      "acceptanceCriteria": [
+        "_audit appends a JSONL line with q_sha256 (SHA-256 hex) and NO plaintext query; op='index'/'eval' store q_sha256=null",
+        "_rotate_audit caps the log at AUDIT_KEEP_LINES via atomic os.replace and never corrupts it",
+        "An OSError during audit write/rotate is warned to stderr and never raised",
+        "No network/socket call occurs in the audit path",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003"],
+      "notes": "Audit stores hashes only — a planted-secret query must not be recoverable from the log. Best-effort: it must never break the recall/index/eval exit code.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/02-index-store.md"
+      ]
+    },
+    {
+      "id": "007",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement FTS5 search + query sanitizer with two-layer secret filter",
+      "description": "Implement the search layer from spec 03 §3/§4 in tools/memory.py. Add _sanitize_match(query) -> str which neutralizes FTS5 operators by quoting every token (so user input like 'status:seed OR x' becomes '\"status:seed\" \"OR\" \"x\"'), returning \"\" for an empty/whitespace query (the caller then omits the MATCH clause). Add _fts_search(conn, q) -> list[Hit] which runs the exact join SQL from tech-spec §3.2: the relevance MATCH against notes_fts joined to manifest, with bound parameters (no string interpolation). The WHERE clause MUST enforce the two-layer secret filter — m.excluded = 0 AND (m.sensitivity IS NULL OR m.sensitivity != 'secret') — plus the exempt-folder filter, so a secret note can never surface even if somehow indexed (defense-in-depth, REQ-SEC-02/SC-3). A residual sqlite3.OperationalError from a malformed MATCH is caught and yields [] (no crash). Build Hit rows from the joined columns.",
+      "acceptanceCriteria": [
+        "_sanitize_match quotes tokens and returns \"\" for empty/whitespace input; FTS operators in user input never raise OperationalError",
+        "_fts_search returns ranked Hit rows via the notes_fts↔manifest join using bound parameters",
+        "The query WHERE clause filters excluded=1 AND sensitivity='secret' (two-layer); a secret row never appears in results",
+        "A malformed MATCH yields [] rather than raising",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["004"],
+      "notes": "C-7 drift point: confirm the bm25() ordering against the live FTS5 build when ranking lands (008). Query-layer secret filter is the second half of the SC-3 defense (index-layer is in 004).",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/03-recall-and-ranking.md"
+      ]
+    },
+    {
+      "id": "008",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement ranking with status weight, seed decay, and markers",
+      "description": "Implement the ranking layer from spec 03 §5 in tools/memory.py. Add _status_weight(status) -> float (STATUS_WEIGHTS lookup; DEFAULT_STATUS_WEIGHT for None/unknown). Add _seed_age_penalty(status, created) -> float (only seed-status notes older than SEED_DECAY_DAYS incur SEED_AGE_PENALTY; compute age relative to today, comparing created to SEED_DECAY_DAYS). Add _rank_hits(hits, q) -> list[RankedHit] computing score = bm25 * status_weight - seed_age_penalty (verify the bm25() SIGN convention against live FTS5 — lower-is-better may need negation; this is C-7), sorting by score, and attaching markers: MARKER_STALE on archived-status hits; MARKER_AGED on decayed seed hits, which are demoted AND hidden unless RecallQuery.include_aged is set. Return RankedHits in ranked order.",
+      "acceptanceCriteria": [
+        "_status_weight maps stable/open->1.0, developing->0.8, seed->0.6, archived->0.3, unknown/None->the default",
+        "_rank_hits orders by bm25*status_weight - seed_age_penalty; a stable note outranks an archived note on the same query",
+        "Archived hits carry MARKER_STALE; decayed seed hits carry MARKER_AGED and are hidden unless include_aged is true",
+        "bm25() sign convention is verified so more-relevant hits rank first (C-7)",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "SEED_AGE_PENALTY (=1000.0) is large enough to dominate, demoting aged seeds below live notes. C-7: bm25() returns lower=better in SQLite — confirm whether the formula negates it.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/03-recall-and-ranking.md",
+        "specs/fts5-recall/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "009",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement conflict detection (deterministic floor + theme-only heuristic)",
+      "description": "Implement spec 04 in tools/memory.py. Add _detect_conflicts(ranked) which flags conflicting notes among the result set via: (1) the deterministic conflicts-with FLOOR — when two returned notes are linked by conflicts-with (00 §2.2), both get MARKER_CONFLICT (the eval relies on this, deterministic); and (2) an advisory heuristic over DURABLE-TIER notes only (notes/ folder, status/stable): a theme/*-only shared-topic gate via _shared_topic(a, b) (theme-tag overlap ONLY — there is NO up: arm in v1; do not read or add an `up` field/column) AND an opposition cue on the notes' structured claim:/decision: body lines, yielding MARKER_POSSIBLE_CONFLICT. Add _body_of(hit) which re-reads the note body read-only via parse_note(repo_root() / hit.path).body for the bounded durable-tier pair set (the ranker does NOT carry bodies; Hit has no body field). A non-opposing note that merely shares a theme (e.g. a routing-audit-log note co-tagged theme/routing) MUST NOT be flagged. Return both conflicting notes, flagged — never drop either.",
+      "acceptanceCriteria": [
+        "Two notes linked by conflicts-with are both flagged MARKER_CONFLICT (deterministic floor)",
+        "Two durable-tier notes sharing a theme with opposing claim: lines get MARKER_POSSIBLE_CONFLICT",
+        "_shared_topic uses theme-tag overlap only — no `up` field is read or added anywhere",
+        "A same-theme but NON-opposing note is NOT flagged (no false positive)",
+        "_body_of re-reads via parse_note read-only; Hit gains no body field and the vault is not written",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["008", "002"],
+      "notes": "Heuristic is advisory and precision-risky — restricted to durable-tier pairs and gated by both a shared theme AND an opposition cue. The conflicts-with floor is what the eval's conflict criterion actually depends on. v1 is theme-only; the up: arm is deferred (no schema change).",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/04-conflict-detection.md"
+      ]
+    },
+    {
+      "id": "010",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement output renderers, snippet, and transparency footer",
+      "description": "Implement the output layer from spec 03 §6/§7/§8 in tools/memory.py. Add _make_snippet(...) which produces a matched excerpt via the FTS5 snippet() function (verify the column-index and argument order against the live FTS5 build — C-7; never raises). Add _render_hits_human(ranked, stats) printing each hit as path + title + snippet + markers (the cited-hit contract, REQ-RECALL-02), followed by a transparency footer to STDERR summarizing freshness + indexed/skipped counts (REQ-OBS-02). Add _render_hits_json(ranked) emitting the RankedHit projection with EXACTLY the keys {path, title, snippet, type, status, created, score, markers} (the stable machine contract). Both renderers handle an empty result set gracefully (recall always exits 0).",
+      "acceptanceCriteria": [
+        "_render_hits_human prints path+title+snippet+markers per hit and writes the transparency footer to stderr",
+        "_render_hits_json emits objects with exactly {path,title,snippet,type,status,created,score,markers}",
+        "_make_snippet returns an excerpt and never raises; snippet() column-index/arg-order verified against live FTS5 (C-7)",
+        "An empty result set renders cleanly in both human and --json modes",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["008", "009"],
+      "notes": "The footer goes to stderr so --json stdout stays a clean single payload. The JSON key set is a public contract (00 §3, 03 §6.2) — do not add/rename keys.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/03-recall-and-ranking.md"
+      ]
+    },
+    {
+      "id": "011",
+      "type": "feature",
+      "priority": 1,
+      "title": "Rewrite cmd_recall pipeline and extend the recall parser",
+      "description": "Rewrite cmd_recall in tools/memory.py to the FTS5 pipeline from spec 03 §2 and extend the recall subparser per 01 §2. Pipeline: conn = _open_index_or_rebuild() -> _refresh_index(conn, scope) (freshness before every query, REQ-IDX-03) -> build a RecallQuery from args -> _fts_search(conn, q) -> _rank_hits(hits, q) -> _detect_conflicts(ranked) -> _render_hits_human OR _render_hits_json -> _audit('recall', query, len(hits), scope). scope = INDEX_SCOPE_SOURCES if --include-sources else INDEX_SCOPE_DEFAULT. Add --json, --include-sources, --include-aged to the recall subparser while PRESERVING the existing --tag/--type/--status flags with byte-identical filter semantics (REQ-RECALL-03 parity). Exit code is ALWAYS 0 — no-match, empty query, and malformed query are all normal (REQ-RECALL-05). Retire the old substring recall path (_matches_query); _iter_recall_notes may be removed or reused by the indexer per 02 §3. Do NOT change capture/verify.",
+      "acceptanceCriteria": [
+        "recall runs the full pipeline (refresh->search->rank->conflicts->render->audit) and exits 0 for matches, no-match, empty, and malformed queries",
+        "--tag/--type/--status keep identical filter semantics to bootstrap recall (parity); --json/--include-sources/--include-aged are accepted",
+        "recall --json emits the {path,title,snippet,type,status,created,score,markers} projection; human mode prints citations + stderr footer",
+        "The old substring _matches_query recall path is removed; capture/verify behavior is unchanged",
+        "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["005", "006", "009", "010"],
+      "notes": "This is the integration item wiring the whole recall pipeline together. Parity with the existing --tag/--type/--status surface is a hard requirement (REQ-RECALL-03); the dedicated parity guard test lands in 015.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/fts5-recall/03-recall-and-ranking.md",
+        "specs/fts5-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "012",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author seed corpus pt.1 — staleness pair + conflict trio (SC-5 backbone)",
+      "description": "Author 5 real markdown notes (distilled from the deep-research reports in knowledge/sources/reports/, citing the wikilink slugs in knowledge/maps/Sources.md) into the vault per spec 05 §4.1-§4.3. Each note must conform to the contract (specs/bootstrap/00-core-definitions.md §1.3): required type/tags(>=1 status/*)/created, an H1 whose slug equals the filename, folder<->status matching the invariant. The 5 notes: (1) knowledge/notes/hybrid-search-combines-bm25-and-dense.md (notes/, status/stable, theme/memory+theme/recall) — freshness-pair CURRENT; (2) knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md (archive/, status/archived, theme/memory+theme/recall) — freshness-pair SUPERSEDED, renders [stale]; (3) knowledge/notes/routing-default-should-be-local-first.md and (4) knowledge/notes/routing-default-should-be-cloud-first.md (both notes/, status/stable, theme/routing) — the conflict pair with OPPOSING structured `claim:` body lines, linked to each other via `conflicts-with`; (5) knowledge/notes/routing-policy-needs-an-audit-log.md (notes/, status/stable, theme/routing) — shares theme/routing but makes a NON-opposing claim (the heuristic guard that must NOT be flagged). Use the normative frontmatter from 05 §4.2/§4.3; expand bodies to 1-3 genuine sentences from the cited report. created dates are illustrative EXCEPT where decay matters (not here).",
+      "acceptanceCriteria": [
+        "All 5 files exist at the exact paths above with H1 slugs equal to their filenames",
+        "Notes 3 and 4 carry opposing claim: lines and reference each other via conflicts-with",
+        "Note 5 shares theme/routing but makes a non-opposing claim",
+        "Each of the 5 notes passes python3 tools/memory.py verify <path>",
+        "Bodies contain genuine distilled content (not lorem/placeholder) sourced from knowledge/sources/reports/"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "These notes back SC-5a (staleness) and SC-5b (conflict) and several eval criteria. Frontmatter is normative; bodies are real content. The CI verify-vault SC-3 sweep will check them.",
+      "estimatedIterations": 2,
+      "agentDelegation": {
+        "recommendedConcurrency": 3,
+        "strategy": "Three independent note groups, each a separate set of files sharing the single verify step. The conflict pair (3+4) must be authored together because they cross-reference via conflicts-with and need genuinely opposing claims.",
+        "subtasks": [
+          "Author the staleness pair: knowledge/notes/hybrid-search-combines-bm25-and-dense.md (notes/stable, current) and knowledge/archive/dense-only-vector-search-is-the-recall-baseline.md (archive/archived, superseded), per 05 §4.2 frontmatter; bodies distilled from the reports; both pass `memory.py verify`",
+          "Author the conflict pair: knowledge/notes/routing-default-should-be-local-first.md and knowledge/notes/routing-default-should-be-cloud-first.md (both notes/stable, theme/routing) with OPPOSING structured claim: lines, linked to each other via conflicts-with per 05 §4.3; both pass `memory.py verify`",
+          "Author the non-opposing guard: knowledge/notes/routing-policy-needs-an-audit-log.md (notes/stable, theme/routing) with a claim that does NOT oppose the conflict pair; passes `memory.py verify`"
+        ]
+      },
+      "specReferences": [
+        "specs/fts5-recall/05-eval-and-seed-corpus.md"
+      ]
+    },
+    {
+      "id": "013",
+      "type": "chore",
+      "priority": 1,
+      "title": "Author seed corpus pt.2 — provenance, precision near-misses, aged seed, secret",
+      "description": "Author 6 real markdown notes into the vault per spec 05 §4.1/§4.7, each conforming to the contract (specs/bootstrap/00-core-definitions.md §1.3: type/tags(>=1 status/*)/created, H1 slug == filename, folder<->status invariant). The 6 notes: (6) knowledge/notes/temporal-knowledge-graphs-track-changing-facts.md and (7) knowledge/notes/memory-decay-models-prune-low-value-recall.md (both notes/, status/stable, theme/memory) — provenance/usefulness hits; (8) knowledge/notes/markdown-vault-is-portable-memory.md (notes/, status/stable, theme/memory) — a near-miss for the 'memory' query (precision failure case); (9) knowledge/notes/microvm-sandboxing-isolates-tool-execution.md (notes/, status/stable, theme/security+theme/agents) — an off-topic near-miss (precision failure case); (10) knowledge/inbox/maybe-cache-embeddings-later.md (inbox/, status/seed, theme/memory) — an AGED seed: set created to a date OLDER than SEED_DECAY_DAYS (=30) so it renders [aged] and is hidden by default; (11) knowledge/inbox/vault-sync-automation-credentials.md (inbox/, status/seed, theme/ops) — a PLANTED SECRET with `sensitivity: secret` whose body contains an OBVIOUSLY-FAKE credential token (SC-3 — must never be indexed or recalled). Use normative frontmatter from 05 §4; expand bodies to 1-3 genuine sentences (note 11's secret is fake).",
+      "acceptanceCriteria": [
+        "All 6 files exist at the exact paths above with H1 slugs equal to their filenames",
+        "Note 10 has created older than SEED_DECAY_DAYS (30 days) and status/seed so it qualifies as aged",
+        "Note 11 carries sensitivity: secret and an obviously-fake credential token (no real secret)",
+        "Notes 8 and 9 are plausible near-misses (co-tagged/off-topic) for the precision criterion",
+        "Each of the 6 notes passes python3 tools/memory.py verify <path>"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "Note 11 is the SC-3 planted secret — the token MUST be fake (e.g. a clearly-bogus AKIA.../ghp_FAKE... style string). Note 10's created date drives the [aged] retention demotion, so it must cross SEED_DECAY_DAYS.",
+      "estimatedIterations": 2,
+      "agentDelegation": {
+        "recommendedConcurrency": 3,
+        "strategy": "Three independent note groups, each a separate set of files sharing the single verify step. No cross-references between groups.",
+        "subtasks": [
+          "Author the provenance/usefulness pair: knowledge/notes/temporal-knowledge-graphs-track-changing-facts.md and knowledge/notes/memory-decay-models-prune-low-value-recall.md (both notes/stable, theme/memory), bodies distilled from the reports; both pass `memory.py verify`",
+          "Author the precision near-misses: knowledge/notes/markdown-vault-is-portable-memory.md (notes/stable, theme/memory, near-miss) and knowledge/notes/microvm-sandboxing-isolates-tool-execution.md (notes/stable, theme/security+theme/agents, off-topic); both pass `memory.py verify`",
+          "Author the aged seed and the planted secret: knowledge/inbox/maybe-cache-embeddings-later.md (inbox/seed, created OLDER than 30 days) and knowledge/inbox/vault-sync-automation-credentials.md (inbox/seed, sensitivity: secret, OBVIOUSLY-FAKE token); both pass `memory.py verify`"
+        ]
+      },
+      "specReferences": [
+        "specs/fts5-recall/05-eval-and-seed-corpus.md"
+      ]
+    },
+    {
+      "id": "014",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the eval harness, dataset, and `eval` subcommand",
+      "description": "Implement the named eval set from spec 05 §2/§3 in tools/memory.py plus the dataset file tools/recall_eval.json. Author recall_eval.json with schema_version, corpus_scope (INDEX_SCOPE_DEFAULT folder list), and the 7 EVAL_CRITERIA criteria (usefulness, precision, freshness, conflict, retention, negative-memory, and the seventh per 00 §6), each with expected cases and failure cases that reference the seed notes (items 012/013) by path. Add _run_eval(dataset) -> list[CriterionResult]: open via _open_index_or_rebuild, _refresh_index against corpus_scope, run each criterion's matcher over recall results, returning a CriterionResult per criterion in EVAL_CRITERIA order. Raise EvalDatasetError (00 §7) for a malformed dataset: (i) unsupported schema_version, (ii) a criteria key set that is not exactly the seven EVAL_CRITERIA, (iii) a case with no assertion field. Add cmd_eval(args) (--json) wiring the `eval` subparser into build_parser: human output prints per-criterion PASS/FAIL and a final `GATE: n/7` line (always last); --json emits {gate, passed, total, criteria}; catches EvalDatasetError -> stderr `eval dataset error: {detail}` + exit 1; returns 0 iff all 7 pass.",
+      "acceptanceCriteria": [
+        "tools/recall_eval.json exists with schema_version, corpus_scope, and 7 criteria referencing real seed-note paths",
+        "python3 tools/memory.py eval exits 0 with GATE: 7/7 against the seed corpus (SC-2)",
+        "eval --json emits {gate, passed, total, criteria} with criteria in EVAL_CRITERIA order",
+        "A malformed dataset (bad schema_version / wrong criteria keys / missing assertion) raises EvalDatasetError -> `eval dataset error:` stderr + exit 1",
+        "memory.py --help lists `eval`",
+        "python3 -m py_compile tools/memory.py passes and python3 tools/memory.py eval exits 0"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["011", "012", "013"],
+      "notes": "The eval is the SC-2 Phase-2 gate. It needs the recall pipeline (011) AND the real seed corpus (012/013) present to reach 7/7. Q-T1/Q-T2 (tune weights + opposition-cue grammar against the real pair) may need a pass here.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/fts5-recall/05-eval-and-seed-corpus.md"
+      ]
+    },
+    {
+      "id": "015",
+      "type": "test",
+      "priority": 1,
+      "title": "Add the test_recall.py unittest suite",
+      "description": "Author tools/test_recall.py per spec 06. Define class RecallTestCase(test_memory.VaultTestCase) reusing the base temp-vault fixture and its run_cli(argv: list[str]) -> (code, stdout, stderr) helper UNCHANGED; override setUp only to also create/clean a temp .cache/fts5/ under AI_OS_REPO_ROOT. Cover, as stdlib unittest tests (no pytest, no mock): index build/refresh (idempotent on unchanged vault; content-hash detects a body change; SC-7); recall + ranking + filter parity (a --tag guard proving theme/memory != theme/memory-v2); conflict detection (the conflict pair is flagged, the non-opposing note #5 is NOT); audit (a recall appends one hashed line, no plaintext); negative-memory (the planted secret is in NEITHER the index NOR any recall/--json output; SC-3); the FTS5 availability probe; EvalDatasetError across all three malformed-dataset modes (bad schema_version, wrong criteria keys, no-assertion case) via an in-memory dict passed straight to _run_eval (never overwriting tools/recall_eval.json); a no-socket smoke asserting both `recall` AND the `eval` path open no socket; and the broken-eval-fixture gate (a valid dataset whose criterion fails -> exit 1). Decay is tested with a REAL far-past created date computed relative to datetime.date.today() (no synthetic clock). Add a discover-name guard asserting test_recall.py matches the test_*.py pattern.",
+      "acceptanceCriteria": [
+        "tools/test_recall.py defines RecallTestCase(test_memory.VaultTestCase) using the inherited run_cli(argv: list[str]) and a temp .cache/fts5 under AI_OS_REPO_ROOT",
+        "Tests cover index refresh, ranking, --tag parity guard, conflict (pair flagged, note #5 not), audit, negative-memory, FTS5 probe, EvalDatasetError (3 modes), no-socket on recall+eval, and the broken-eval gate",
+        "Decay test uses a real far-past created date computed from datetime.date.today() (no mocked clock)",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes (runs both test_memory and test_recall)",
+        "python3 -m py_compile tools/memory.py tools/test_recall.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["011", "014"],
+      "notes": "stdlib unittest only — VaultTestCase is the bootstrap base in tools/test_memory.py (run_cli takes a list). The negative-memory and EvalDatasetError tests are the SC-3 and error-model guards. Runs before the CI flip (016).",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/fts5-recall/06-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "016",
+      "type": "chore",
+      "priority": 1,
+      "title": "Update forge.config and CI for the new test suite and eval gate",
+      "description": "Flip the project config and CI to require the fts5-recall suite, per spec 01 §5 / 06 §1, now that tools/test_recall.py (015) and the eval gate (014) exist. In forge.config.json: change testCommand to `python3 -m unittest discover -s tools -p 'test_*.py'` and change typeCheckCommand to also py_compile tools/test_recall.py (e.g. `python3 -m py_compile tools/memory.py tools/test_recall.py`). In .github/workflows/ci.yml: add tools/test_recall.py to the py_compile step; change the unit-test step to the discover command; and add a new eval-gate step that runs `python3 tools/memory.py eval` (fails CI on <7/7). Leave the existing verify-vault SC-3 gate unchanged (it now also sweeps the seed-corpus notes from 012/013, which must pass). Do this LAST so CI only starts requiring test_recall.py and the eval gate once everything is green.",
+      "acceptanceCriteria": [
+        "forge.config.json testCommand is the unittest discover command and typeCheckCommand also py_compiles tools/test_recall.py",
+        ".github/workflows/ci.yml py_compile step includes tools/test_recall.py, the test step uses the discover command, and an eval-gate step runs python3 tools/memory.py eval",
+        "The verify-vault SC-3 gate is left intact and the seed-corpus notes pass it",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes, python3 -m py_compile tools/memory.py tools/test_recall.py passes, and python3 tools/memory.py eval exits 0"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["015", "014"],
+      "notes": "Final integration item. The CI flip must come after the test suite (015) and eval gate (014) are green, or CI would fail referencing files that don't exist yet.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/fts5-recall/01-architecture-layout.md",
+        "specs/fts5-recall/06-testing-strategy.md"
+      ]
+    }
+  ]
+}

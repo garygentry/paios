@@ -1467,7 +1467,10 @@ def _sanitize_match(query: str) -> str:
     if not tokens:
         return ""
     quoted = ['"' + t.replace('"', '""') + '"' for t in tokens]
-    return " ".join(quoted)
+    # OR-of-terms: bm25 ranks by how many/how strongly terms match, so a
+    # natural-language query surfaces the most relevant notes instead of
+    # requiring every word to co-occur (volatile token grammar, spec 03 §4).
+    return " OR ".join(quoted)
 
 
 # notes_fts column order (00 §4 DDL): 0=path[UNINDEXED], 1=title, 2=tags, 3=body.
@@ -1647,8 +1650,9 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
     ``q.include_aged`` is True (then kept, demoted, and shown with [aged]). Aged exclusion
     happens AFTER scoring so the marker is known.
 
-    Sort: DESCENDING by score (most relevant first, REQ-RECALL-01). Ties broken by path
-    (ascending) for determinism.
+    Sort: DESCENDING by score (most relevant first, REQ-RECALL-01). Ties broken by
+    ``created`` DESCENDING (newer first — a freshness signal so a low-IDF/zero-relevance
+    term does not degenerate to alphabetical order), then path ASCENDING for determinism.
 
     Args:
         hits: raw candidates from ``_fts_search`` (§3), unranked.
@@ -1671,7 +1675,12 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
         if MARKER_AGED in markers and not q.include_aged:
             continue                                # hidden by default (REQ-QUAL-03)
         ranked.append(RankedHit(hit=h, score=score, markers=tuple(markers)))
-    ranked.sort(key=lambda r: (-r.score, r.hit.path))   # desc score, then path asc
+    # Stable multi-key sort (apply least-significant first): path asc, then
+    # created desc (newer first), then score desc — so score dominates, recency
+    # breaks score ties, and path is the final deterministic tiebreak.
+    ranked.sort(key=lambda r: r.hit.path)
+    ranked.sort(key=lambda r: (r.hit.created or ""), reverse=True)
+    ranked.sort(key=lambda r: r.score, reverse=True)
     return ranked
 
 
@@ -1681,6 +1690,12 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
 
 _CLAIM_LINE_RE = re.compile(r"(?im)^\s*(claim|decision)\s*:\s*(?P<value>.+?)\s*$")
 _NEG_PREFIXES = ("not-", "no-", "never-")
+# Q-T2 tightening: the "differing claims" arm fires only when the two claim values
+# share a leading subject of at least this many tokens (a common slug prefix) and
+# then diverge — so opposing claims must be about the SAME proposition. This is the
+# precision guard that keeps a co-tagged note whose claim is about a *different*
+# proposition (spec 05 §4.4 note 5) from being false-flagged (spec 04 §3.4).
+_OPPOSITION_MIN_SUBJECT_TOKENS = 2
 
 
 def _resolve_conflict_hit(target: str, ranked: list["RankedHit"]) -> "RankedHit | None":
@@ -1769,10 +1784,25 @@ def _opposition_cue(a_claim: "str | None", b_claim: "str | None") -> bool:
         return False
     if a_claim == b_claim:
         return False
+    # Negation arm (looser, higher-risk — gated behind durable+shared-topic upstream).
     for p in _NEG_PREFIXES:
         if a_claim == p + b_claim or b_claim == p + a_claim:
             return True
-    return True   # both present, slug-normalized, and differ
+    # Structured arm (Q-T2 tightened): require a shared leading subject (common slug
+    # token prefix) that then diverges — the two claims assert opposing values about
+    # the SAME proposition. A pair whose claims are about different propositions
+    # (no shared subject prefix) is NOT opposition (spec 04 §3.4 precision guard).
+    a_tokens = a_claim.split("-")
+    b_tokens = b_claim.split("-")
+    common = 0
+    for x, y in zip(a_tokens, b_tokens):
+        if x != y:
+            break
+        common += 1
+    return (
+        common >= _OPPOSITION_MIN_SUBJECT_TOKENS
+        and common < min(len(a_tokens), len(b_tokens))
+    )
 
 
 def _detect_conflicts(ranked: list["RankedHit"]) -> list["RankedHit"]:
@@ -2116,6 +2146,259 @@ def cmd_index(args: argparse.Namespace) -> int:
         conn.close()
 
 
+# --- eval (SC-2 Phase-2 gate — spec 05 §2/§3) ---
+
+# Assertion fields that make a case meaningful (05 §2.3). A case with none of
+# these present is a malformed dataset (EvalDatasetError, 00 §7).
+_EXPECTED_ASSERTIONS = (
+    "expect_contains", "expect_order", "expect_top",
+    "expect_markers", "expect_snippet_contains",
+)
+_FAILURE_ASSERTIONS = (
+    "must_not_contain", "must_not_top", "must_flag_if_present", "must_not_marker",
+)
+
+
+def _eval_dataset_path() -> Path:
+    """Resolve the eval dataset path (sibling of this module, 05 §3.1)."""
+    return Path(__file__).resolve().parent / "recall_eval.json"
+
+
+def _recall_for_case(conn: sqlite3.Connection, case: dict) -> list["RankedHit"]:
+    """Run one eval case through the SAME recall pipeline as cmd_recall (05 §3.2).
+
+    Builds a RecallQuery from ``case["query"]`` + ``case.get("filters")`` (with
+    --status normalized via the reused _normalize_status), then runs
+    _fts_search -> _rank_hits -> _detect_conflicts — i.e. the shipped behavior,
+    never a re-implementation. ``include_sources`` is always False (the eval
+    asserts default scope); ``include_aged`` honors an optional per-case flag
+    (the retention recoverable-variant, 05 §4.7).
+    """
+    filters = case.get("filters") or {}
+    status = filters.get("status")
+    q = RecallQuery(
+        query=(case.get("query") or None),
+        tag=filters.get("tag"),
+        note_type=filters.get("type"),
+        status=(_normalize_status(status) if status else None),
+        as_json=False,
+        include_sources=False,
+        include_aged=bool(case.get("include_aged", False)),
+    )
+    hits = _fts_search(conn, q)
+    ranked = _rank_hits(hits, q)
+    return _detect_conflicts(ranked)
+
+
+def _match_expected(case: dict, ranked: list["RankedHit"]) -> tuple[bool, str]:
+    """Check an expected case against the ranked result set (05 §3.3).
+
+    Reads only structure (path, ranked order, markers, snippet) — never prose.
+    Returns ``(ok, why)``; ``why`` names the first failed field + offending path.
+    """
+    paths = [rh.hit.path for rh in ranked]
+    pathset = set(paths)
+    by_path = {rh.hit.path: rh for rh in ranked}
+
+    for p in case.get("expect_contains", []):
+        if p not in pathset:
+            return False, f"expect_contains: missing {p}"
+
+    order = case.get("expect_order")
+    if order:
+        it = iter(paths)
+        for p in order:
+            if not any(x == p for x in it):
+                return False, f"expect_order: {p} out of order / missing"
+
+    top = case.get("expect_top")
+    if top is not None:
+        if not ranked:
+            return False, "expect_top: empty result set"
+        if ranked[0].hit.path != top:
+            return False, f"expect_top: got {ranked[0].hit.path}"
+
+    for path, ms in (case.get("expect_markers") or {}).items():
+        rh = by_path.get(path)
+        if rh is None:
+            return False, f"expect_markers: {path} not in result set"
+        if not set(ms) <= set(rh.markers):
+            return False, f"expect_markers: {path} missing {set(ms) - set(rh.markers)}"
+
+    for path, sub in (case.get("expect_snippet_contains") or {}).items():
+        rh = by_path.get(path)
+        if rh is None:
+            return False, f"expect_snippet_contains: {path} not in result set"
+        if sub not in rh.hit.snippet:
+            return False, f"expect_snippet_contains: {path} snippet lacks {sub!r}"
+
+    return True, "ok"
+
+
+def _match_failure(case: dict, ranked: list["RankedHit"]) -> tuple[bool, str]:
+    """Check a failure case (a known failure mode is avoided) (05 §3.3)."""
+    pathset = {rh.hit.path for rh in ranked}
+    by_path = {rh.hit.path: rh for rh in ranked}
+
+    for p in case.get("must_not_contain", []):
+        if p in pathset:
+            return False, f"must_not_contain: {p} present"
+
+    top = case.get("must_not_top")
+    if top is not None and ranked and ranked[0].hit.path == top:
+        return False, f"must_not_top: {top} is #1"
+
+    for path, ms in (case.get("must_flag_if_present") or {}).items():
+        rh = by_path.get(path)
+        if rh is not None and not set(ms) <= set(rh.markers):
+            return False, f"must_flag_if_present: {path} missing {set(ms) - set(rh.markers)}"
+
+    for path, ms in (case.get("must_not_marker") or {}).items():
+        rh = by_path.get(path)
+        if rh is not None and set(ms) & set(rh.markers):
+            return False, f"must_not_marker: {path} carries {set(ms) & set(rh.markers)}"
+
+    return True, "ok"
+
+
+def _validate_eval_dataset(dataset: dict) -> None:
+    """Raise EvalDatasetError for a malformed dataset (00 §7; 05 §2.2/§3.3).
+
+    Three modes: (i) unsupported schema_version, (ii) a criteria key set that is
+    not exactly the seven EVAL_CRITERIA, (iii) a case with no assertion field.
+    """
+    if dataset.get("schema_version") != SCHEMA_VERSION:
+        raise EvalDatasetError(
+            f"unsupported schema_version: {dataset.get('schema_version')!r} "
+            f"(expected {SCHEMA_VERSION})"
+        )
+    criteria = dataset.get("criteria")
+    if not isinstance(criteria, dict) or set(criteria) != set(EVAL_CRITERIA):
+        raise EvalDatasetError(
+            "criteria must be exactly the seven EVAL_CRITERIA keys; got "
+            f"{sorted(criteria) if isinstance(criteria, dict) else type(criteria).__name__}"
+        )
+    for crit in EVAL_CRITERIA:
+        block = criteria[crit]
+        for case in (block.get("expected") or []):
+            if not any(k in case for k in _EXPECTED_ASSERTIONS):
+                raise EvalDatasetError(
+                    f"{crit}/expected case has no assertion field: query="
+                    f"{case.get('query')!r}"
+                )
+        for case in (block.get("failure") or []):
+            if not any(k in case for k in _FAILURE_ASSERTIONS):
+                raise EvalDatasetError(
+                    f"{crit}/failure case has no assertion field: query="
+                    f"{case.get('query')!r}"
+                )
+
+
+def _run_eval(dataset: dict) -> list["CriterionResult"]:
+    """Evaluate every criterion against live recall, one result each (05 §3.2).
+
+    Validates the dataset (EvalDatasetError on the three malformed modes), opens
+    the shared index path, refreshes against ``corpus_scope``, then runs every
+    expected/failure case for each of the seven EVAL_CRITERIA (in fixed order)
+    through the same pipeline cmd_recall uses. A criterion PASSES iff every
+    expected case matched AND every failure case was avoided (REQ-EVAL-02).
+
+    Returns:
+        list[CriterionResult] of length 7, in EVAL_CRITERIA order.
+    """
+    _validate_eval_dataset(dataset)
+    criteria = dataset["criteria"]
+    scope = tuple(dataset.get("corpus_scope") or INDEX_SCOPE_DEFAULT)
+
+    conn = _open_index_or_rebuild()
+    try:
+        _refresh_index(conn, scope)
+        results: list[CriterionResult] = []
+        for crit in EVAL_CRITERIA:
+            block = criteria[crit]
+            failures: list[str] = []
+            for case in (block.get("expected") or []):
+                ok, why = _match_expected(case, _recall_for_case(conn, case))
+                if not ok:
+                    failures.append(f"expected/{case.get('query')!r}: {why}")
+            for case in (block.get("failure") or []):
+                ok, why = _match_failure(case, _recall_for_case(conn, case))
+                if not ok:
+                    failures.append(f"failure/{case.get('query')!r}: {why}")
+            passed = not failures
+            detail = "all cases ok" if passed else failures[0]
+            results.append(CriterionResult(criterion=crit, passed=passed, detail=detail))
+        return results
+    finally:
+        conn.close()
+
+
+def _render_eval_human(results: list["CriterionResult"], passed: int, total: int) -> None:
+    """Print per-criterion PASS/FAIL lines then the GATE line (last) (05 §3.4)."""
+    for r in results:
+        flag = "PASS" if r.passed else "FAIL"
+        print(f"{flag}  {r.criterion:<16}{r.detail}")
+    print(f"GATE: {passed}/{total}")
+
+
+def _render_eval_json(results: list["CriterionResult"], passed: int, total: int) -> None:
+    """Emit the {gate, passed, total, criteria} eval summary to stdout (05 §3.4)."""
+    payload = {
+        "gate": f"{passed}/{total}",
+        "passed": passed,
+        "total": total,
+        "criteria": [
+            {"criterion": r.criterion, "passed": r.passed, "detail": r.detail}
+            for r in results
+        ],
+    }
+    print(json.dumps(payload, indent=2))
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    """Run the recall-quality eval set and report the Phase-2 gate (SC-2, 05 §3.1).
+
+    Loads ``tools/recall_eval.json``, runs every case through the shipped recall
+    pipeline, and prints per-criterion PASS/FAIL + ``GATE: n/7`` (or a --json
+    summary). EvalDatasetError -> ``eval dataset error: {detail}`` on stderr +
+    exit 1; IndexError_/IndexUnavailableError -> error + exit 1. Returns 0 iff
+    all seven criteria pass.
+    """
+    path = _eval_dataset_path()
+    try:
+        dataset = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        print(f"eval dataset error: cannot read {path}: {exc}", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as exc:
+        print(f"eval dataset error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        results = _run_eval(dataset)
+    except EvalDatasetError as exc:
+        print(f"eval dataset error: {exc}", file=sys.stderr)
+        return 1
+    except IndexUnavailableError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except IndexError_ as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    passed = sum(1 for r in results if r.passed)
+    total = len(results)
+    scope = tuple(dataset.get("corpus_scope") or INDEX_SCOPE_DEFAULT)
+
+    if getattr(args, "json", False):
+        _render_eval_json(results, passed, total)
+    else:
+        _render_eval_human(results, passed, total)
+
+    _audit("eval", None, passed, scope)
+    return 0 if passed == total else 1
+
+
 # --- verify (SC-3, REQ-NFR-AGENT-01 — tech-spec §5.3, 00 §1.3) ---
 
 
@@ -2380,6 +2663,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="also index the exempt sources/ and maps/ folders",
     )
     p_idx.set_defaults(func=cmd_index)
+
+    # --- eval ---
+    p_eval = sub.add_parser("eval", help="run the recall-quality eval gate (SC-2)")
+    p_eval.add_argument(
+        "--json", action="store_true", help="emit the {gate,passed,total,criteria} JSON summary"
+    )
+    p_eval.set_defaults(func=cmd_eval)
 
     # --- verify ---
     p_ver = sub.add_parser("verify", help="check a note against the convention (SC-3)")

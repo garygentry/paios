@@ -28,6 +28,9 @@ Thumbs.db
 **/.rauf/events.ndjson
 **/backlog.json.bak
 
+# Derived fts5-recall index store — disposable, never version-controlled (REQ-IDX-02, 01 §5)
+/.cache/
+
 # Local Claude Code tooling state (settings + agent memory)
 .claude/
 **/.rauf/archive/

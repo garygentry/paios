@@ -985,6 +985,100 @@ def _display_path(abs_path: str) -> str:
         return abs_path
 
 
+# --- index store lifecycle (spec 02 §2 — FTS5 probe, open/create, schema, meta) ---
+
+
+def _assert_fts5(conn: sqlite3.Connection) -> None:
+    """Probe that the SQLite build supports FTS5; raise IndexUnavailableError if not (02 §2.1).
+
+    Attempts to create a throwaway in-memory FTS5 virtual table. If the build lacks the FTS5
+    module, SQLite raises ``sqlite3.OperationalError`` ("no such module: fts5"), translated to
+    the actionable :class:`IndexUnavailableError` (00 §7). The probe runs on a temp table name
+    and drops it, so it never touches the real schema.
+    """
+    try:
+        conn.execute("CREATE VIRTUAL TABLE temp._fts5_probe USING fts5(x)")
+        conn.execute("DROP TABLE temp._fts5_probe")
+    except sqlite3.OperationalError as exc:
+        raise IndexUnavailableError(
+            "this Python's SQLite was built without FTS5 support; "
+            "fts5-recall requires FTS5 (see sqlite.org/fts5.html). "
+            f"underlying error: {exc}"
+        ) from exc
+
+
+def _meta_get(conn: sqlite3.Connection, key: str) -> str | None:
+    """Return ``meta.value`` for ``key``, or None if the row is absent (02 §2.2)."""
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row is not None else None
+
+
+def _meta_set(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Upsert one ``meta`` row (INSERT .. ON CONFLICT(key) DO UPDATE) (02 §2.2)."""
+    conn.execute(
+        "INSERT INTO meta(key, value) VALUES(?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
+def _create_schema(conn: sqlite3.Connection) -> None:
+    """Create meta/manifest/notes_fts from the 00 §4 DDL (IF NOT EXISTS). Idempotent.
+
+    ``notes_fts`` uses ``tokenize = 'porter unicode61'`` (the ``TOKENIZER`` constant, 00 §6);
+    the column order is path UNINDEXED, title, tags, body (00 §4 — the body column index is the
+    snippet target consumed by spec 03 §7).
+    """
+    conn.executescript(SCHEMA_DDL)   # SCHEMA_DDL == the 00 §4 CREATE statements verbatim
+
+
+def _drop_schema(conn: sqlite3.Connection) -> None:
+    """DROP meta, manifest, notes_fts (used on schema_version mismatch / --rebuild) (02 §2.2)."""
+    conn.executescript(
+        "DROP TABLE IF EXISTS notes_fts; "
+        "DROP TABLE IF EXISTS manifest; "
+        "DROP TABLE IF EXISTS meta;"
+    )
+
+
+def _open_index() -> sqlite3.Connection:
+    """Open (creating if needed) the derived FTS5 index DB and return a ready connection (02 §2.2).
+
+    Resolves ``_index_path()`` (00 §5, honoring AI_OS_REPO_ROOT), connects, probes FTS5, creates
+    the 00 §4 schema, and enforces the ``SCHEMA_VERSION`` guard — a mismatch drops and recreates
+    the schema (REQ-SCALE-01 graceful forward-compat). The caller owns closing the connection.
+
+    Raises:
+        IndexUnavailableError: FTS5 is not available (from ``_assert_fts5``); the connection is
+            closed before propagating so no connection leaks (02 §2.2, V-006).
+        IndexError_: The DB cannot be opened/created or is corrupt beyond a schema rebuild.
+    """
+    path = _index_path()                           # 00 §5
+    try:
+        conn = sqlite3.connect(str(path))
+    except sqlite3.Error as exc:                   # pragma: defensive
+        raise IndexError_(f"cannot open index DB at {path}: {exc}") from exc
+    conn.row_factory = sqlite3.Row
+    try:
+        _assert_fts5(conn)
+        _create_schema(conn)                       # 00 §4 DDL, IF NOT EXISTS
+        stored = _meta_get(conn, "schema_version")
+        if stored is None:
+            _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
+        elif stored != str(SCHEMA_VERSION):
+            _drop_schema(conn)                     # DROP meta/manifest/notes_fts
+            _create_schema(conn)
+            _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
+        conn.commit()
+    except IndexUnavailableError:                   # FTS5 missing — close before propagating
+        conn.close()                                # do not leak the connection (V-006)
+        raise
+    except sqlite3.DatabaseError as exc:            # corrupt file (REQ-SCALE-01)
+        conn.close()
+        raise IndexError_(f"index DB at {path} is unreadable/corrupt: {exc}") from exc
+    return conn
+
+
 # --- verify (SC-3, REQ-NFR-AGENT-01 — tech-spec §5.3, 00 §1.3) ---
 
 

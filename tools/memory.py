@@ -764,43 +764,62 @@ def _render_note(
 
 
 def cmd_recall(args: argparse.Namespace) -> int:
-    """Search the vault and print matching notes (tech-spec §5.2).
+    """Search the vault via the FTS5 index and print ranked, cited hits (spec 03 §2).
 
-    Walks ``RECALL_FOLDERS`` under the vault root, parses each note, applies the
-    ``--tag`` / ``--type`` / ``--status`` structured filters, and then matches the
-    optional positional ``QUERY`` as a case-insensitive substring over the note's
-    title, tags, and body. Prints one ``path  [type, status]`` line per hit.
+    The query-time pipeline (REQ-RECALL-01..05, REQ-PERF-01):
 
-    Unparseable or unreadable notes are skipped with a stderr warning and never
-    abort the run. With no matches, prints ``no matches`` to stderr and exits 0.
+      1. _open_index_or_rebuild() — shared open path (spec 02 §6.1): on IndexError_
+         corruption it deletes the disposable DB and reopens an empty store ONCE;
+         IndexUnavailableError (FTS5 missing) escapes to exit 1.
+      2. _refresh_index(conn, scope) — reconcile the derived index to the vault
+         before every query so recall never runs stale (REQ-IDX-03). Returns the
+         IndexStats used in the transparency footer (REQ-OBS-02).
+      3. Build a RecallQuery from args (positional QUERY + --tag/--type/--status
+         parity filters + --json/--include-sources/--include-aged). --status is
+         normalized via the REUSED _normalize_status (byte-for-byte parity,
+         REQ-RECALL-03).
+      4. _fts_search -> _rank_hits -> _detect_conflicts (search, rank, mark).
+      5. _render_hits_json OR _render_hits_human(ranked, stats).
+      6. _audit("recall", q.query, len(ranked), stats.scope) — hashed-query line.
+
+    Exit code is ALWAYS 0 (recall ran; no-match/empty/malformed are normal,
+    REQ-RECALL-05).
 
     Args:
-        args: Namespace with ``query`` (str | None), ``tag`` (str | None),
-            ``type`` (str | None), ``status`` (str | None).
+        args: argparse Namespace with query (str | None), tag (str | None),
+            type (str | None), status (str | None), json (bool),
+            include_sources (bool), include_aged (bool).
 
     Returns:
-        Process exit code ``0`` (recall always "ran"; absence of matches is not
-        an error per 00 §7).
+        Process exit code 0 (recall always "ran").
     """
-    query = (args.query or "").lower()
-    status_filter = _normalize_status(args.status) if args.status else None
-    hits = 0
+    scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
+    conn = _open_index_or_rebuild()
+    try:
+        stats = _refresh_index(conn, scope)
 
-    for note in _iter_recall_notes():
-        if note.parse_error is not None:
-            print(f"warning: skipping unparseable note: {note.path} "
-                  f"({note.parse_error})", file=sys.stderr)
-            continue
-        if not _passes_filters(note, args.tag, args.type, status_filter):
-            continue
-        if query and not _matches_query(note, query):
-            continue
-        print(f"{_display_path(note.path)}  [{note.note_type or '?'}, "
-              f"{_first_status(note) or '?'}]")
-        hits += 1
+        q = RecallQuery(
+            query=(args.query or None),
+            tag=args.tag,
+            note_type=args.type,
+            status=(_normalize_status(args.status) if args.status else None),
+            as_json=bool(args.json),
+            include_sources=bool(args.include_sources),
+            include_aged=bool(args.include_aged),
+        )
 
-    if hits == 0:
-        print("no matches", file=sys.stderr)
+        hits = _fts_search(conn, q)
+        ranked = _rank_hits(hits, q)
+        ranked = _detect_conflicts(ranked)
+
+        if q.as_json:
+            _render_hits_json(ranked)
+        else:
+            _render_hits_human(ranked, stats)
+
+        _audit("recall", q.query, len(ranked), stats.scope)
+    finally:
+        conn.close()
     return 0
 
 
@@ -856,22 +875,6 @@ def _passes_filters(
     if status_filter is not None and status_filter not in note.tags:
         return False
     return True
-
-
-def _matches_query(note: ParsedNote, query_lower: str) -> bool:
-    """Return True if ``query_lower`` is a substring of title, any tag, or body.
-
-    Args:
-        note: The parsed note.
-        query_lower: The already-lowercased query substring.
-
-    Returns:
-        True on a case-insensitive substring hit in the H1 title, any tag, or the
-        body; False otherwise.
-    """
-    h1 = extract_h1(note.body) or ""
-    haystack = "\n".join([h1, " ".join(note.tags), note.body]).lower()
-    return query_lower in haystack
 
 
 def _normalize_status(value: str) -> str:
@@ -2345,11 +2348,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_cap.set_defaults(func=cmd_capture)
 
     # --- recall ---
-    p_rec = sub.add_parser("recall", help="search the vault and list matching notes")
-    p_rec.add_argument("query", nargs="?", help="case-insensitive substring over title+tags+body")
+    p_rec = sub.add_parser("recall", help="search the vault and list ranked, cited notes")
+    p_rec.add_argument("query", nargs="?", help="full-text query (empty == filter-only list)")
     p_rec.add_argument("--tag", help="require this exact tag")
     p_rec.add_argument("--type", help="require this exact type")
     p_rec.add_argument("--status", help="require this status (e.g. status/seed or seed)")
+    p_rec.add_argument("--json", action="store_true", help="emit the RankedHit JSON projection")
+    p_rec.add_argument(
+        "--include-sources",
+        action="store_true",
+        help="also search the exempt sources/ and maps/ folders",
+    )
+    p_rec.add_argument(
+        "--include-aged",
+        action="store_true",
+        help="surface aged seed notes that are hidden by default",
+    )
     p_rec.set_defaults(func=cmd_recall)
 
     # --- index ---

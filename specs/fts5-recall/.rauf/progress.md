@@ -66,3 +66,11 @@
 - `_render_hits_json` key set is the public contract — EXACTLY {path,title,snippet,type,status,created,score,markers}; markers are raw MARKER_* values (not glyphs); empty -> `[]`.
 - `_render_hits_human` footer + `no results` go to STDERR (stdout pipe-clean for piping); footer always emitted; status renders '?' when absent (parity with old cmd_recall).
 - cmd_recall wiring is item 011 (not touched here).
+
+## Item 011 — rewrite cmd_recall pipeline + extend recall parser
+- Replaced cmd_recall body with the spec 03 §2 pipeline: `_open_index_or_rebuild` -> `_refresh_index(conn, scope)` -> build `RecallQuery` -> `_fts_search` -> `_rank_hits` -> `_detect_conflicts` -> `_render_hits_json`/`_render_hits_human` -> `_audit("recall", q.query, len(ranked), stats.scope)`, in a try/finally that always `conn.close()`. Always returns 0.
+- scope = INDEX_SCOPE_SOURCES if --include-sources else INDEX_SCOPE_DEFAULT.
+- Removed `_matches_query` (retired substring path). Left `_iter_recall_notes` and `_passes_filters` in place (item 004's indexer mirrors the rglob pattern; `_passes_filters` is harmless/unused now).
+- Parser: added --json/--include-sources/--include-aged to the recall subparser; kept --tag/--type/--status unchanged (parity).
+- BREAKING for test_memory: the old RecallTests asserted the retired substring output (`path  [type, status]`, "no matches"). Updated 6 tests to the new contract: human output is `{path}  — {title}  [{status}]{markers}` + snippet line; no-match prints "no results" to stderr; default scope no longer walks sources/maps (use --include-sources). All 48 test_memory tests pass.
+- FTS gotcha: unicode61 tokenizer splits on `/`, so `recall theme/memory` matches via token overlap (not exact-tag). Exact-tag membership is the `--tag` LIKE predicate, unaffected.

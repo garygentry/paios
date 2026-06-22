@@ -25,3 +25,11 @@
 - `_print_index_status` omits the "(refreshed N, removed M this run)" parenthetical when refreshed==0 and deleted==0 (the --status read-only path via `_read_stats` which hardcodes 0/0).
 - `_audit` is owned by item 006 (not yet implemented); cmd_index guards the write-path audit call with `if "_audit" in globals()` so `index` works now and picks up the real audit once 006 lands.
 - Verified functionally under a temp AI_OS_REPO_ROOT: build/refresh/--status/--rebuild all print the summary; corrupt index.db auto-rebuilds once (exit 0).
+
+## Item 006 — hashed-query audit log
+- Added `_normalize_query_for_hash`, `_audit`, `_rotate_audit` immediately before `_refresh_index` in tools/memory.py.
+- Constants AUDIT_MAX_BYTES / AUDIT_KEEP_LINES already existed from item 001 (no redefine).
+- `_audit` stores ONLY q_sha256 (SHA-256 of normalized lowercased/whitespace-collapsed query); query=None (index/eval) -> q_sha256=null. ts is ISO-8601 UTC via datetime.now(timezone.utc).
+- Best-effort: OSError on write OR rotate is caught and warned to stderr, never raised — observability never breaks recall/index/eval exit code.
+- Rotation is atomic: write sibling `.log.tmp` then `os.replace`; common path is a single stat (no read) when under AUDIT_MAX_BYTES.
+- Removed the `if "_audit" in globals()` guard in cmd_index (item 005 placeholder) — now calls `_audit("index", None, stats.indexed, scope)` directly.

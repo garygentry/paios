@@ -1280,6 +1280,86 @@ def _count_exempt_on_disk(scope: tuple[str, ...]) -> int:
     return n
 
 
+def _normalize_query_for_hash(query: str | None) -> str | None:
+    """Normalize a query for stable hashing: lowercase + whitespace-collapse (02 §5).
+
+    Returns None for a None/empty/whitespace-only query (filter-only recall has no query to
+    hash — ``AuditRecord.q_sha256`` is then None, 00 §3). Normalization makes repeated queries
+    correlate (same hash) without the plaintext ever touching disk.
+    """
+    if query is None:
+        return None
+    norm = " ".join(query.split()).lower()
+    return norm or None
+
+
+def _audit(op: str, query: str | None, hits: int, scope: tuple[str, ...]) -> None:
+    """Append one hashed ``AuditRecord`` JSONL line to ``_audit_path()`` (REQ-OBS-01, 02 §5).
+
+    Builds and serializes one ``AuditRecord`` (00 §3): ``ts`` (ISO-8601 UTC), ``op`` (one of
+    "recall"|"index"|"eval"), ``q_sha256`` (SHA-256 hex of the normalized query, or None for
+    query-less ops such as index/eval), ``hits`` (result count), ``scope`` (the active scope
+    tuple, serialized as a list). **Never writes the plaintext query or any note content**
+    (REQ-OBS-01 / REQ-SEC-02). Calls ``_rotate_audit()`` first so the file stays bounded.
+
+    Audit is best-effort observability: an ``OSError`` writing the log is caught and warned to
+    stderr — it MUST NOT fail the recall/index/eval operation, and there is no network call
+    anywhere (REQ-SEC-01).
+
+    Args:
+        op: "recall" | "index" | "eval".
+        query: The raw user query (recall), or None (index/eval / filter-only recall). Hashed,
+            never stored verbatim.
+        hits: Result/notes/criteria count, recorded as given.
+        scope: The active scope tuple (00 §6) for the operation.
+    """
+    norm = _normalize_query_for_hash(query)
+    q_sha = hashlib.sha256(norm.encode("utf-8")).hexdigest() if norm is not None else None
+    record = AuditRecord(
+        ts=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        op=op,
+        q_sha256=q_sha,
+        hits=hits,
+        scope=scope,
+    )
+    payload = {
+        "ts": record.ts,
+        "op": record.op,
+        "q_sha256": record.q_sha256,
+        "hits": record.hits,
+        "scope": list(record.scope),
+    }
+    try:
+        _rotate_audit()
+        with _audit_path().open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except OSError as exc:                       # observability is best-effort
+        print(f"warning: could not write audit log: {exc}", file=sys.stderr)
+
+
+def _rotate_audit() -> None:
+    """Bound ``audit.log`` to the most-recent ``AUDIT_KEEP_LINES`` lines when it exceeds
+    ``AUDIT_MAX_BYTES`` (00 §6, REQ-OBS-01 bounded-growth).
+
+    If the file does not exist or is under ``AUDIT_MAX_BYTES``, returns immediately (the common
+    path — a stat only). On overflow, reads all lines, keeps the last ``AUDIT_KEEP_LINES``, and
+    rewrites the file atomically (write a sibling temp file then ``os.replace``) so a crash
+    mid-rotation never corrupts the log. Per C-5 the concurrent read-modify-write race is out of
+    scope (a lost line is non-fatal). Local-only, no egress.
+    """
+    path = _audit_path()
+    try:
+        if not path.exists() or path.stat().st_size <= AUDIT_MAX_BYTES:
+            return
+        lines = path.read_text(encoding="utf-8").splitlines()
+        kept = lines[-AUDIT_KEEP_LINES:]
+        tmp = path.with_suffix(".log.tmp")
+        tmp.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as exc:
+        print(f"warning: could not rotate audit log: {exc}", file=sys.stderr)
+
+
 def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
     """Reconcile the index against the vault and return transparency counters (REQ-IDX-03).
 
@@ -1487,8 +1567,7 @@ def cmd_index(args: argparse.Namespace) -> int:
         else:
             stats = _refresh_index(conn, scope)
         _print_index_status(stats)
-        if "_audit" in globals():                     # audit log lands in spec 02 §5 (item 006)
-            _audit("index", None, stats.indexed, scope)
+        _audit("index", None, stats.indexed, scope)   # 02 §5 — hashed audit (query None for index)
         return 0
     except IndexError_ as exc:
         # Open-time corruption already got its one auto-rebuild in _open_index_or_rebuild;

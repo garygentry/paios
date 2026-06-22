@@ -293,8 +293,8 @@
         "Each of the 5 notes passes python3 tools/memory.py verify <path>",
         "Each note body cites at least one wikilink slug present in knowledge/maps/Sources.md and contains no placeholder tokens (lorem/TODO/TBD/xxx)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-22T03:40:48.059Z",
       "dependsOn": [
         "002"
       ],

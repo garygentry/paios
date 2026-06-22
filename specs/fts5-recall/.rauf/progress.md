@@ -74,3 +74,9 @@
 - Parser: added --json/--include-sources/--include-aged to the recall subparser; kept --tag/--type/--status unchanged (parity).
 - BREAKING for test_memory: the old RecallTests asserted the retired substring output (`path  [type, status]`, "no matches"). Updated 6 tests to the new contract: human output is `{path}  — {title}  [{status}]{markers}` + snippet line; no-match prints "no results" to stderr; default scope no longer walks sources/maps (use --include-sources). All 48 test_memory tests pass.
 - FTS gotcha: unicode61 tokenizer splits on `/`, so `recall theme/memory` matches via token overlap (not exact-tag). Exact-tag membership is the `--tag` LIKE predicate, unaffected.
+
+## Item 012 — seed corpus pt.1 (staleness pair + conflict trio)
+- Authored 5 notes per 05 §4.2/§4.3/§4.4: hybrid-search (notes/stable, current), dense-only (archive/archived, [stale] pair), routing local-first + cloud-first (notes/stable, opposing `claim:` lines, mutual `conflicts-with`), routing-audit-log (notes/stable, theme/routing, non-opposing guard).
+- Followed spec frontmatter verbatim including the additive `up:`/`source:`/`conflicts-with:` keys — verify treats them as additive (item 002), all 5 pass `memory.py verify`.
+- Bodies cite real Sources.md wikilink slugs ([[aois-deep-research-claude]]/[[aois-deep-research-gpt]]); no placeholder tokens.
+- Notes 6-11 (provenance/precision/aged/secret) are item 013, NOT authored here.

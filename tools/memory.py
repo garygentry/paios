@@ -1359,6 +1359,146 @@ def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexSta
     )
 
 
+def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
+    """Full rebuild: drop and recreate both tables, then index every in-scope note (REQ-IDX-02).
+
+    Implements ``index --rebuild`` and the auto-rebuild-once recovery (tech-spec §7,
+    REQ-SCALE-01). ``_drop_schema`` then ``_create_schema`` (re-establishing
+    ``schema_version``), then delegates to ``_refresh_index`` against the empty store — every
+    note is "new", so all are (re)indexed and secret notes are excluded afresh (REQ-IDX-05).
+
+    Args:
+        conn: Open index connection.
+        scope: The scope to index (00 §6).
+
+    Returns:
+        ``IndexStats`` for the freshly-built store.
+    """
+    _drop_schema(conn)
+    _create_schema(conn)
+    _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
+    conn.commit()
+    return _refresh_index(conn, scope)
+
+
+def _open_index_or_rebuild() -> sqlite3.Connection:
+    """Open the index, auto-rebuilding **once** on corruption (REQ-SCALE-01, tech-spec §7).
+
+    The shared open path for ``cmd_index``/``cmd_recall``/``cmd_eval``. Tries ``_open_index()``;
+    if it raises ``IndexError_`` from a *corrupt* store, the disposable DB file (REQ-IDX-02) is
+    deleted and ``_open_index()`` is retried **once** against the now-absent path — which
+    recreates an empty, schema-current store. If the single retry still raises ``IndexError_``,
+    it propagates to the command boundary → exit ``1``. ``IndexUnavailableError`` (FTS5-missing
+    host) is NOT corruption and is never retried.
+
+    NOTE: the handler ordering is load-bearing — ``IndexUnavailableError`` *subclasses*
+    ``IndexError_`` (00 §7), so it MUST be caught and re-raised before the corruption branch,
+    or an FTS5-missing host would have its DB wrongly deleted and reopened.
+    """
+    try:
+        return _open_index()
+    except IndexUnavailableError:
+        raise                                       # FTS5 missing — not corruption, never retried
+    except IndexError_:
+        _index_path().unlink(missing_ok=True)       # discard corrupt, disposable DB (REQ-IDX-02)
+        return _open_index()                        # fresh empty store; IndexError_ here → exit 1
+
+
+def _read_stats(conn: sqlite3.Connection, requested_scope: tuple[str, ...]) -> IndexStats:
+    """Build ``IndexStats`` from the CURRENT store WITHOUT refreshing (``index --status``).
+
+    refreshed/deleted are 0 (this run indexed nothing). indexed = COUNT(notes_fts);
+    skipped_secret = COUNT(manifest WHERE excluded=1); skipped_exempt =
+    ``_count_exempt_on_disk(stored_scope)``; built_at = ``meta.built_at`` (0.0 if never built);
+    scope = the STORED ``meta.scope`` (what is actually indexed), not the requested one —
+    REQ-OBS-02 reports reality.
+    """
+    indexed = conn.execute("SELECT COUNT(*) AS n FROM notes_fts").fetchone()["n"]
+    secret = conn.execute(
+        "SELECT COUNT(*) AS n FROM manifest WHERE excluded = 1"
+    ).fetchone()["n"]
+    stored_scope_raw = _meta_get(conn, "scope")
+    stored_scope = tuple(stored_scope_raw.split(TAG_DELIM)) if stored_scope_raw else requested_scope
+    built_at = float(_meta_get(conn, "built_at") or "0.0")
+    return IndexStats(
+        indexed=indexed, refreshed=0, deleted=0,
+        skipped_exempt=_count_exempt_on_disk(stored_scope), skipped_secret=secret,
+        built_at=built_at, scope=stored_scope,
+    )
+
+
+def _print_index_status(stats: IndexStats) -> None:
+    """Print the human freshness summary to stdout (REQ-OBS-02).
+
+    The ``(refreshed N, removed M this run)`` parenthetical on the ``built:`` line is printed
+    ONLY when this invocation actually refreshed/removed something — it is OMITTED when
+    ``stats.refreshed == 0 and stats.deleted == 0`` (e.g. the read-only ``index --status``
+    path), so it never implies a refresh ran. ``built_at == 0.0`` (never built) prints
+    ``built: never``.
+    """
+    print(f"index: {stats.indexed} notes indexed  (scope: {','.join(stats.scope)})")
+    if stats.built_at <= 0.0:
+        built_line = "built: never"
+    else:
+        ts = datetime.datetime.fromtimestamp(
+            stats.built_at, datetime.timezone.utc
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        built_line = f"built: {ts}"
+    if stats.refreshed or stats.deleted:
+        built_line += f"  (refreshed {stats.refreshed}, removed {stats.deleted} this run)"
+    print(built_line)
+    print(
+        f"skipped: {stats.skipped_exempt} exempt (sources/maps), "
+        f"{stats.skipped_secret} secret (sensitivity:secret)"
+    )
+
+
+def cmd_index(args: argparse.Namespace) -> int:
+    """Manage the derived FTS5 index store (REQ-IDX-01/02/03, REQ-OBS-02).
+
+    Modes (``--status`` short-circuits before any write):
+        * ``--status``: report freshness ONLY (read-only ``_read_stats`` — no refresh/rebuild),
+          print the summary, exit 0; does not audit.
+        * ``--rebuild``: full rebuild via ``_rebuild_index`` (drop+recreate+reindex).
+        * default: incremental ``_refresh_index``.
+
+    ``scope`` is ``INDEX_SCOPE_SOURCES`` if ``--include-sources`` else ``INDEX_SCOPE_DEFAULT``
+    (00 §6, REQ-IDX-04). Records one audit line (op="index") on the write paths only.
+
+    Returns:
+        0 on success; 1 on ``IndexError_`` / ``IndexUnavailableError`` (mapped at the boundary).
+    """
+    scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
+    try:
+        conn = _open_index_or_rebuild()           # open; one auto-rebuild on corruption (§6.1)
+    except IndexUnavailableError as exc:           # FTS5-missing host — unrecoverable
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except IndexError_ as exc:                      # corruption survived the single rebuild
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        if args.status:
+            stats = _read_stats(conn, scope)          # read-only, no refresh (REQ-OBS-02)
+            _print_index_status(stats)
+            return 0
+        if args.rebuild:
+            stats = _rebuild_index(conn, scope)
+        else:
+            stats = _refresh_index(conn, scope)
+        _print_index_status(stats)
+        if "_audit" in globals():                     # audit log lands in spec 02 §5 (item 006)
+            _audit("index", None, stats.indexed, scope)
+        return 0
+    except IndexError_ as exc:
+        # Open-time corruption already got its one auto-rebuild in _open_index_or_rebuild;
+        # an IndexError_ here is a mid-write/refresh SQL failure → report and fail (REQ-SCALE-01).
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+
+
 # --- verify (SC-3, REQ-NFR-AGENT-01 — tech-spec §5.3, 00 §1.3) ---
 
 
@@ -1597,6 +1737,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_rec.add_argument("--type", help="require this exact type")
     p_rec.add_argument("--status", help="require this status (e.g. status/seed or seed)")
     p_rec.set_defaults(func=cmd_recall)
+
+    # --- index ---
+    p_idx = sub.add_parser("index", help="build/refresh the derived FTS5 index store")
+    p_idx.add_argument(
+        "--rebuild", action="store_true", help="drop and rebuild the index from scratch"
+    )
+    p_idx.add_argument(
+        "--status", action="store_true", help="report freshness only (no refresh/rebuild)"
+    )
+    p_idx.add_argument(
+        "--include-sources",
+        action="store_true",
+        help="also index the exempt sources/ and maps/ folders",
+    )
+    p_idx.set_defaults(func=cmd_index)
 
     # --- verify ---
     p_ver = sub.add_parser("verify", help="check a note against the convention (SC-3)")

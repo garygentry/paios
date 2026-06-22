@@ -18,3 +18,10 @@
 - `_index_one` is the single chokepoint for notes_fts writes; DELETE-before-INSERT + the non-excluded guard make secret exclusion structurally enforced.
 - Stat fast-path keys on `(mtime, size)` exactly equal; content-hash is authoritative. Verified idempotent (refreshed=0) on unchanged vault and body-change -> refreshed=1.
 - Note: the existing `parse_note` is lenient (won't raise parse_error on mildly-malformed frontmatter), so the "unparseable skip" path triggers mainly on OSError/genuine structural failure; README skip is the reliable skip case.
+
+## Item 005 — rebuild, shared open path, `index` subcommand
+- Added `_rebuild_index`, `_open_index_or_rebuild`, `_read_stats`, `_print_index_status`, `cmd_index` after `_refresh_index` (before the verify section); wired `index` subparser (--rebuild/--status/--include-sources) into build_parser.
+- `_open_index_or_rebuild` ordering is load-bearing: `except IndexUnavailableError: raise` FIRST (subclasses IndexError_), then `except IndexError_:` unlink+reopen once.
+- `_print_index_status` omits the "(refreshed N, removed M this run)" parenthetical when refreshed==0 and deleted==0 (the --status read-only path via `_read_stats` which hardcodes 0/0).
+- `_audit` is owned by item 006 (not yet implemented); cmd_index guards the write-path audit call with `if "_audit" in globals()` so `index` works now and picks up the real audit once 006 lands.
+- Verified functionally under a temp AI_OS_REPO_ROOT: build/refresh/--status/--rebuild all print the summary; corrupt index.db auto-rebuilds once (exit 0).

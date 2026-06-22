@@ -116,8 +116,8 @@
         "memory.py --help lists `index`; index --help shows --rebuild/--status/--include-sources",
         "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-22T03:28:33.346Z",
       "dependsOn": [
         "004"
       ],

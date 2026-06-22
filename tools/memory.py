@@ -900,6 +900,75 @@ def _first_status(note: ParsedNote) -> str | None:
     return next((t for t in note.tags if t.startswith("status/")), None)
 
 
+def _note_sensitivity(note: ParsedNote) -> str | None:
+    """Return the note's ``sensitivity`` value lowercased, or None if absent (00 §2.1).
+
+    Only the exact string ``"secret"`` is meaningful for negative-memory exclusion
+    (REQ-IDX-05). Be conservative: an unrecognized / empty / non-string value does
+    NOT exclude — it returns None (treated as the ``open`` default tier).
+
+    Args:
+        note: The parsed note.
+
+    Returns:
+        The lowercased ``sensitivity`` string, or ``None`` when absent/empty/ill-typed.
+    """
+    raw = note.frontmatter.get("sensitivity")
+    return raw.strip().lower() if isinstance(raw, str) and raw.strip() else None
+
+
+def _note_conflicts_with(note: ParsedNote) -> str | None:
+    """Return the inner target of a ``conflicts-with: "[[target]]"`` wikilink, or None (00 §2.2).
+
+    Strips the surrounding ``[[`` / ``]]`` when present. Returns the raw target text
+    (e.g. ``routing-policy-b``); resolution to a manifest path is done by
+    :func:`_resolve_conflict_target` / the conflict detector (spec 04 §2.1).
+
+    Args:
+        note: The parsed note.
+
+    Returns:
+        The trimmed target string, or ``None`` when absent/empty/ill-typed.
+    """
+    raw = note.frontmatter.get("conflicts-with")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    inner = raw.strip()
+    if inner.startswith("[[") and inner.endswith("]]"):
+        inner = inner[2:-2].strip()
+    return inner or None
+
+
+def _resolve_conflict_target(value: str | None) -> str | None:
+    """Resolve a ``conflicts-with`` value to a target note's repo-relative path, or None.
+
+    Relies on slug uniqueness as a vault invariant: every note's filename is
+    ``slug(H1) + ".md"`` and ``capture`` refuses to overwrite an existing slug
+    (specs/bootstrap/00-core-definitions.md §4.2, the no-overwrite rule), so a slug
+    identifies at most one note. The value may be a bare slug, a path, or already
+    carry a ``.md`` suffix; it is reduced to its slug and matched against the vault.
+
+    Args:
+        value: The conflicts-with target text (e.g. ``routing-policy-b``), or None.
+
+    Returns:
+        The repo-relative path of the single matching note, or ``None`` when the
+        value is empty or no (or, defensively, more than one) note matches.
+    """
+    if not value or not value.strip():
+        return None
+    stem = Path(value.strip()).name
+    if stem.endswith(".md"):
+        stem = stem[:-3]
+    target_slug = slug(stem)
+    if not target_slug:
+        return None
+    matches = sorted(vault_root().rglob(f"{target_slug}.md"))
+    if len(matches) != 1:
+        return None
+    return _display_path(str(matches[0]))
+
+
 def _display_path(abs_path: str) -> str:
     """Render a note path relative to the repo root when possible.
 

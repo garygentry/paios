@@ -1,4 +1,5 @@
 {
+  "schemaVersion": "1",
   "project": "fts5-recall",
   "description": "Local full-text cited recall for the PAI-OS memory vault: extend tools/memory.py in place with a SQLite FTS5 derived index, a rewritten cited+ranked recall pipeline (staleness/conflict/decay surfacing), a named eval gate, and a real seed corpus. stdlib-only, no network, no new package. Implements the specs/fts5-recall spec suite (00-06).",
   "items": [
@@ -16,8 +17,8 @@
         "python3 -c \"import tools.memory\" imports cleanly and the new symbols are accessible",
         "python3 -m py_compile tools/memory.py passes and python3 -m unittest tools.test_memory still passes (no regression)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-22T03:20:57.420Z",
       "dependsOn": [],
       "notes": "Foundation for items 002-016. Names are normative (01 §3 helper inventory, 00 §6). Lays groundwork for the entire feature; keep it declarations-only so capture/recall/verify stay byte-identical.",
       "estimatedIterations": 1,
@@ -369,9 +370,6 @@
       ],
       "notes": "The eval is the SC-2 Phase-2 gate. It needs the recall pipeline (011) AND the real seed corpus (012/013) present to reach 7/7. Q-T1/Q-T2 (tune weights + opposition-cue grammar against the real pair) may need a pass here.",
       "estimatedIterations": 2,
-      "specReferences": [
-        "specs/fts5-recall/05-eval-and-seed-corpus.md"
-      ],
       "agentDelegation": {
         "recommendedConcurrency": 2,
         "strategy": "The dataset file and the harness/CLI code can be authored in parallel against the fixed 00 §3/§7 contract (CriterionResult, EVAL_CRITERIA, EvalDatasetError); the tuning pass runs only after both land and the seed corpus (012/013) exists, since it adjusts ranking against the real notes.",
@@ -380,7 +378,10 @@
           "Implement _run_eval(dataset) -> list[CriterionResult] (open via _open_index_or_rebuild, _refresh_index against corpus_scope, run each criterion matcher in EVAL_CRITERIA order) plus EvalDatasetError validation for the three malformed-dataset modes, and wire cmd_eval(args) / the `eval` subparser into build_parser (human PASS/FAIL + final `GATE: n/7`; --json {gate,passed,total,criteria}; exit 1 on EvalDatasetError) per 05 §2",
           "Tuning pass (Q-T1/Q-T2): tune ranking weights and the opposition-cue grammar against the real seed pair so `eval` reaches GATE: 7/7, run after the dataset and harness land"
         ]
-      }
+      },
+      "specReferences": [
+        "specs/fts5-recall/05-eval-and-seed-corpus.md"
+      ]
     },
     {
       "id": "015",

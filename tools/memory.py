@@ -14,9 +14,13 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib          # SHA-256 for content-hash freshness and audit query hashing (00 §1)
+import json             # --json recall output, eval dataset, audit JSONL (00 §1)
 import os
 import re
+import sqlite3          # the FTS5 engine (volatile detail, REQ-MAINT-01; 00 §1)
 import sys
+import time             # built_at timestamps, audit ts (00 §1)
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -73,6 +77,111 @@ EXEMPT_FOLDERS: frozenset[str] = frozenset({"sources", "maps"})
 
 # Folders `recall` walks (00 § recall, tech-spec §5.2).
 RECALL_FOLDERS: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps")
+
+
+# === fts5-recall: constants (00-core-definitions.md §6 — volatility marked) =========
+
+SCHEMA_VERSION = 1                 # bump -> full rebuild on mismatch (REQ-SCALE-01). VOLATILE.
+TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
+
+INDEX_SCOPE_DEFAULT: tuple[str, ...] = ("inbox", "notes", "archive")   # lifecycle (OQ-1)
+INDEX_SCOPE_SOURCES: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps")
+
+TAG_DELIM = "|"                    # manifest.tags = "|t1|t2|"; exact membership via LIKE (REQ-RECALL-03)
+
+# Freshness/retention ranking (REQ-QUAL-01/03). ALL VOLATILE — tune once seed corpus exists (Q-T1).
+STATUS_WEIGHTS: dict[str, float] = {
+    "status/stable": 1.0, "status/open": 1.0,
+    "status/developing": 0.8,
+    "status/seed": 0.6,
+    "status/archived": 0.3,
+}
+DEFAULT_STATUS_WEIGHT = 0.6        # notes with an unknown/absent status
+SEED_DECAY_DAYS = 30               # working-tier seed notes older than this are [aged] + hidden
+SEED_AGE_PENALTY = 1000.0          # demotion magnitude applied to aged seeds so they sort below
+                                   # every fresh hit (hidden by default; --include-aged shows them).
+                                   # VOLATILE — large enough to dominate any bm25*weight term (spec 03 §5).
+
+# Markers (REQ-QUAL-01/02/03).
+MARKER_STALE = "stale"             # archived hit
+MARKER_AGED = "aged"               # seed note past SEED_DECAY_DAYS
+MARKER_CONFLICT = "conflict"               # explicit conflicts-with floor (spec 04 §2)
+MARKER_POSSIBLE_CONFLICT = "possible-conflict"   # heuristic (spec 04 §3)
+
+# Audit log bounds (REQ-OBS-01). VOLATILE.
+AUDIT_MAX_BYTES = 1_000_000        # rotate when audit.log exceeds ~1 MB
+AUDIT_KEEP_LINES = 5000            # keep most-recent N lines on rotation
+
+# The seven recall-eval criteria (REQ-EVAL-01, memory pillar). STABLE (criteria), names fixed.
+EVAL_CRITERIA: tuple[str, ...] = (
+    "usefulness", "precision", "provenance", "freshness",
+    "conflict", "retention", "negative-memory",
+)
+
+
+# === fts5-recall: index schema DDL (00-core-definitions.md §4 — volatile detail) ===
+
+# meta: index-level bookkeeping. schema_version mismatch -> full rebuild (REQ-SCALE-01).
+DDL_META = """\
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+# manifest: per-note staleness + filter metadata (NOT the searchable text).
+DDL_MANIFEST = """\
+CREATE TABLE IF NOT EXISTS manifest(
+  path        TEXT PRIMARY KEY,
+  sha256      TEXT NOT NULL,
+  mtime       REAL,
+  size        INTEGER,
+  folder      TEXT,
+  type        TEXT,
+  status      TEXT,
+  tags        TEXT,
+  theme       TEXT,
+  created     TEXT,
+  title       TEXT,
+  sensitivity TEXT,
+  conflicts_with TEXT,
+  excluded    INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+# notes_fts: the searchable content ONLY. Secret notes never get a row here.
+DDL_NOTES_FTS = """\
+CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
+  path UNINDEXED,
+  title,
+  tags,
+  body,
+  tokenize = 'porter unicode61'
+);
+"""
+
+# Full schema (meta + manifest + notes_fts), applied verbatim on a fresh DB (00 §4).
+SCHEMA_DDL = DDL_META + DDL_MANIFEST + DDL_NOTES_FTS
+
+
+# === fts5-recall: error model (00-core-definitions.md §7) ==========================
+
+
+class IndexError_(Exception):
+    """Base for index-store failures (DB open/corruption/IO). Maps to exit 1.
+
+    Named with a trailing underscore to avoid shadowing the builtin ``IndexError``.
+    """
+
+
+class IndexUnavailableError(IndexError_):
+    """SQLite was built without FTS5 (probe failed, spec 02 §2). Actionable message; exit 1."""
+
+
+class EvalDatasetError(Exception):
+    """The recall-eval dataset is malformed or unsupported (spec 05). Maps to exit 1.
+
+    Standalone — NOT an index-store failure (no index is involved). Raised for three modes:
+    (1) a bad/unsupported ``schema_version``; (2) a ``criteria`` object that does not contain
+    exactly the seven ``EVAL_CRITERIA`` keys; (3) an eval case with no assertion field.
+    """
 
 
 @dataclass(frozen=True)
@@ -143,6 +252,138 @@ class VerifyResult:
         return self.exempt or not self.violations
 
 
+# === fts5-recall: core data types (00-core-definitions.md §3) ======================
+# All @dataclass(frozen=True), the memory.py convention. Field docs are normative.
+
+
+@dataclass(frozen=True)
+class IndexRow:
+    """One note's indexed metadata — the `manifest` table row (00 §4) in memory form.
+
+    Built by the indexer (spec 02 §3) from a ParsedNote. ``tags`` is the
+    delimiter-bounded form (00 §6, ``|t1|t2|``) used for exact ``--tag`` membership.
+    ``excluded`` is True for secret-tier notes (tracked for staleness but never
+    placed in ``notes_fts``).
+    """
+
+    path: str               # repo-relative, e.g. "knowledge/notes/routing-policy.md"
+    sha256: str             # content hash of the file bytes (freshness, REQ-IDX-03)
+    mtime: float            # st_mtime (stat fast-path, spec 02 §3.2)
+    size: int               # st_size (stat fast-path)
+    folder: str             # top-level lifecycle folder: inbox|notes|archive|sources|maps
+    note_type: str | None   # frontmatter `type`
+    status: str | None      # first `status/*` tag (via _first_status)
+    tags: str               # delimiter-bounded: "|tag-a|tag-b|" (00 §6); "" if no tags
+    theme: str              # delimiter-bounded theme/* tags only: "|theme/x|"
+    created: str | None     # frontmatter `created` (YYYY-MM-DD)
+    title: str | None       # H1 (via extract_h1)
+    sensitivity: str | None # 00 §2.1
+    conflicts_with: str | None  # 00 §2.2 (resolved target text)
+    excluded: bool          # True == secret; tracked but not in notes_fts (REQ-IDX-05)
+
+
+@dataclass(frozen=True)
+class Hit:
+    """A raw FTS candidate row joined to its manifest metadata (spec 03 §3), pre-ranking.
+
+    ``bm25`` is SQLite's raw relevance (lower == more relevant); the ranker
+    (spec 03 §5) converts and weights it. ``snippet`` is the rendered matched
+    excerpt (spec 03 §7), or the leading body text when the match is in
+    title/tags only.
+    """
+
+    path: str               # repo-relative, == manifest.path
+    title: str | None       # H1 via extract_h1, None if no H1
+    snippet: str            # FTS5 snippet() excerpt
+    note_type: str | None   # frontmatter `type`
+    status: str | None      # first status/* tag, None if none
+    created: str | None     # frontmatter `created` (YYYY-MM-DD), None if absent
+    tags: str               # delimiter-bounded form (for conflict theme checks, spec 04)
+    theme: str              # delimiter-bounded theme/* tags
+    conflicts_with: str | None  # resolved conflicts-with target (00 §2.2), None if absent
+    bm25: float             # raw bm25() score, lower == more relevant
+
+
+@dataclass(frozen=True)
+class RankedHit:
+    """A scored, marker-annotated result ready to render (spec 03 §5/§8).
+
+    ``markers`` holds zero or more of the MARKER_* constants (00 §6): "stale",
+    "aged", "conflict", "possible-conflict". ``score`` is the final
+    descending-sort key.
+    """
+
+    hit: Hit                # the underlying Hit
+    score: float
+    markers: tuple[str, ...]
+
+    # --json projection (REQ-RECALL-04) — exact key set the machine contract exposes:
+    #   {path, title, snippet, type, status, created, score, markers}
+
+
+@dataclass(frozen=True)
+class RecallQuery:
+    """Parsed recall request (spec 03 §2). Mirrors today's cmd_recall args plus new flags.
+
+    ``query`` None/empty == list-all (filter-only) mode (REQ-RECALL-05). ``status``
+    is already normalized to the ``status/<name>`` form via the reused
+    _normalize_status.
+    """
+
+    query: str | None
+    tag: str | None             # exact --tag membership filter, None if unset
+    note_type: str | None       # --type filter (frontmatter `type`), None if unset
+    status: str | None          # normalized
+    as_json: bool               # --json flag: emit the RankedHit projection (REQ-RECALL-04)
+    include_sources: bool       # --include-sources flag: widen scope to sources/maps
+    include_aged: bool          # --include-aged flag: surface aged seed notes
+
+
+@dataclass(frozen=True)
+class IndexStats:
+    """Transparency counters for the OBS-02 footer + audit (spec 02 §3, 03 §8).
+
+    Emitted to stderr after recall and by ``index --status``.
+    """
+
+    indexed: int            # notes present in notes_fts after refresh
+    refreshed: int          # notes re-indexed this run (changed/new)
+    deleted: int            # notes removed this run
+    skipped_exempt: int     # notes in sources/maps skipped (scope excluded)
+    skipped_secret: int     # notes excluded by sensitivity: secret (REQ-IDX-05)
+    built_at: float         # meta.built_at epoch seconds
+    scope: tuple[str, ...]  # the indexed scope, e.g. ("inbox","notes","archive")
+
+
+@dataclass(frozen=True)
+class AuditRecord:
+    """One local audit-log line (REQ-OBS-01, spec 02 §5). Serialized as a JSONL object.
+
+    ``q_sha256`` is the SHA-256 of the normalized query (never the plaintext).
+    ``op`` is one of "recall" | "index" | "eval". ``q_sha256`` is None for ops
+    without a query (e.g. index).
+    """
+
+    ts: str                 # ISO-8601 UTC timestamp
+    op: str                  # one of "recall" | "index" | "eval"
+    q_sha256: str | None     # SHA-256 of normalized query; None for query-less ops (e.g. index)
+    hits: int                # result/affected count
+    scope: tuple[str, ...]   # active scope folder tuple
+
+
+@dataclass(frozen=True)
+class CriterionResult:
+    """One recall-eval criterion's outcome (spec 05 §3). REQ-EVAL-02 pass/fail is structural.
+
+    ``passed`` is True iff every ``expected`` case matched AND every ``failure``
+    case was avoided.
+    """
+
+    criterion: str          # one of the seven (00 §6 EVAL_CRITERIA)
+    passed: bool
+    detail: str             # human summary of which case(s) failed, if any
+
+
 # --- Vault root resolution (script-relative, REQ-GLUE-02; 02-memory-cli.md §0.3) ---
 
 SCRIPT_DIR: Path = Path(__file__).resolve().parent     # <repo>/tools
@@ -178,6 +419,29 @@ def vault_root() -> Path:
 def inbox_dir() -> Path:
     """Return the capture target folder ``<vault>/inbox`` (working tier, status/seed)."""
     return vault_root() / "inbox"
+
+
+# --- fts5-recall: derived-artifact cache paths (00-core-definitions.md §5) ---
+
+
+def _cache_dir() -> Path:
+    """Return ``<repo>/.cache/fts5/``, creating it on demand. Outside knowledge/ (REQ-SEC-03).
+
+    Resolved via ``repo_root()`` so the ``AI_OS_REPO_ROOT`` test override is honored.
+    """
+    d = repo_root() / ".cache" / "fts5"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _index_path() -> Path:
+    """Return the FTS5 index DB path ``<repo>/.cache/fts5/index.db`` (00 §5)."""
+    return _cache_dir() / "index.db"
+
+
+def _audit_path() -> Path:
+    """Return the audit-log path ``<repo>/.cache/fts5/audit.log`` (00 §5)."""
+    return _cache_dir() / "audit.log"
 
 
 # --- slug() (REQ-MEM-02, SC-3 — implements 00 §4.1 exactly) ---

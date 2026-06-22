@@ -20,6 +20,7 @@ Run both ways:
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import datetime
 import fnmatch
@@ -92,6 +93,33 @@ class DiscoverNameGuardTest(unittest.TestCase):
         # `discover -p 'test_*.py'` silently skips a misnamed file; guard it.
         self.assertTrue(fnmatch.fnmatch(Path(__file__).name, "test_*.py"))
         self.assertTrue(fnmatch.fnmatch("test_recall.py", "test_*.py"))
+
+
+# --- Import hygiene: stdlib-only enforcement (SC-8, C-1) ---------------------
+
+
+class ImportHygieneTest(unittest.TestCase):
+    def test_no_third_party_imports(self):
+        # SC-8 / C-1: memory.py and this suite must import only the stdlib (plus the
+        # two local sibling modules). A stray `import requests` must fail the suite,
+        # not just CI. This is the in-suite half of the no-egress guarantee.
+        allowed = set(sys.stdlib_module_names) | {"memory", "test_memory"}
+        here = Path(__file__).resolve().parent
+        for fname in ("memory.py", "test_recall.py"):
+            with self.subTest(file=fname):
+                tree = ast.parse((here / fname).read_text(encoding="utf-8"))
+                roots: set[str] = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        for alias in node.names:
+                            roots.add(alias.name.split(".")[0])
+                    elif isinstance(node, ast.ImportFrom):
+                        # Absolute imports only (level 0); skip relative.
+                        if node.level == 0 and node.module:
+                            roots.add(node.module.split(".")[0])
+                offenders = sorted(r for r in roots if r not in allowed)
+                self.assertEqual(offenders, [],
+                                 f"{fname}: non-stdlib imports {offenders}")
 
 
 # --- FTS5 availability probe (06 §3) ----------------------------------------
@@ -187,6 +215,78 @@ class IndexRefreshTest(RecallTestCase):
         code, out, _ = self.run_cli(["index", "--rebuild"])
         self.assertEqual(code, 0)
 
+    def test_corrupt_index_is_rebuilt_once(self):
+        # REQ-SCALE-01: a corrupt on-disk DB is the disposable derived artifact —
+        # the shared open path deletes it and rebuilds an empty store ONCE, never
+        # raising. Recall then re-populates it.
+        self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar"))
+        code, _o, _e = self.run_cli(["index"])
+        self.assertEqual(code, 0)
+        idx = memory._index_path()
+        self.assertTrue(idx.exists())
+        idx.write_bytes(b"this is not a sqlite database at all\x00\x01\x02")
+        # The open-or-rebuild path recovers silently to the current schema.
+        conn = memory._open_index_or_rebuild()
+        try:
+            self.assertEqual(memory._meta_get(conn, "schema_version"),
+                             str(memory.SCHEMA_VERSION))
+        finally:
+            conn.close()
+        # And a recall through the CLI works again (rebuilds + repopulates).
+        code, out, _ = self.run_cli(["recall", "quasar"])
+        self.assertEqual(code, 0)
+        self.assertIn("alpha.md", out)
+
+    def test_readme_and_unparseable_notes_skipped(self):
+        # Folder docs (README.md) and notes with broken frontmatter are skipped,
+        # never indexed; the build still succeeds and good notes index fine.
+        self.write_note("notes", "README.md",
+                        self._note(title="Readme", body="readmedistinctterm"))
+        # Unterminated frontmatter block -> a real parse_error -> skip-with-warning.
+        self.write_note("notes", "broken.md",
+                        "---\nthis frontmatter block never closes\nbrokendistinctterm\n")
+        self.write_note("notes", "good.md", self._note(title="Good", body="goodbodyterm"))
+        # The malformed note is skipped with a warning, the build does not crash.
+        code, out, err = self.run_cli(["recall", "readmedistinctterm"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("README.md", out)
+        self.assertIn("skipping unparseable note", err)
+        self.assertIn("broken.md", err)
+        # The good note still indexes and surfaces.
+        code, out, _ = self.run_cli(["recall", "goodbodyterm"])
+        self.assertEqual(code, 0)
+        self.assertIn("good.md", out)
+        # No manifest row for README or the broken note.
+        conn = self._open_index()
+        try:
+            memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
+            for stem in ("README.md", "broken.md"):
+                n = conn.execute(
+                    "SELECT COUNT(*) FROM manifest WHERE path LIKE ?", (f"%{stem}",)
+                ).fetchone()[0]
+                self.assertEqual(n, 0, f"{stem} should not be indexed")
+        finally:
+            conn.close()
+
+    def test_schema_version_bump_forces_rebuild(self):
+        # 00 §6: SCHEMA_VERSION is VOLATILE — a stored-vs-current mismatch on open
+        # drops + recreates the schema (not just the explicit --rebuild flag).
+        self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar"))
+        conn = self._open_index()
+        try:
+            memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
+            memory._meta_set(conn, "schema_version", "0")  # simulate an old build
+            conn.commit()
+        finally:
+            conn.close()
+        # Reopening detects the stale version and rebuilds to the current schema.
+        conn = memory._open_index_or_rebuild()
+        try:
+            self.assertEqual(memory._meta_get(conn, "schema_version"),
+                             str(memory.SCHEMA_VERSION))
+        finally:
+            conn.close()
+
 
 # --- 5.2 Recall, ranking & filter parity ------------------------------------
 
@@ -274,6 +374,26 @@ class FilterParityTest(RecallTestCase):
         # Empty / filter-only query is exit 0.
         code, _out, _err = self.run_cli(["recall"])
         self.assertEqual(code, 0)
+
+
+# --- 5.1 Scope reconciliation (SC-4) ----------------------------------------
+
+
+class ScopeTest(RecallTestCase):
+    def test_include_sources_widens_scope(self):
+        # Default excludes sources/maps; --include-sources adds them (SC-4).
+        self.write_note("sources", "src-doc.md",
+                        self._note(type_="source", tags=("source", "status/stable"),
+                                   title="Src doc", body="sourcescopedistinctterm"))
+        # Excluded by default.
+        code, out, _ = self.run_cli(["recall", "sourcescopedistinctterm", "--json"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("src-doc.md", out)
+        # Included with --include-sources.
+        code, out, _ = self.run_cli(
+            ["recall", "sourcescopedistinctterm", "--include-sources", "--json"])
+        self.assertEqual(code, 0)
+        self.assertIn("src-doc.md", out)
 
 
 # --- 5.2 retention / decay (real far-past created date) ---------------------
@@ -368,6 +488,30 @@ class ConflictTest(RecallTestCase):
         self.assertIn(memory.MARKER_POSSIBLE_CONFLICT, cloud["markers"])
         note5 = by_path["knowledge/notes/routing-policy-needs-an-audit-log.md"]
         self.assertNotIn(memory.MARKER_POSSIBLE_CONFLICT, note5["markers"])
+
+    def test_same_claim_same_theme_not_flagged(self):
+        # Precision guard (near-miss): two durable notes sharing a theme tag with
+        # the SAME claim value are agreement, not conflict — neither is flagged.
+        self.write_note(
+            "notes", "routing-agreement-a.md",
+            self._note(tags=("concept", "status/stable", "theme/routing"),
+                       title="Routing agreement a",
+                       body="claim: the default model route is local\n\n"
+                            "First note making the local-routing case."))
+        self.write_note(
+            "notes", "routing-agreement-b.md",
+            self._note(tags=("concept", "status/stable", "theme/routing"),
+                       title="Routing agreement b",
+                       body="claim: the default model route is local\n\n"
+                            "Second note making the same local-routing case."))
+        code, out, _ = self.run_cli(["recall", "routing default local", "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(out)
+        self.assertTrue(payload)
+        for hit in payload:
+            with self.subTest(path=hit["path"]):
+                self.assertNotIn(memory.MARKER_POSSIBLE_CONFLICT, hit["markers"])
+                self.assertNotIn(memory.MARKER_CONFLICT, hit["markers"])
 
 
 # --- 5.3 Negative-memory exclusion (SC-3) -----------------------------------
@@ -467,6 +611,26 @@ class AuditTest(RecallTestCase):
         self.assertTrue(index_recs)
         self.assertIsNone(index_recs[0]["q_sha256"])
 
+    def test_rotation_bounds_log(self):
+        # REQ-OBS-01 bounded growth: once the log exceeds AUDIT_MAX_BYTES it is
+        # truncated to the most-recent AUDIT_KEEP_LINES (tail preserved). Shrink the
+        # thresholds so the test is fast rather than writing a literal ~1 MB.
+        saved_max, saved_keep = memory.AUDIT_MAX_BYTES, memory.AUDIT_KEEP_LINES
+        memory.AUDIT_MAX_BYTES, memory.AUDIT_KEEP_LINES = 2000, 10
+        try:
+            for i in range(200):
+                memory._audit("recall", f"distinct-query-token-{i}", i,
+                              memory.INDEX_SCOPE_DEFAULT)
+            lines = [ln for ln in memory._audit_path()
+                     .read_text(encoding="utf-8").splitlines() if ln.strip()]
+            # Bounded far below the 200 records written (rotation actually fired)…
+            self.assertLess(len(lines), 50)
+            self.assertLessEqual(len(lines), memory.AUDIT_KEEP_LINES + 5)
+            # …and the most-recent record is the one retained (tail, not head).
+            self.assertEqual(json.loads(lines[-1])["hits"], 199)
+        finally:
+            memory.AUDIT_MAX_BYTES, memory.AUDIT_KEEP_LINES = saved_max, saved_keep
+
 
 # --- 5.6 Performance smoke + no-socket (SC-6, REQ-PERF-01) ------------------
 
@@ -504,10 +668,10 @@ class PerfAndNetworkTest(RecallTestCase):
             self.assertEqual(code, 0)
             # eval refreshes the index + runs every case → touches strictly more
             # code than a single recall; the offline guarantee must hold here too.
-            # (Exit code is not asserted: the shipped seed corpus is absent in the
-            # temp vault, so the gate legitimately fails — we only assert no socket.)
-            ecode, _eo, _ee = self.run_cli(["eval"])
-            self.assertIn(ecode, (0, 1))
+            # Exit code is intentionally NOT asserted: the shipped seed corpus is
+            # absent in the temp vault, so the gate legitimately fails. The real
+            # assertion is _NoSocketGuard — it raises if any socket is constructed.
+            self.run_cli(["eval"])
 
     def test_recall_under_ci_ceiling(self):
         # Synthesize a few-thousand-note temp vault.
@@ -566,6 +730,25 @@ class EvalDatasetErrorTest(RecallTestCase):
         ds["criteria"][memory.EVAL_CRITERIA[0]]["expected"] = [{"query": "bare"}]
         with self.assertRaises(memory.EvalDatasetError):
             memory._run_eval(ds)
+
+    def test_cmd_eval_boundary_reports_dataset_error(self):
+        # The exit-code contract: at the cmd_eval boundary an EvalDatasetError must
+        # become "eval dataset error: ..." on stderr + exit 1, never a traceback.
+        # Force it by stubbing _run_eval (so the shipped recall_eval.json is read but
+        # NOT mutated), then restore.
+        saved = memory._run_eval
+
+        def _raise(_dataset):
+            raise memory.EvalDatasetError("synthetic dataset defect")
+
+        memory._run_eval = _raise
+        try:
+            code, _out, err = self.run_cli(["eval"])
+        finally:
+            memory._run_eval = saved
+        self.assertEqual(code, 1)
+        self.assertIn("eval dataset error:", err)
+        self.assertIn("synthetic dataset defect", err)
 
 
 class BrokenEvalGateTest(RecallTestCase):

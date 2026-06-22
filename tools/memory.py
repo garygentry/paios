@@ -2,8 +2,8 @@
 """tools/memory.py — minimal capture/recall/verify glue for the PAI-OS vault.
 
 Single-file, Python-3-stdlib-only proof that the knowledge/ memory conventions
-(see knowledge/CONVENTIONS.md and specs/bootstrap/00-core-definitions.md) work
-end-to-end. ``verify`` is the machine form of the SC-3 agent-actionable predicate.
+(see knowledge/CONVENTIONS.md) work end-to-end. ``verify`` is the machine form of
+the SC-3 agent-actionable predicate.
 
 Invoke:
     python3 tools/memory.py capture --type capture --title "A thought" "body text"
@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 
-# --- Data types & constants: see 00-core-definitions.md §6 (reproduced here, the
+# --- Data types & constants: see 00 §6 (reproduced here, the
 #     single file having no internal package). NoteType, SensitivityTier, STATUS_TAGS,
 #     FOLDER_STATUS, EXEMPT_FOLDERS, RECALL_FOLDERS, ParsedNote, Violation, VerifyResult. ---
 
@@ -79,7 +79,7 @@ EXEMPT_FOLDERS: frozenset[str] = frozenset({"sources", "maps"})
 RECALL_FOLDERS: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps")
 
 
-# === fts5-recall: constants (00-core-definitions.md §6 — volatility marked) =========
+# === fts5-recall: constants (00 §6 — volatility marked) =========
 
 SCHEMA_VERSION = 1                 # bump -> full rebuild on mismatch (REQ-SCALE-01). VOLATILE.
 TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
@@ -89,7 +89,7 @@ INDEX_SCOPE_SOURCES: tuple[str, ...] = ("inbox", "notes", "archive", "sources", 
 
 TAG_DELIM = "|"                    # manifest.tags = "|t1|t2|"; exact membership via LIKE (REQ-RECALL-03)
 
-# Freshness/retention ranking (REQ-QUAL-01/03). ALL VOLATILE — tune once seed corpus exists (Q-T1).
+# Freshness/retention ranking (REQ-QUAL-01/03). ALL VOLATILE — tune as the corpus grows.
 STATUS_WEIGHTS: dict[str, float] = {
     "status/stable": 1.0, "status/open": 1.0,
     "status/developing": 0.8,
@@ -119,7 +119,7 @@ EVAL_CRITERIA: tuple[str, ...] = (
 )
 
 
-# === fts5-recall: index schema DDL (00-core-definitions.md §4 — volatile detail) ===
+# === fts5-recall: index schema DDL (00 §4 — volatile detail) ===
 
 # meta: index-level bookkeeping. schema_version mismatch -> full rebuild (REQ-SCALE-01).
 DDL_META = """\
@@ -161,7 +161,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
 SCHEMA_DDL = DDL_META + DDL_MANIFEST + DDL_NOTES_FTS
 
 
-# === fts5-recall: error model (00-core-definitions.md §7) ==========================
+# === fts5-recall: error model (00 §7) ==========================
 
 
 class IndexError_(Exception):
@@ -252,7 +252,7 @@ class VerifyResult:
         return self.exempt or not self.violations
 
 
-# === fts5-recall: core data types (00-core-definitions.md §3) ======================
+# === fts5-recall: core data types (00 §3) ======================
 # All @dataclass(frozen=True), the memory.py convention. Field docs are normative.
 
 
@@ -384,7 +384,7 @@ class CriterionResult:
     detail: str             # human summary of which case(s) failed, if any
 
 
-# --- Vault root resolution (script-relative, REQ-GLUE-02; 02-memory-cli.md §0.3) ---
+# --- Vault root resolution (script-relative, REQ-GLUE-02) ---
 
 SCRIPT_DIR: Path = Path(__file__).resolve().parent     # <repo>/tools
 
@@ -395,7 +395,7 @@ def repo_root() -> Path:
     Defaults to the parent of ``tools/`` (``<repo>``) so the CLI is
     invocation-directory independent (REQ-GLUE-02). The optional
     ``AI_OS_REPO_ROOT`` environment variable overrides it (used by the test
-    suite to target a temp vault, 06-testing-strategy.md §2.2).
+    suite to target a temp vault).
 
     Returns:
         Absolute ``Path`` to the repo root.
@@ -421,7 +421,7 @@ def inbox_dir() -> Path:
     return vault_root() / "inbox"
 
 
-# --- fts5-recall: derived-artifact cache paths (00-core-definitions.md §5) ---
+# --- fts5-recall: derived-artifact cache paths (00 §5) ---
 
 
 def _cache_dir() -> Path:
@@ -450,7 +450,7 @@ _NON_ALNUM_RUN = re.compile(r"[^a-z0-9]+")
 
 
 def slug(title: str) -> str:
-    """Convert a note title to its filename slug (00-core-definitions.md §4.1).
+    """Convert a note title to its filename slug (00 §4.1).
 
     Algorithm (normative, 00 §4.1):
         1. Lowercase the title.
@@ -768,9 +768,12 @@ def cmd_recall(args: argparse.Namespace) -> int:
 
     The query-time pipeline (REQ-RECALL-01..05, REQ-PERF-01):
 
-      1. _open_index_or_rebuild() — shared open path (spec 02 §6.1): on IndexError_
-         corruption it deletes the disposable DB and reopens an empty store ONCE;
-         IndexUnavailableError (FTS5 missing) escapes to exit 1.
+      1. _open_index_or_rebuild() — shared open path: on IndexError_ corruption it
+         deletes the disposable DB and reopens an empty store ONCE. If the index
+         cannot be opened (IndexUnavailableError when FTS5 is missing, or corruption
+         that survives the single rebuild), print a clean "error: ..." to stderr and
+         return exit 1 — matching the index/eval commands rather than leaking a
+         traceback.
       2. _refresh_index(conn, scope) — reconcile the derived index to the vault
          before every query so recall never runs stale (REQ-IDX-03). Returns the
          IndexStats used in the transparency footer (REQ-OBS-02).
@@ -782,8 +785,9 @@ def cmd_recall(args: argparse.Namespace) -> int:
       5. _render_hits_json OR _render_hits_human(ranked, stats).
       6. _audit("recall", q.query, len(ranked), stats.scope) — hashed-query line.
 
-    Exit code is ALWAYS 0 (recall ran; no-match/empty/malformed are normal,
-    REQ-RECALL-05).
+    Exit code is 0 once recall runs (no-match/empty/malformed are normal,
+    REQ-RECALL-05); the only non-zero path is a failure to open the index
+    (step 1), which returns 1.
 
     Args:
         args: argparse Namespace with query (str | None), tag (str | None),
@@ -794,7 +798,14 @@ def cmd_recall(args: argparse.Namespace) -> int:
         Process exit code 0 (recall always "ran").
     """
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
-    conn = _open_index_or_rebuild()
+    try:
+        conn = _open_index_or_rebuild()
+    except IndexUnavailableError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except IndexError_ as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     try:
         stats = _refresh_index(conn, scope)
 
@@ -821,60 +832,6 @@ def cmd_recall(args: argparse.Namespace) -> int:
     finally:
         conn.close()
     return 0
-
-
-def _iter_recall_notes() -> "list[ParsedNote]":
-    """Parse every ``*.md`` under the RECALL_FOLDERS, recursively.
-
-    Notes that raise ``OSError`` on read are surfaced as a ``ParsedNote`` whose
-    ``parse_error`` records the read failure, so the caller skip-with-warning
-    path handles them uniformly.
-
-    Returns:
-        List of ``ParsedNote`` for every Markdown file found (parse errors
-        included; the caller filters them out with a warning).
-    """
-    results: list[ParsedNote] = []
-    root = vault_root()
-    for folder in RECALL_FOLDERS:
-        base = root / folder
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*.md")):
-            try:
-                results.append(parse_note(path))
-            except OSError as exc:
-                results.append(
-                    ParsedNote(path=str(path), parse_error=f"unreadable: {exc}")
-                )
-    return results
-
-
-def _passes_filters(
-    note: ParsedNote,
-    tag: str | None,
-    note_type: str | None,
-    status_filter: str | None,
-) -> bool:
-    """Return True if ``note`` satisfies all active structured filters.
-
-    Args:
-        note: The parsed note.
-        tag: Exact tag that must be present, or ``None`` to skip the filter.
-        note_type: Exact ``type`` that must match, or ``None`` to skip.
-        status_filter: A normalized ``status/*`` tag that must be present, or
-            ``None`` to skip.
-
-    Returns:
-        True if every supplied filter matches; False otherwise.
-    """
-    if tag is not None and tag not in note.tags:
-        return False
-    if note_type is not None and note.note_type != note_type:
-        return False
-    if status_filter is not None and status_filter not in note.tags:
-        return False
-    return True
 
 
 def _normalize_status(value: str) -> str:
@@ -924,8 +881,8 @@ def _note_conflicts_with(note: ParsedNote) -> str | None:
     """Return the inner target of a ``conflicts-with: "[[target]]"`` wikilink, or None (00 §2.2).
 
     Strips the surrounding ``[[`` / ``]]`` when present. Returns the raw target text
-    (e.g. ``routing-policy-b``); resolution to a manifest path is done by
-    :func:`_resolve_conflict_target` / the conflict detector (spec 04 §2.1).
+    (e.g. ``routing-policy-b``); resolution to a manifest path is done by the
+    conflict detector.
 
     Args:
         note: The parsed note.
@@ -940,36 +897,6 @@ def _note_conflicts_with(note: ParsedNote) -> str | None:
     if inner.startswith("[[") and inner.endswith("]]"):
         inner = inner[2:-2].strip()
     return inner or None
-
-
-def _resolve_conflict_target(value: str | None) -> str | None:
-    """Resolve a ``conflicts-with`` value to a target note's repo-relative path, or None.
-
-    Relies on slug uniqueness as a vault invariant: every note's filename is
-    ``slug(H1) + ".md"`` and ``capture`` refuses to overwrite an existing slug
-    (specs/bootstrap/00-core-definitions.md §4.2, the no-overwrite rule), so a slug
-    identifies at most one note. The value may be a bare slug, a path, or already
-    carry a ``.md`` suffix; it is reduced to its slug and matched against the vault.
-
-    Args:
-        value: The conflicts-with target text (e.g. ``routing-policy-b``), or None.
-
-    Returns:
-        The repo-relative path of the single matching note, or ``None`` when the
-        value is empty or no (or, defensively, more than one) note matches.
-    """
-    if not value or not value.strip():
-        return None
-    stem = Path(value.strip()).name
-    if stem.endswith(".md"):
-        stem = stem[:-3]
-    target_slug = slug(stem)
-    if not target_slug:
-        return None
-    matches = sorted(vault_root().rglob(f"{target_slug}.md"))
-    if len(matches) != 1:
-        return None
-    return _display_path(str(matches[0]))
 
 
 def _display_path(abs_path: str) -> str:
@@ -1074,7 +1001,7 @@ def _open_index() -> sqlite3.Connection:
             _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
         conn.commit()
     except IndexUnavailableError:                   # FTS5 missing — close before propagating
-        conn.close()                                # do not leak the connection (V-006)
+        conn.close()                                # do not leak the connection
         raise
     except sqlite3.DatabaseError as exc:            # corrupt file (REQ-SCALE-01)
         conn.close()
@@ -1088,11 +1015,12 @@ def _open_index() -> sqlite3.Connection:
 def _indexable_notes(scope: tuple[str, ...]) -> list[tuple[str, ParsedNote]]:
     """Walk the in-scope vault folders and return (folder, ParsedNote) for each *.md note.
 
-    Mirrors ``_iter_recall_notes`` (per-folder ``rglob('*.md')``, sorted, with ``parse_note``
-    and per-note resilience) but adds scope selection (REQ-IDX-04), README skip (folder docs,
-    specs/bootstrap/00-core-definitions.md §1.1), and folder classification. Secret notes are
-    NOT dropped here — the secret/excluded decision is made downstream (``_build_index_row``)
-    so they are still tracked in ``manifest`` with ``excluded=1`` (REQ-IDX-05).
+    Walks each in-scope folder with ``rglob('*.md')`` (sorted), parses each note with
+    ``parse_note`` and is resilient per-note, then adds scope selection (REQ-IDX-04),
+    README skip (per-folder docs are not notes), and folder classification. Secret notes
+    are NOT dropped here — the secret/excluded decision is made downstream
+    (``_build_index_row``) so they are still tracked in ``manifest`` with ``excluded=1``
+    (REQ-IDX-05).
 
     Args:
         scope: The active scope tuple — ``INDEX_SCOPE_DEFAULT`` or ``INDEX_SCOPE_SOURCES``
@@ -1109,7 +1037,7 @@ def _indexable_notes(scope: tuple[str, ...]) -> list[tuple[str, ParsedNote]]:
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*.md")):
-            if path.name == "README.md":      # folder docs, bootstrap 00 §1.1
+            if path.name == "README.md":      # per-folder docs are not notes
                 continue
             try:
                 results.append((folder, parse_note(path)))
@@ -1690,7 +1618,7 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
 
 _CLAIM_LINE_RE = re.compile(r"(?im)^\s*(claim|decision)\s*:\s*(?P<value>.+?)\s*$")
 _NEG_PREFIXES = ("not-", "no-", "never-")
-# Q-T2 tightening: the "differing claims" arm fires only when the two claim values
+# Opposition-cue tightening: the "differing claims" arm fires only when the two claim values
 # share a leading subject of at least this many tokens (a common slug prefix) and
 # then diverge — so opposing claims must be about the SAME proposition. This is the
 # precision guard that keeps a co-tagged note whose claim is about a *different*
@@ -1764,7 +1692,7 @@ def _body_of(hit: "Hit") -> str:
 def _claim_value(body: str) -> "str | None":
     """Return the slug-normalized value of the first ``claim:``/``decision:`` body line (spec 04 §3.3).
 
-    Grammar (Q-T2, v1): a line ``claim: <value>`` or ``decision: <value>`` (case-insensitive
+    Grammar (v1): a line ``claim: <value>`` or ``decision: <value>`` (case-insensitive
     key); the first such line wins. The value is slug-normalized so cosmetic differences
     (case, punctuation, spacing) do not register as opposition. Returns ``None`` if absent.
     """
@@ -1788,7 +1716,7 @@ def _opposition_cue(a_claim: "str | None", b_claim: "str | None") -> bool:
     for p in _NEG_PREFIXES:
         if a_claim == p + b_claim or b_claim == p + a_claim:
             return True
-    # Structured arm (Q-T2 tightened): require a shared leading subject (common slug
+    # Structured arm (tightened): require a shared leading subject (common slug
     # token prefix) that then diverges — the two claims assert opposing values about
     # the SAME proposition. A pair whose claims are about different propositions
     # (no shared subject prefix) is NOT opposition (spec 04 §3.4 precision guard).
@@ -1870,66 +1798,6 @@ _MARKER_GLYPHS = {
     MARKER_CONFLICT: "⚠ conflict",
     MARKER_POSSIBLE_CONFLICT: "⚠ possible conflict",
 }
-
-
-def _make_snippet(
-    conn: sqlite3.Connection,
-    path: str,
-    match: str,
-    body: str,
-    *,
-    max_tokens: int = 12,
-) -> str:
-    """Return a matched-excerpt snippet for a hit (spec 03 §7, REQ-RECALL-02).
-
-    Uses FTS5's ``snippet()`` over the BODY column (col index 3 — C-7 verified
-    against the live FTS5 build: ``snippet(notes_fts, 3, '«', '»', '…', N)``).
-    When ``match`` is empty (empty-query mode) or the matched term is in
-    title/tags only (snippet() returns empty), falls back to the leading body
-    text (first ``max_tokens``-ish words, ``…``-suffixed).
-
-    Never raises: any failure degrades to the leading-body fallback (REQ-RECALL-05).
-
-    Args:
-        conn: open index connection.
-        path: the hit's manifest path (row selector).
-        match: the sanitized MATCH expression (§4), or "" in empty-query mode.
-        body: the note body text (fallback source).
-        max_tokens: snippet width in tokens (default 12; volatile).
-
-    Returns:
-        A single-line excerpt with «matched» terms highlighted, or a leading-body
-        fallback. "" only when both the match and the body are empty.
-    """
-    if match:
-        try:
-            sql = (
-                "SELECT snippet(notes_fts, " + str(_FTS_BODY_COL)
-                + ", '«', '»', '…', :n) "
-                "FROM notes_fts WHERE path = :path AND notes_fts MATCH :match"
-            )
-            row = conn.execute(
-                sql, {"n": max_tokens, "path": path, "match": match}
-            ).fetchone()
-            if row is not None:
-                excerpt = (row[0] or "").strip()
-                if excerpt:
-                    return " ".join(excerpt.split())
-        except sqlite3.Error:
-            pass  # degrade to the leading-body fallback below
-    return _leading_body_snippet(body, max_tokens)
-
-
-def _leading_body_snippet(body: str, max_tokens: int) -> str:
-    """First ``max_tokens`` words of the body, ``…``-suffixed if truncated (spec 03 §7)."""
-    words = (body or "").split()
-    if not words:
-        return ""
-    head = words[:max_tokens]
-    text = " ".join(head)
-    if len(words) > max_tokens:
-        text += " …"
-    return text
 
 
 def _render_markers(markers: tuple[str, ...]) -> str:
@@ -2455,8 +2323,8 @@ _VERIFY_CHECK_ORDER: tuple[tuple[str, str], ...] = (
 def verify_note(path: Path) -> VerifyResult:
     """Run the SC-3 convention checks on one note (00 §1.3, pure function).
 
-    This is the testable core of ``cmd_verify`` (06-testing-strategy.md asserts on
-    the returned ``violations`` codes). It performs no I/O beyond parsing the note
+    This is the testable core of ``cmd_verify`` (the test suite asserts on the
+    returned ``violations`` codes). It performs no I/O beyond parsing the note
     and computes exemption from the note's containing folder.
 
     Args:
@@ -2566,8 +2434,8 @@ def _lifecycle_folder(path: Path) -> str:
 
     ``verify`` is contractually defined for notes inside ``knowledge/``; for paths
     outside ``vault_root()``, folder classification is best-effort by parent-directory
-    name. The SC-3 procedure (``06-testing-strategy.md`` §3 step 4) requires the note
-    to be placed in a lifecycle folder, closing this gap for agent-produced captures.
+    name. The SC-3 procedure requires the note to be placed in a lifecycle folder,
+    closing this gap for agent-produced captures.
 
     Args:
         path: The note path (absolute or relative).
@@ -2598,15 +2466,16 @@ def _safe_body(path: Path) -> str:
         return ""
 
 
-# --- Argparse wiring & entry point (02-memory-cli.md §7) ---
+# --- Argparse wiring & entry point ---
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the top-level argparse parser with capture/recall/verify subparsers.
+    """Build the top-level argparse parser with capture/recall/index/eval/verify subparsers.
 
     Returns:
         The configured ``ArgumentParser``. Each subparser sets a ``func`` default
-        pointing at its handler (``cmd_capture`` / ``cmd_recall`` / ``cmd_verify``).
+        pointing at its handler (``cmd_capture`` / ``cmd_recall`` / ``cmd_index`` /
+        ``cmd_eval`` / ``cmd_verify``).
     """
     parser = argparse.ArgumentParser(
         prog="memory.py",

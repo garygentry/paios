@@ -115,6 +115,13 @@
       "verifiedAt": "2026-06-21T00:00:00Z",
       "fixedAt": "2026-06-21T00:00:00Z",
       "fixCommit": "e541163"
+    },
+    "forge-verify-impl": {
+      "status": "findings-applied",
+      "findingsFile": "specs/fts5-recall/.verification/VERIFY-impl-2026-06-22.md",
+      "findingsCount": 15,
+      "verifiedAt": "2026-06-22T00:00:00Z",
+      "fixedAt": "2026-06-22T00:00:00Z"
     }
   }
 }

@@ -111,12 +111,21 @@ def cmd_recall(args: argparse.Namespace) -> int:
 
 ```python
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
-    conn = _open_index_or_rebuild()           # spec 02 §6.1: open; on IndexError_
-                                              # corruption, delete the DB + reopen
+    try:                                      # spec 02 §6.1: open; on IndexError_
+        conn = _open_index_or_rebuild()       # corruption, delete the DB + reopen
                                               # ONCE (empty store; _refresh_index
-                                              # repopulates), then fail exit 1 if still
-                                              # broken (REQ-SCALE-01). FTS5-missing
-                                              # (IndexUnavailableError) still escapes.
+                                              # repopulates). If the open still fails
+                                              # (corruption survives the rebuild, or
+                                              # FTS5-missing IndexUnavailableError),
+                                              # print a clean "error: ..." and return
+                                              # exit 1 — matching cmd_index/cmd_eval,
+                                              # never leaking a traceback (REQ-SCALE-01).
+    except IndexUnavailableError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except IndexError_ as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     try:
         stats = _refresh_index(conn, scope)   # spec 02 §3 -> IndexStats (REQ-IDX-03)
 

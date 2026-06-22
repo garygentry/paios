@@ -66,8 +66,8 @@ semantics (REQ-RECALL-03, parity verified in spec `03` §2 + `06`).
 `cmd_recall` is rewritten to the pipeline: `_refresh_index()` → build `RecallQuery` →
 `_fts_search()` (join MATCH+manifest) → `_rank_hits()` → render (`_render_hits_human` /
 `_render_hits_json`) → `_audit()`. Exit `0` regardless of match count (REQ-RECALL-05). The
-substring `_matches_query`/`_iter_recall_notes` recall path is retired (replaced; `_iter_recall_notes`
-may be reused by the indexer's walk or removed — spec `02` §3).
+substring `_matches_query`/`_iter_recall_notes` recall path is retired and removed; the
+indexer walks the vault via `_indexable_notes()` instead — spec `02` §3.
 
 Private helpers added to the single file (names normative; grouped by owning spec doc):
 
@@ -85,11 +85,10 @@ Private helpers added to the single file (names normative; grouped by owning spe
 | `_open_index_or_rebuild()` | shared open path: `_open_index()` + one auto-rebuild on corruption | 02 §6 |
 | `_read_stats(conn, scope)` → `IndexStats` | read-only stats builder for `index --status` | 02 §6 |
 | `_print_index_status(stats)` | freshness-summary printer | 02 §6 |
-| `_fts_search(conn, q)` → `list[Hit]` | sanitized MATCH joined to manifest | 03 §4 |
+| `_fts_search(conn, q)` → `list[Hit]` | sanitized MATCH joined to manifest; the matched excerpt is projected inline via the FTS5 `snippet()` expression (`_FTS_SNIPPET_EXPR`) | 03 §4, §7 |
 | `_sanitize_match(query)` | quote tokens, neutralize FTS operators | 03 §6 |
 | `_rank_hits(hits, q)` → `list[RankedHit]` | status weight + seed decay + markers | 03 §5 |
 | `_status_weight(status)` / `_seed_age_penalty(status, created)` | ranking terms | 03 §5 |
-| `_make_snippet(...)` | FTS5 `snippet()` excerpt | 03 §7 |
 | `_detect_conflicts(ranked)` | floor + heuristic flagging | 04 §2/§3 |
 | `_body_of(hit)` | re-read note body via `parse_note(repo_root()/hit.path).body` for the conflict heuristic's durable-tier pair set (read-only) | 04 §3 |
 | `_render_hits_human(ranked, stats)` / `_render_hits_json(ranked)` | output | 03 §8 |

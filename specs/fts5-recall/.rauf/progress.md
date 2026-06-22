@@ -42,3 +42,11 @@
 - Secret floor is in BOTH forms' WHERE: `m.excluded = 0 AND (m.sensitivity IS NULL OR m.sensitivity != 'secret')`. All filter values bound params; tag delimiter bounds concatenated in SQL keeping :tag a single bound value.
 - `sqlite3.OperationalError` from MATCH caught -> return [] (backstop; sanitizer is first line of defense).
 - snippet() body col index = 3 (00 §4 DDL order: 0=path,1=title,2=tags,3=body). Snippet refinement/fallback is item 010.
+
+## Item 008 — ranking (status weight, seed decay, markers)
+- Added `_status_weight`, `_seed_age_penalty`, `_rank_hits` immediately after `_fts_search` (before `_rebuild_index`).
+- C-7 bm25 sign VERIFIED against live FTS5: `bm25()` returns negative values, lower (more negative) == more relevant; `relevance = -h.bm25` makes higher==better so most-relevant ranks first. (Probed: a body with more term occurrences gets the lower/more-negative bm25.)
+- `_rank_hits` sort key is `(-r.score, r.hit.path)` — desc score, path asc tiebreak for deterministic eval.
+- MARKER_AGED hits are scored first (so the marker is known) THEN dropped via `continue` unless `q.include_aged`; MARKER_STALE appended for `status/archived`.
+- `_seed_age_penalty` only penalizes `status == "status/seed"`; malformed/absent `created` -> (0.0,()) (conservative, never wrongly hides).
+- Conflict markers are NOT added here — `_detect_conflicts` (item 009) appends them downstream.

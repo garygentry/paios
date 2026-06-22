@@ -1566,6 +1566,112 @@ def _fts_search(conn: sqlite3.Connection, q: RecallQuery) -> list["Hit"]:
     return hits
 
 
+def _status_weight(status: str | None) -> float:
+    """Return the freshness rank multiplier for a status tag (spec 03 §5, REQ-QUAL-01).
+
+    Looks up ``STATUS_WEIGHTS`` (00 §6): stable/open=1.0, developing=0.8, seed=0.6,
+    archived=0.3. An unknown or absent status returns ``DEFAULT_STATUS_WEIGHT`` (0.6) —
+    conservative, treats it like a working-tier note.
+
+    Args:
+        status: the note's first status/* tag (00 IndexRow.status), or None.
+
+    Returns:
+        The multiplier in (0, 1]. Current notes thus outrank superseded ones, so a
+        status/archived hit never outranks the status/stable note that superseded it at
+        equal relevance (REQ-QUAL-01 / SC-5a).
+    """
+    if status is None:
+        return DEFAULT_STATUS_WEIGHT
+    return STATUS_WEIGHTS.get(status, DEFAULT_STATUS_WEIGHT)
+
+
+def _seed_age_penalty(
+    status: str | None, created: str | None
+) -> tuple[float, tuple[str, ...]]:
+    """Compute the seed-decay demotion + [aged] marker for a note (spec 03 §5, REQ-QUAL-03).
+
+    A working-tier note (``status == "status/seed"``) whose age exceeds
+    ``SEED_DECAY_DAYS`` (00 §6, default 30) is DEMOTED (a large fixed penalty) and tagged
+    ``MARKER_AGED``, so unbounded undistilled seeds stop ranking as if durable. The ranker
+    then HIDES aged hits unless ``--include-aged``. Non-seed notes and fresh seeds incur no
+    penalty and no marker.
+
+    Age = ``datetime.date.today() - date.fromisoformat(created)``. A malformed/absent
+    ``created`` yields NO penalty (treated as undated => not provably aged; conservative,
+    never wrongly hides a note).
+
+    Args:
+        status: the note's first status/* tag, or None.
+        created: frontmatter ``created`` (YYYY-MM-DD), or None.
+
+    Returns:
+        ``(penalty, markers)``: ``(0.0, ())`` for non-aged notes, or
+        ``(SEED_AGE_PENALTY, (MARKER_AGED,))`` for an aged seed.
+    """
+    if status != "status/seed" or not created:
+        return 0.0, ()
+    try:
+        age_days = (
+            datetime.date.today() - datetime.date.fromisoformat(created)
+        ).days
+    except ValueError:
+        return 0.0, ()                  # unparsable created => not provably aged
+    if age_days > SEED_DECAY_DAYS:
+        return SEED_AGE_PENALTY, (MARKER_AGED,)
+    return 0.0, ()
+
+
+def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
+    """Score, mark, filter, and sort the FTS candidate set (spec 03 §5, tech-spec §3.6).
+
+    For each Hit::
+
+        relevance        = -hit.bm25                         (higher == better)
+        weight           = _status_weight(hit.status)        (freshness, REQ-QUAL-01)
+        penalty, markers = _seed_age_penalty(hit.status, hit.created)  (retention, REQ-QUAL-03)
+        score            = relevance * weight - penalty
+        markers         += (MARKER_STALE,) if status == "status/archived"  (REQ-QUAL-01)
+
+    C-7 (bm25 sign): SQLite's ``bm25()`` returns LOWER == more relevant, so ``-bm25``
+    makes higher == better. A more-relevant hit (smaller raw bm25) thus ranks first.
+
+    Empty-query mode (``q.query`` is None): ``hit.bm25`` is 0.0 for every row (§3), so
+    relevance is uniform and ranking is BY STATUS WEIGHT ONLY (current-over-stale ordering
+    still holds).
+
+    Retention filter (REQ-QUAL-03): a hit that earned ``MARKER_AGED`` is EXCLUDED unless
+    ``q.include_aged`` is True (then kept, demoted, and shown with [aged]). Aged exclusion
+    happens AFTER scoring so the marker is known.
+
+    Sort: DESCENDING by score (most relevant first, REQ-RECALL-01). Ties broken by path
+    (ascending) for determinism.
+
+    Args:
+        hits: raw candidates from ``_fts_search`` (§3), unranked.
+        q: the RecallQuery (only ``q.include_aged`` consulted here; filters were already
+           applied in SQL).
+
+    Returns:
+        list[RankedHit], descending by score. Markers do NOT yet include conflict flags —
+        those are appended by ``_detect_conflicts`` (spec 04) downstream.
+    """
+    ranked: list[RankedHit] = []
+    for h in hits:
+        relevance = -h.bm25
+        weight = _status_weight(h.status)
+        penalty, age_markers = _seed_age_penalty(h.status, h.created)
+        score = relevance * weight - penalty
+        markers = list(age_markers)
+        if h.status == "status/archived":
+            markers.append(MARKER_STALE)
+        if MARKER_AGED in markers and not q.include_aged:
+            continue                                # hidden by default (REQ-QUAL-03)
+        ranked.append(RankedHit(hit=h, score=score, markers=tuple(markers)))
+    ranked.sort(key=lambda r: (-r.score, r.hit.path))   # desc score, then path asc
+    return ranked
+
+
 def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
     """Full rebuild: drop and recreate both tables, then index every in-scope note (REQ-IDX-02).
 

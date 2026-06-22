@@ -50,3 +50,11 @@
 - MARKER_AGED hits are scored first (so the marker is known) THEN dropped via `continue` unless `q.include_aged`; MARKER_STALE appended for `status/archived`.
 - `_seed_age_penalty` only penalizes `status == "status/seed"`; malformed/absent `created` -> (0.0,()) (conservative, never wrongly hides).
 - Conflict markers are NOT added here — `_detect_conflicts` (item 009) appends them downstream.
+
+## Item 009 — conflict detection (floor + theme-only heuristic)
+- Added `_resolve_conflict_hit`, `_is_durable_tier`, `_shared_topic`, `_body_of`, `_claim_value`, `_opposition_cue`, `_detect_conflicts` after `_rank_hits` (before `_rebuild_index`).
+- NAME COLLISION avoided: spec 04 §2.2 calls the resolver `_resolve_conflict_target(target, ranked)`, but item 002 already defined `_resolve_conflict_target(value)->str|None` (frontmatter→path). Kept item 002's function untouched; named the spec-04 resolver `_resolve_conflict_hit` instead.
+- Added `replace` to `from dataclasses import ...`; markers added via `replace(rh, markers=...)` since RankedHit is frozen.
+- Floor is tier-agnostic (any hit with conflicts-with co-returned); heuristic is durable-tier only (knowledge/notes/ + status/stable|open) AND shared theme/* AND opposing claim:/decision: line.
+- `_body_of` re-reads via parse_note read-only (try/except → ""), Hit unchanged, vault never written. Bodies cached per-index in a dict to avoid re-reading the same note across pairs.
+- `_opposition_cue` requires BOTH claim values present and slug-normalized-different (same/absent claim → no flag → near-miss guard).

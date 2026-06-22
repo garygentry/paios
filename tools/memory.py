@@ -21,7 +21,7 @@ import re
 import sqlite3          # the FTS5 engine (volatile detail, REQ-MAINT-01; 00 §1)
 import sys
 import time             # built_at timestamps, audit ts (00 §1)
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 
@@ -1670,6 +1670,161 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
         ranked.append(RankedHit(hit=h, score=score, markers=tuple(markers)))
     ranked.sort(key=lambda r: (-r.score, r.hit.path))   # desc score, then path asc
     return ranked
+
+
+# --------------------------------------------------------------------------- #
+# Conflict detection (spec 04) — deterministic floor + advisory heuristic.
+# --------------------------------------------------------------------------- #
+
+_CLAIM_LINE_RE = re.compile(r"(?im)^\s*(claim|decision)\s*:\s*(?P<value>.+?)\s*$")
+_NEG_PREFIXES = ("not-", "no-", "never-")
+
+
+def _resolve_conflict_hit(target: str, ranked: list["RankedHit"]) -> "RankedHit | None":
+    """Resolve a ``conflicts-with`` target to a hit in the current result set (spec 04 §2.2).
+
+    Deterministic, case/punctuation-insensitive via ``slug`` (L452). The target is
+    matched against each hit by, in order: ``slug(hit.title)`` then the slugged filename
+    stem of ``hit.path``. The title pass runs fully before the stem pass so a canonical
+    H1/slug match always wins. Returns the first match in result order, or ``None`` when
+    the target is not co-returned (then no pair is formed). Never raises.
+    """
+    if not target or not target.strip():
+        return None
+    want = slug(target)
+    if not want:
+        return None
+    for rh in ranked:
+        title = rh.hit.title or ""
+        if title and slug(title) == want:
+            return rh
+    for rh in ranked:
+        stem = rh.hit.path.rsplit("/", 1)[-1]
+        if stem.endswith(".md"):
+            stem = stem[:-3]
+        if slug(stem) == want:
+            return rh
+    return None
+
+
+def _is_durable_tier(hit: "Hit") -> bool:
+    """True iff the hit is durable-tier and eligible for the conflict heuristic (spec 04 §3.1).
+
+    Durable-tier == in ``knowledge/notes/`` AND status is ``status/stable`` or
+    ``status/open``. Everything else (inbox/archive/exempt folders; seed/developing/
+    archived status) is excluded to bound false positives (tech-spec §3.7).
+    """
+    return hit.path.startswith("knowledge/notes/") and hit.status in (
+        "status/stable", "status/open",
+    )
+
+
+def _shared_topic(a: "Hit", b: "Hit") -> bool:
+    """True iff two hits share a ``theme/*`` tag (spec 04 §3.2).
+
+    v1 is theme-only; the ``up:``/MOC arm is deferred (no ``up`` field on Hit/manifest).
+    """
+    themes_a = {t for t in a.theme.split(TAG_DELIM) if t.startswith("theme/")}
+    themes_b = {t for t in b.theme.split(TAG_DELIM) if t.startswith("theme/")}
+    return bool(themes_a & themes_b)
+
+
+def _body_of(hit: "Hit") -> str:
+    """Re-read a note's body read-only for the conflict heuristic (spec 04 §3.3, option ii).
+
+    The body is indexed in ``notes_fts.body`` but is not carried on ``Hit``; for the
+    bounded set of durable-tier shared-topic pairs we re-read it from disk via
+    ``parse_note(repo_root() / hit.path).body``. Read-only (REQ-SEC-03); never raises —
+    a missing/unparseable note yields ``""`` so the heuristic simply does not fire.
+    """
+    try:
+        return parse_note(repo_root() / hit.path).body or ""
+    except Exception:
+        return ""
+
+
+def _claim_value(body: str) -> "str | None":
+    """Return the slug-normalized value of the first ``claim:``/``decision:`` body line (spec 04 §3.3).
+
+    Grammar (Q-T2, v1): a line ``claim: <value>`` or ``decision: <value>`` (case-insensitive
+    key); the first such line wins. The value is slug-normalized so cosmetic differences
+    (case, punctuation, spacing) do not register as opposition. Returns ``None`` if absent.
+    """
+    m = _CLAIM_LINE_RE.search(body)
+    if not m:
+        return None
+    return slug(m.group("value")) or None
+
+
+def _opposition_cue(a_claim: "str | None", b_claim: "str | None") -> bool:
+    """True iff two notes' claim/decision values oppose (spec 04 §3.3). Both must be present.
+
+    Opposition == differing non-None slug-normalized claim values, OR one value is the
+    negation-prefixed form of the other. Cosmetic-only differences do NOT count.
+    """
+    if not a_claim or not b_claim:
+        return False
+    if a_claim == b_claim:
+        return False
+    for p in _NEG_PREFIXES:
+        if a_claim == p + b_claim or b_claim == p + a_claim:
+            return True
+    return True   # both present, slug-normalized, and differ
+
+
+def _detect_conflicts(ranked: list["RankedHit"]) -> list["RankedHit"]:
+    """Flag contradictory notes within a ranked result set (spec 04, REQ-QUAL-02, SC-5b).
+
+    Two layers run over the SAME result set, never reordering, dropping, or merging hits:
+
+      • Explicit floor (DETERMINISTIC): for every co-returned pair linked by a
+        ``conflicts-with`` wikilink (either direction), add MARKER_CONFLICT to BOTH. This
+        is the layer the eval's pass/fail relies on (REQ-EVAL-02).
+      • Heuristic (ADVISORY): among DURABLE-tier hits only, co-returned pairs sharing a
+        ``theme/*`` topic AND carrying an opposition cue get MARKER_POSSIBLE_CONFLICT on
+        BOTH. Best-effort; never a basis for eval pass/fail.
+
+    Returns a new list, same length and order, with only ``markers`` extended (frozen
+    dataclass → ``dataclasses.replace``). Existing [stale]/[aged] markers are preserved.
+    Never raises (REQ-RECALL-05 posture).
+    """
+    floor_flagged: set[int] = set()
+    for i, rh in enumerate(ranked):
+        target = rh.hit.conflicts_with
+        if not target:
+            continue
+        other = _resolve_conflict_hit(target, ranked)
+        if other is None or other is rh:        # not co-returned, or self-link → no pair
+            continue
+        floor_flagged.add(i)
+        floor_flagged.add(ranked.index(other))  # BOTH members — bidirectional effect
+
+    heuristic_flagged: set[int] = set()
+    durable = [(i, rh) for i, rh in enumerate(ranked) if _is_durable_tier(rh.hit)]
+    claims: dict[int, "str | None"] = {}
+    for x in range(len(durable)):
+        i, ra = durable[x]
+        for y in range(x + 1, len(durable)):
+            j, rb = durable[y]
+            if not _shared_topic(ra.hit, rb.hit):
+                continue
+            if i not in claims:
+                claims[i] = _claim_value(_body_of(ra.hit))
+            if j not in claims:
+                claims[j] = _claim_value(_body_of(rb.hit))
+            if _opposition_cue(claims[i], claims[j]):
+                heuristic_flagged.add(i)
+                heuristic_flagged.add(j)         # BOTH members (REQ-QUAL-02)
+
+    out: list[RankedHit] = []
+    for i, rh in enumerate(ranked):
+        new_markers: list[str] = list(rh.markers)
+        if i in floor_flagged and MARKER_CONFLICT not in new_markers:
+            new_markers.append(MARKER_CONFLICT)
+        if i in heuristic_flagged and MARKER_POSSIBLE_CONFLICT not in new_markers:
+            new_markers.append(MARKER_POSSIBLE_CONFLICT)
+        out.append(replace(rh, markers=tuple(new_markers)))
+    return out
 
 
 def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:

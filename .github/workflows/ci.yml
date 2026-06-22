@@ -24,12 +24,17 @@ jobs:
 
       # Mirrors forge.config.json typeCheckCommand (extended to the test file too).
       - name: Type-check (py_compile)
-        run: python3 -m py_compile tools/memory.py tools/test_memory.py
+        run: python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py
 
       # Mirrors forge.config.json testCommand. The suite is stdlib-only and runs
       # against a temp vault via AI_OS_REPO_ROOT, so it never touches knowledge/.
       - name: Unit tests
-        run: python3 -m unittest tools.test_memory
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
+
+      # SC-2 eval gate: the named recall eval must reach GATE: 7/7 against the
+      # shipped seed corpus, or CI fails (exit 1 on <7/7).
+      - name: Eval gate (recall 7/7)
+        run: python3 tools/memory.py eval
 
   verify-vault:
     name: SC-3 convention gate (verify lifecycle notes)

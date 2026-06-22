@@ -41,7 +41,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Required before the index layer (004) can exclude secrets and before the conflict floor (009) and the seed corpus (012/013) which carry these fields. slug-uniqueness invariant: specs/bootstrap/00-core-definitions.md §4.2.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -64,7 +66,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Index DB is derived/disposable (REQ-IDX-02). Connection-leak guard on the IndexUnavailableError path is a verified spec requirement (02 §2.2). The DDL is authoritative in 00 §4 — copy it verbatim.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -88,7 +92,10 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003", "002"],
+      "dependsOn": [
+        "003",
+        "002"
+      ],
       "notes": "Secret exclusion here is the index-time layer of the two-layer SC-3 defense (the query-time layer lands in 007). Content-hash is authoritative; stat is only a fast-path (REQ-SCALE-01).",
       "estimatedIterations": 2,
       "specReferences": [
@@ -110,7 +117,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["004"],
+      "dependsOn": [
+        "004"
+      ],
       "notes": "_open_index_or_rebuild handler ORDERING is load-bearing because IndexUnavailableError subclasses IndexError_ (00 §7) — catch/re-raise it before the corruption branch (verified spec requirement, 02 §6.1).",
       "estimatedIterations": 1,
       "specReferences": [
@@ -133,7 +142,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003"],
+      "dependsOn": [
+        "003"
+      ],
       "notes": "Audit stores hashes only — a planted-secret query must not be recoverable from the log. Best-effort: it must never break the recall/index/eval exit code.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -155,7 +166,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["004"],
+      "dependsOn": [
+        "004"
+      ],
       "notes": "C-7 drift point: confirm the bm25() ordering against the live FTS5 build when ranking lands (008). Query-layer secret filter is the second half of the SC-3 defense (index-layer is in 004).",
       "estimatedIterations": 1,
       "specReferences": [
@@ -177,7 +190,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "SEED_AGE_PENALTY (=1000.0) is large enough to dominate, demoting aged seeds below live notes. C-7: bm25() returns lower=better in SQLite — confirm whether the formula negates it.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -201,7 +216,10 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["008", "002"],
+      "dependsOn": [
+        "008",
+        "002"
+      ],
       "notes": "Heuristic is advisory and precision-risky — restricted to durable-tier pairs and gated by both a shared theme AND an opposition cue. The conflicts-with floor is what the eval's conflict criterion actually depends on. v1 is theme-only; the up: arm is deferred (no schema change).",
       "estimatedIterations": 1,
       "specReferences": [
@@ -223,7 +241,10 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["008", "009"],
+      "dependsOn": [
+        "008",
+        "009"
+      ],
       "notes": "The footer goes to stderr so --json stdout stays a clean single payload. The JSON key set is a public contract (00 §3, 03 §6.2) — do not add/rename keys.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -235,7 +256,7 @@
       "type": "feature",
       "priority": 1,
       "title": "Rewrite cmd_recall pipeline and extend the recall parser",
-      "description": "Rewrite cmd_recall in tools/memory.py to the FTS5 pipeline from spec 03 §2 and extend the recall subparser per 01 §2. Pipeline: conn = _open_index_or_rebuild() -> _refresh_index(conn, scope) (freshness before every query, REQ-IDX-03) -> build a RecallQuery from args -> _fts_search(conn, q) -> _rank_hits(hits, q) -> _detect_conflicts(ranked) -> _render_hits_human OR _render_hits_json -> _audit('recall', query, len(hits), scope). scope = INDEX_SCOPE_SOURCES if --include-sources else INDEX_SCOPE_DEFAULT. Add --json, --include-sources, --include-aged to the recall subparser while PRESERVING the existing --tag/--type/--status flags with byte-identical filter semantics (REQ-RECALL-03 parity). Exit code is ALWAYS 0 — no-match, empty query, and malformed query are all normal (REQ-RECALL-05). Retire the old substring recall path (_matches_query); _iter_recall_notes may be removed or reused by the indexer per 02 §3. Do NOT change capture/verify.",
+      "description": "Rewrite cmd_recall in tools/memory.py to the FTS5 pipeline from spec 03 §2 and extend the recall subparser per 01 §2. Pipeline: conn = _open_index_or_rebuild() -> _refresh_index(conn, scope) (freshness before every query, REQ-IDX-03) -> build a RecallQuery from args -> _fts_search(conn, q) -> _rank_hits(hits, q) -> _detect_conflicts(ranked) -> _render_hits_human OR _render_hits_json -> _audit('recall', query, len(hits), scope). scope = INDEX_SCOPE_SOURCES if --include-sources else INDEX_SCOPE_DEFAULT. Add --json, --include-sources, --include-aged to the recall subparser while PRESERVING the existing --tag/--type/--status flags with byte-identical filter semantics (REQ-RECALL-03 parity). Exit code is ALWAYS 0 — no-match, empty query, and malformed query are all normal (REQ-RECALL-05). Retire the old substring recall path (_matches_query); leave _iter_recall_notes in place — the indexer in item 004 mirrors its rglob pattern per 02 §3. Do NOT change capture/verify.",
       "acceptanceCriteria": [
         "recall runs the full pipeline (refresh->search->rank->conflicts->render->audit) and exits 0 for matches, no-match, empty, and malformed queries",
         "--tag/--type/--status keep identical filter semantics to bootstrap recall (parity); --json/--include-sources/--include-aged are accepted",
@@ -245,7 +266,12 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["005", "006", "009", "010"],
+      "dependsOn": [
+        "005",
+        "006",
+        "009",
+        "010"
+      ],
       "notes": "This is the integration item wiring the whole recall pipeline together. Parity with the existing --tag/--type/--status surface is a hard requirement (REQ-RECALL-03); the dedicated parity guard test lands in 015.",
       "estimatedIterations": 2,
       "specReferences": [
@@ -264,11 +290,13 @@
         "Notes 3 and 4 carry opposing claim: lines and reference each other via conflicts-with",
         "Note 5 shares theme/routing but makes a non-opposing claim",
         "Each of the 5 notes passes python3 tools/memory.py verify <path>",
-        "Bodies contain genuine distilled content (not lorem/placeholder) sourced from knowledge/sources/reports/"
+        "Each note body cites at least one wikilink slug present in knowledge/maps/Sources.md and contains no placeholder tokens (lorem/TODO/TBD/xxx)"
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "These notes back SC-5a (staleness) and SC-5b (conflict) and several eval criteria. Frontmatter is normative; bodies are real content. The CI verify-vault SC-3 sweep will check them.",
       "estimatedIterations": 2,
       "agentDelegation": {
@@ -295,11 +323,14 @@
         "Note 10 has created older than SEED_DECAY_DAYS (30 days) and status/seed so it qualifies as aged",
         "Note 11 carries sensitivity: secret and an obviously-fake credential token (no real secret)",
         "Notes 8 and 9 are plausible near-misses (co-tagged/off-topic) for the precision criterion",
-        "Each of the 6 notes passes python3 tools/memory.py verify <path>"
+        "Each of the 6 notes passes python3 tools/memory.py verify <path>",
+        "Note bodies contain no placeholder tokens (lorem/TODO/TBD/xxx); the distilled notes (6,7,8,9) each cite at least one wikilink slug from knowledge/maps/Sources.md (note 10 is an aged seed stub and note 11 is a planted-secret stub with a fake credential)"
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "Note 11 is the SC-3 planted secret — the token MUST be fake (e.g. a clearly-bogus AKIA.../ghp_FAKE... style string). Note 10's created date drives the [aged] retention demotion, so it must cross SEED_DECAY_DAYS.",
       "estimatedIterations": 2,
       "agentDelegation": {
@@ -320,7 +351,7 @@
       "type": "feature",
       "priority": 1,
       "title": "Implement the eval harness, dataset, and `eval` subcommand",
-      "description": "Implement the named eval set from spec 05 §2/§3 in tools/memory.py plus the dataset file tools/recall_eval.json. Author recall_eval.json with schema_version, corpus_scope (INDEX_SCOPE_DEFAULT folder list), and the 7 EVAL_CRITERIA criteria (usefulness, precision, freshness, conflict, retention, negative-memory, and the seventh per 00 §6), each with expected cases and failure cases that reference the seed notes (items 012/013) by path. Add _run_eval(dataset) -> list[CriterionResult]: open via _open_index_or_rebuild, _refresh_index against corpus_scope, run each criterion's matcher over recall results, returning a CriterionResult per criterion in EVAL_CRITERIA order. Raise EvalDatasetError (00 §7) for a malformed dataset: (i) unsupported schema_version, (ii) a criteria key set that is not exactly the seven EVAL_CRITERIA, (iii) a case with no assertion field. Add cmd_eval(args) (--json) wiring the `eval` subparser into build_parser: human output prints per-criterion PASS/FAIL and a final `GATE: n/7` line (always last); --json emits {gate, passed, total, criteria}; catches EvalDatasetError -> stderr `eval dataset error: {detail}` + exit 1; returns 0 iff all 7 pass.",
+      "description": "Implement the named eval set from spec 05 §2/§3 in tools/memory.py plus the dataset file tools/recall_eval.json. Author recall_eval.json with schema_version, corpus_scope (INDEX_SCOPE_DEFAULT folder list), and the 7 EVAL_CRITERIA criteria in order (usefulness, precision, provenance, freshness, conflict, retention, negative-memory), each with expected cases and failure cases that reference the seed notes (items 012/013) by path. Add _run_eval(dataset) -> list[CriterionResult]: open via _open_index_or_rebuild, _refresh_index against corpus_scope, run each criterion's matcher over recall results, returning a CriterionResult per criterion in EVAL_CRITERIA order. Raise EvalDatasetError (00 §7) for a malformed dataset: (i) unsupported schema_version, (ii) a criteria key set that is not exactly the seven EVAL_CRITERIA, (iii) a case with no assertion field. Add cmd_eval(args) (--json) wiring the `eval` subparser into build_parser: human output prints per-criterion PASS/FAIL and a final `GATE: n/7` line (always last); --json emits {gate, passed, total, criteria}; catches EvalDatasetError -> stderr `eval dataset error: {detail}` + exit 1; returns 0 iff all 7 pass.",
       "acceptanceCriteria": [
         "tools/recall_eval.json exists with schema_version, corpus_scope, and 7 criteria referencing real seed-note paths",
         "python3 tools/memory.py eval exits 0 with GATE: 7/7 against the seed corpus (SC-2)",
@@ -331,29 +362,46 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["011", "012", "013"],
+      "dependsOn": [
+        "011",
+        "012",
+        "013"
+      ],
       "notes": "The eval is the SC-2 Phase-2 gate. It needs the recall pipeline (011) AND the real seed corpus (012/013) present to reach 7/7. Q-T1/Q-T2 (tune weights + opposition-cue grammar against the real pair) may need a pass here.",
       "estimatedIterations": 2,
       "specReferences": [
         "specs/fts5-recall/05-eval-and-seed-corpus.md"
-      ]
+      ],
+      "agentDelegation": {
+        "recommendedConcurrency": 2,
+        "strategy": "The dataset file and the harness/CLI code can be authored in parallel against the fixed 00 §3/§7 contract (CriterionResult, EVAL_CRITERIA, EvalDatasetError); the tuning pass runs only after both land and the seed corpus (012/013) exists, since it adjusts ranking against the real notes.",
+        "subtasks": [
+          "Author tools/recall_eval.json: schema_version, corpus_scope (the INDEX_SCOPE_DEFAULT folder list), and the 7 EVAL_CRITERIA criteria in order (usefulness, precision, provenance, freshness, conflict, retention, negative-memory), each with expected cases and failure cases that reference the seed notes (items 012/013) by path, per 05 §3",
+          "Implement _run_eval(dataset) -> list[CriterionResult] (open via _open_index_or_rebuild, _refresh_index against corpus_scope, run each criterion matcher in EVAL_CRITERIA order) plus EvalDatasetError validation for the three malformed-dataset modes, and wire cmd_eval(args) / the `eval` subparser into build_parser (human PASS/FAIL + final `GATE: n/7`; --json {gate,passed,total,criteria}; exit 1 on EvalDatasetError) per 05 §2",
+          "Tuning pass (Q-T1/Q-T2): tune ranking weights and the opposition-cue grammar against the real seed pair so `eval` reaches GATE: 7/7, run after the dataset and harness land"
+        ]
+      }
     },
     {
       "id": "015",
       "type": "test",
       "priority": 1,
       "title": "Add the test_recall.py unittest suite",
-      "description": "Author tools/test_recall.py per spec 06. Define class RecallTestCase(test_memory.VaultTestCase) reusing the base temp-vault fixture and its run_cli(argv: list[str]) -> (code, stdout, stderr) helper UNCHANGED; override setUp only to also create/clean a temp .cache/fts5/ under AI_OS_REPO_ROOT. Cover, as stdlib unittest tests (no pytest, no mock): index build/refresh (idempotent on unchanged vault; content-hash detects a body change; SC-7); recall + ranking + filter parity (a --tag guard proving theme/memory != theme/memory-v2); conflict detection (the conflict pair is flagged, the non-opposing note #5 is NOT); audit (a recall appends one hashed line, no plaintext); negative-memory (the planted secret is in NEITHER the index NOR any recall/--json output; SC-3); the FTS5 availability probe; EvalDatasetError across all three malformed-dataset modes (bad schema_version, wrong criteria keys, no-assertion case) via an in-memory dict passed straight to _run_eval (never overwriting tools/recall_eval.json); a no-socket smoke asserting both `recall` AND the `eval` path open no socket; and the broken-eval-fixture gate (a valid dataset whose criterion fails -> exit 1). Decay is tested with a REAL far-past created date computed relative to datetime.date.today() (no synthetic clock). Add a discover-name guard asserting test_recall.py matches the test_*.py pattern.",
+      "description": "Author tools/test_recall.py per spec 06. Define class RecallTestCase(test_memory.VaultTestCase) reusing the base temp-vault fixture and its run_cli(argv: list[str]) -> (code, stdout, stderr) helper UNCHANGED; override setUp only to also create/clean a temp .cache/fts5/ under AI_OS_REPO_ROOT. Cover, as stdlib unittest tests (no pytest, no mock): index build/refresh (idempotent on unchanged vault; content-hash detects a body change; SC-7); recall + ranking + filter parity (a --tag guard proving theme/memory != theme/memory-v2); conflict detection (the conflict pair is flagged, the non-opposing note #5 is NOT); audit (a recall appends one hashed line, no plaintext); negative-memory (the planted secret is in NEITHER the index NOR any recall/--json output; SC-3); the FTS5 availability probe; EvalDatasetError across all three malformed-dataset modes (bad schema_version, wrong criteria keys, no-assertion case) via an in-memory dict passed straight to _run_eval (never overwriting tools/recall_eval.json); a no-socket smoke asserting both `recall` AND the `eval` path open no socket; a performance smoke (06 §5.6) that synthesizes a few-thousand-note temp vault and asserts a `recall` (including the staleness refresh) completes under a generous CI ceiling; and the broken-eval-fixture gate (a valid dataset whose criterion fails -> exit 1). Decay is tested with a REAL far-past created date computed relative to datetime.date.today() (no synthetic clock). Add a discover-name guard asserting test_recall.py matches the test_*.py pattern.",
       "acceptanceCriteria": [
         "tools/test_recall.py defines RecallTestCase(test_memory.VaultTestCase) using the inherited run_cli(argv: list[str]) and a temp .cache/fts5 under AI_OS_REPO_ROOT",
         "Tests cover index refresh, ranking, --tag parity guard, conflict (pair flagged, note #5 not), audit, negative-memory, FTS5 probe, EvalDatasetError (3 modes), no-socket on recall+eval, and the broken-eval gate",
         "Decay test uses a real far-past created date computed from datetime.date.today() (no mocked clock)",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes (runs both test_memory and test_recall)",
-        "python3 -m py_compile tools/memory.py tools/test_recall.py passes"
+        "python3 -m py_compile tools/memory.py tools/test_recall.py passes",
+        "A performance smoke synthesizes a few-thousand-note temp vault and asserts `recall` (including the staleness refresh) completes under a generous CI ceiling (< 2 s in CI; the < 500 ms local target is not a hard CI assertion, to avoid timing flakiness), per 06 §5.6 / REQ-PERF-01 / SC-6"
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["011", "014"],
+      "dependsOn": [
+        "011",
+        "014"
+      ],
       "notes": "stdlib unittest only — VaultTestCase is the bootstrap base in tools/test_memory.py (run_cli takes a list). The negative-memory and EvalDatasetError tests are the SC-3 and error-model guards. Runs before the CI flip (016).",
       "estimatedIterations": 2,
       "specReferences": [
@@ -374,7 +422,10 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["015", "014"],
+      "dependsOn": [
+        "015",
+        "014"
+      ],
       "notes": "Final integration item. The CI flip must come after the test suite (015) and eval gate (014) are green, or CI would fail referencing files that don't exist yet.",
       "estimatedIterations": 1,
       "specReferences": [

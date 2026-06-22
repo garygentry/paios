@@ -11,3 +11,10 @@
 - `_open_index` ordering is load-bearing: `except IndexUnavailableError` (close+raise, no leak) BEFORE `except sqlite3.DatabaseError` (corrupt -> IndexError_). IndexUnavailableError subclasses IndexError_ but is a separate raise, so ordering vs sqlite3 exceptions is what matters here.
 - Added `/.cache/` to repo-root .gitignore; verified `git check-ignore .cache/fts5/index.db` matches.
 - Refresh/build/index-subcommand helpers (_indexable_notes, _refresh_index, cmd_index, _open_index_or_rebuild) are NOT in scope here — they land in items 004/005.
+
+## Item 004 — index build / content-hash refresh / secret exclusion
+- Added `_indexable_notes`, `_file_sha256`, `_delimit`, `_created_str`, `_build_index_row`, `_fts_tag_text`, `_index_one`, `_count_exempt_on_disk`, `_refresh_index` after `_open_index` (before the verify section) in tools/memory.py.
+- Bound to existing helpers: `parse_note`/`ParsedNote.tags`/`.note_type`, `_first_status`, `_display_path`, `extract_h1`, `_note_sensitivity`, `_note_conflicts_with`, `vault_root`, `EXEMPT_FOLDERS`.
+- `_index_one` is the single chokepoint for notes_fts writes; DELETE-before-INSERT + the non-excluded guard make secret exclusion structurally enforced.
+- Stat fast-path keys on `(mtime, size)` exactly equal; content-hash is authoritative. Verified idempotent (refreshed=0) on unchanged vault and body-change -> refreshed=1.
+- Note: the existing `parse_note` is lenient (won't raise parse_error on mildly-malformed frontmatter), so the "unparseable skip" path triggers mainly on OSError/genuine structural failure; README skip is the reliable skip case.

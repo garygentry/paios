@@ -1079,6 +1079,286 @@ def _open_index() -> sqlite3.Connection:
     return conn
 
 
+# --- index build / content-hash refresh (spec 02 §3/§4) ---
+
+
+def _indexable_notes(scope: tuple[str, ...]) -> list[tuple[str, ParsedNote]]:
+    """Walk the in-scope vault folders and return (folder, ParsedNote) for each *.md note.
+
+    Mirrors ``_iter_recall_notes`` (per-folder ``rglob('*.md')``, sorted, with ``parse_note``
+    and per-note resilience) but adds scope selection (REQ-IDX-04), README skip (folder docs,
+    specs/bootstrap/00-core-definitions.md §1.1), and folder classification. Secret notes are
+    NOT dropped here — the secret/excluded decision is made downstream (``_build_index_row``)
+    so they are still tracked in ``manifest`` with ``excluded=1`` (REQ-IDX-05).
+
+    Args:
+        scope: The active scope tuple — ``INDEX_SCOPE_DEFAULT`` or ``INDEX_SCOPE_SOURCES``
+            (00 §6). Determines which top-level folders are walked (REQ-IDX-04).
+
+    Returns:
+        A list of ``(folder_name, ParsedNote)`` tuples in deterministic (folder,
+        sorted-path) order. ``folder_name`` is the top-level lifecycle folder.
+    """
+    results: list[tuple[str, ParsedNote]] = []
+    root = vault_root()
+    for folder in scope:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*.md")):
+            if path.name == "README.md":      # folder docs, bootstrap 00 §1.1
+                continue
+            try:
+                results.append((folder, parse_note(path)))
+            except OSError as exc:
+                results.append(
+                    (folder, ParsedNote(path=str(path), parse_error=f"unreadable: {exc}"))
+                )
+    return results
+
+
+def _file_sha256(path: Path) -> str:
+    """Return the SHA-256 hex digest of a file's raw bytes (REQ-IDX-03 freshness signal).
+
+    Hashes the file content (not the parsed note) so any byte change — frontmatter or body —
+    is detected. Read in binary in chunks so large notes do not load wholly into memory.
+
+    Args:
+        path: The note file to hash.
+
+    Returns:
+        The lowercase hex SHA-256 digest string.
+
+    Raises:
+        OSError: If the file cannot be read. Callers treat a read failure as a
+            skip-with-warning, never an abort (00 §7).
+    """
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _delimit(tags: list[str]) -> str:
+    """Return tags in the delimiter-bounded membership form ``|t1|t2|`` (00 §6, TAG_DELIM).
+
+    Used for both ``manifest.tags`` and ``manifest.theme``. The leading/trailing ``TAG_DELIM``
+    let the recall query test exact membership with ``LIKE '%|' || tag || '|%'`` so
+    ``--tag theme/memory`` matches ``theme/memory`` but NEVER ``theme/memory-v2``. An empty
+    list yields ``""`` (not ``"|"``) so the LIKE never spuriously matches.
+
+    Args:
+        tags: A list of tag strings (already de-quoted by ``parse_note``).
+
+    Returns:
+        ``""`` if empty, else ``TAG_DELIM + TAG_DELIM.join(tags) + TAG_DELIM``.
+    """
+    if not tags:
+        return ""
+    return TAG_DELIM + TAG_DELIM.join(tags) + TAG_DELIM
+
+
+def _created_str(note: ParsedNote) -> str | None:
+    """Return the frontmatter ``created`` value as a string, or None (seed-age decay, spec 03 §5).
+
+    Non-string/empty values normalize to None.
+    """
+    raw = note.frontmatter.get("created")
+    return raw if isinstance(raw, str) and raw.strip() else None
+
+
+def _build_index_row(
+    folder: str,
+    note: ParsedNote,
+    *,
+    sha256: str,
+    mtime: float,
+    size: int,
+) -> IndexRow:
+    """Build the manifest ``IndexRow`` (00 §3) for one parsed, in-scope note.
+
+    Derives every ``manifest`` column from the ``ParsedNote`` using reused helpers and the
+    00 §2 accessors. ``tags``/``theme`` are stored delimiter-bounded (00 §6) for exact
+    ``--tag`` membership. ``excluded`` is True iff the note is secret-tier (REQ-IDX-05);
+    such a row is tracked here but its body/title/tags are NEVER written to ``notes_fts``
+    (enforced by ``_index_one``). A note with absent/empty/ill-typed ``tags:`` yields
+    ``tags=""``/``theme=""``/``status=None`` via ``ParsedNote.tags``/``_first_status`` —
+    no crash, never matches ``--tag``.
+
+    Args:
+        folder: The top-level lifecycle folder from ``_indexable_notes`` (e.g. ``"notes"``).
+        note: A successfully parsed note (``parse_error is None`` — the caller filtered).
+        sha256: Precomputed content hash (``_file_sha256``).
+        mtime: ``st_mtime`` of the file (stat fast-path key).
+        size: ``st_size`` of the file (stat fast-path key).
+
+    Returns:
+        A fully-populated ``IndexRow`` (00 §3). ``path`` is repo-relative via ``_display_path``.
+    """
+    tags = note.tags
+    sensitivity = _note_sensitivity(note)
+    return IndexRow(
+        path=_display_path(note.path),
+        sha256=sha256,
+        mtime=mtime,
+        size=size,
+        folder=folder,
+        note_type=note.note_type,
+        status=_first_status(note),
+        tags=_delimit(tags),
+        theme=_delimit([t for t in tags if t.startswith("theme/")]),
+        created=_created_str(note),
+        title=extract_h1(note.body),
+        sensitivity=sensitivity,
+        conflicts_with=_note_conflicts_with(note),
+        excluded=(sensitivity == "secret"),
+    )
+
+
+def _fts_tag_text(delimited_tags: str) -> str:
+    """Convert the delimiter-bounded manifest tag form to space-joined text for the free-text
+    ``notes_fts.tags`` column (so tag words contribute to MATCH). ``"|a|b|"`` -> ``"a b"``;
+    ``""`` -> ``""``."""
+    return " ".join(t for t in delimited_tags.split(TAG_DELIM) if t)
+
+
+def _index_one(conn: sqlite3.Connection, row: IndexRow, body: str) -> None:
+    """Upsert one note: write its manifest row, and its notes_fts row UNLESS excluded.
+
+    This is the ONLY place a ``notes_fts`` row is created, so the secret-exclusion invariant
+    (REQ-IDX-05/REQ-SEC-02: secret content is never searchable) is enforced at one chokepoint.
+    The DELETE-before-INSERT on ``notes_fts`` covers the transition where a previously-open
+    note is later marked secret.
+
+    Args:
+        conn: The open index connection.
+        row: The built ``IndexRow`` (§3.3).
+        body: The note body text to index in ``notes_fts.body`` — passed separately so an
+            excluded note's body is never carried into the ``notes_fts`` INSERT.
+
+    Raises:
+        sqlite3.Error: Propagated to ``_refresh_index`` (a SQL fault is an index fault ->
+            IndexError_ at the boundary, not a per-note skip).
+    """
+    conn.execute(
+        "INSERT INTO manifest(path, sha256, mtime, size, folder, type, status, tags, theme, "
+        "created, title, sensitivity, conflicts_with, excluded) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(path) DO UPDATE SET "
+        "sha256=excluded.sha256, mtime=excluded.mtime, size=excluded.size, folder=excluded.folder, "
+        "type=excluded.type, status=excluded.status, tags=excluded.tags, theme=excluded.theme, "
+        "created=excluded.created, title=excluded.title, sensitivity=excluded.sensitivity, "
+        "conflicts_with=excluded.conflicts_with, excluded=excluded.excluded",
+        (row.path, row.sha256, row.mtime, row.size, row.folder, row.note_type, row.status,
+         row.tags, row.theme, row.created, row.title, row.sensitivity, row.conflicts_with,
+         int(row.excluded)),
+    )
+    conn.execute("DELETE FROM notes_fts WHERE path = ?", (row.path,))
+    if not row.excluded:
+        conn.execute(
+            "INSERT INTO notes_fts(path, title, tags, body) VALUES(?,?,?,?)",
+            (row.path, row.title or "", _fts_tag_text(row.tags), body),
+        )
+
+
+def _count_exempt_on_disk(scope: tuple[str, ...]) -> int:
+    """Count *.md notes under sources/maps the current scope did NOT walk (REQ-OBS-02).
+
+    Returns 0 when the exempt folders ARE in scope. Otherwise counts non-README ``*.md``
+    under each ``EXEMPT_FOLDERS`` folder for the transparency footer. Read-only; never
+    indexes them. Bounded directory walk (REQ-PERF-01, documented per-recall cost).
+    """
+    if set(EXEMPT_FOLDERS).issubset(set(scope)):
+        return 0
+    root = vault_root()
+    n = 0
+    for folder in EXEMPT_FOLDERS:
+        base = root / folder
+        if base.is_dir():
+            n += sum(1 for p in base.rglob("*.md") if p.name != "README.md")
+    return n
+
+
+def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
+    """Reconcile the index against the vault and return transparency counters (REQ-IDX-03).
+
+    Content-hash is authoritative; a stat (mtime+size) fast-path is the default-on
+    REQ-SCALE-01 optimization. Inserts/updates changed notes, deletes manifest+notes_fts
+    rows for vanished/out-of-scope files, and returns ``IndexStats`` (00 §3). Per-note
+    read/parse failures are skipped-with-stderr-warning, never raised (00 §7).
+
+    Args:
+        conn: An open index connection (from ``_open_index``).
+        scope: The requested scope — ``INDEX_SCOPE_DEFAULT`` or ``INDEX_SCOPE_SOURCES`` (00 §6).
+
+    Returns:
+        ``IndexStats`` (00 §3) for the OBS-02 footer and ``index --status``.
+
+    Raises:
+        IndexError_: A SQL-layer fault (not a per-note parse error).
+    """
+    refreshed = deleted = skipped_secret = 0
+    walked = _indexable_notes(scope)
+    on_disk: set[str] = set()
+
+    for folder, note in walked:
+        if note.parse_error is not None:
+            print(f"warning: skipping unparseable note: {note.path} "
+                  f"({note.parse_error})", file=sys.stderr)
+            continue
+        rel = _display_path(note.path)
+        on_disk.add(rel)
+        try:
+            st = Path(note.path).stat()
+        except OSError as exc:
+            print(f"warning: skipping unreadable note: {note.path} ({exc})", file=sys.stderr)
+            on_disk.discard(rel)
+            continue
+        prior = conn.execute(
+            "SELECT sha256, mtime, size FROM manifest WHERE path = ?", (rel,)
+        ).fetchone()
+        if prior is not None and prior["mtime"] == st.st_mtime and prior["size"] == st.st_size:
+            continue                                   # stat fast-path: unchanged
+        try:
+            digest = _file_sha256(Path(note.path))
+        except OSError as exc:
+            print(f"warning: skipping unreadable note: {note.path} ({exc})", file=sys.stderr)
+            on_disk.discard(rel)
+            continue
+        if prior is not None and prior["sha256"] == digest:
+            # content identical; only mtime/size drifted — refresh stat keys, no re-index
+            conn.execute("UPDATE manifest SET mtime = ?, size = ? WHERE path = ?",
+                         (st.st_mtime, st.st_size, rel))
+            continue
+        row = _build_index_row(folder, note, sha256=digest, mtime=st.st_mtime, size=st.st_size)
+        if row.excluded:
+            skipped_secret += 1
+        _index_one(conn, row, note.body)
+        refreshed += 1
+
+    # Removed (and out-of-scope pruning): manifest paths no longer on the in-scope disk set.
+    stored_paths = [r["path"] for r in conn.execute("SELECT path FROM manifest").fetchall()]
+    for rel in stored_paths:
+        if rel not in on_disk:
+            conn.execute("DELETE FROM manifest WHERE path = ?", (rel,))
+            conn.execute("DELETE FROM notes_fts WHERE path = ?", (rel,))
+            deleted += 1
+
+    _meta_set(conn, "built_at", repr(time.time()))
+    _meta_set(conn, "scope", TAG_DELIM.join(scope))
+    conn.commit()
+
+    indexed = conn.execute("SELECT COUNT(*) AS n FROM notes_fts").fetchone()["n"]
+    skipped_exempt = _count_exempt_on_disk(scope)
+    built_at = float(_meta_get(conn, "built_at") or "0.0")
+    return IndexStats(
+        indexed=indexed, refreshed=refreshed, deleted=deleted,
+        skipped_exempt=skipped_exempt, skipped_secret=skipped_secret,
+        built_at=built_at, scope=scope,
+    )
+
+
 # --- verify (SC-3, REQ-NFR-AGENT-01 — tech-spec §5.3, 00 §1.3) ---
 
 

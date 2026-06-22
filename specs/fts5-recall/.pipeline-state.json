@@ -78,6 +78,7 @@
     },
     "forge-4-backlog": {
       "status": "complete",
+      "commit": "950d60c",
       "version": 1,
       "startedAt": "2026-06-21T00:00:00Z",
       "completedAt": "2026-06-21T00:00:00Z",

@@ -126,8 +126,8 @@ resolved before forge-4 so no unspecced work is scheduled.
 - **Severity:** inconsistency
 - **Location:** `06-testing-strategy.md` §2; vs `tools/test_memory.py` (`VaultTestCase`, ~L100-137)
 - **What's wrong:** 06 §2 says `RecallTestCase` "extends the bootstrap `VaultTestCase` pattern" but declares `class RecallTestCase(unittest.TestCase)` and re-specifies `setUp`/`tearDown`/`write_note`/`run_cli` from scratch. Worse, it specifies `def run_cli(self, *argv: str)` (varargs) while the working base is `def run_cli(self, argv)` (a list) → `memory.main(argv)`. This both duplicates the temp-vault fixture and creates an interface-shape mismatch with the base it claims to extend (CHECK-S37): call sites would split between `run_cli("recall","tiers")` and the bootstrap `run_cli(["recall","tiers"])`.
-- **Suggested fix:** Declare `class RecallTestCase(test_memory.VaultTestCase)` (or move `VaultTestCase` to a shared `tools/_testutil.py` imported by both), inherit `setUp`/`tearDown`/`write_note`/`run_cli(argv: list[str])` unchanged, and override `setUp` only to also clean the temp `.cache/fts5/` (which already resolves under `AI_OS_REPO_ROOT`). This removes the varargs-vs-list divergence and guarantees fixture/interface alignment.
-- **References:** 06 §2; `test_memory.py` L100-137; 00 §5 (`_cache_dir()` honors `AI_OS_REPO_ROOT`)
+- **Suggested fix:** Declare `class RecallTestCase(test_memory.VaultTestCase)` (or move `VaultTestCase` to a shared `tools/_testutil.py` imported by both), inherit `setUp`/`tearDown`/`write_note`/`run_cli(argv: list[str])` unchanged, and override `setUp` only to also clean the temp `.cache/fts5/` (which already resolves under `PAIOS_REPO_ROOT`). This removes the varargs-vs-list divergence and guarantees fixture/interface alignment.
+- **References:** 06 §2; `test_memory.py` L100-137; 00 §5 (`_cache_dir()` honors `PAIOS_REPO_ROOT`)
 - **Checklist:** CHECK-S37, CHECK-S35
 - **Note:** Merged from two testing-verifier findings (the `run_cli` signature mismatch and the subclass-vs-reimplement observation) — they share one fix.
 

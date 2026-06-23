@@ -227,7 +227,7 @@ Defined at the top of `tools/memory.py`. The ranking/retention constants are int
 
 ## Cache & index paths
 
-Resolved via `repo_root()` (honoring `AI_OS_REPO_ROOT`), always **outside** `knowledge/` and
+Resolved via `repo_root()` (honoring `PAIOS_REPO_ROOT`), always **outside** `knowledge/` and
 gitignored:
 
 - **`.cache/fts5/index.db`** — the derived SQLite FTS5 index. Disposable; deleting it triggers

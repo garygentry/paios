@@ -56,7 +56,7 @@ produce something the check side rejects.
 | Component | What it is |
 |-----------|------------|
 | `tools/memory.py` | The capture/recall/verify CLI **and** its public Python API (`slug`, `parse_note`, `verify_note`, the data types). The only code in the feature. |
-| `tools/test_memory.py` | 48-test stdlib `unittest` suite; runs against a temp vault via the `AI_OS_REPO_ROOT` override. |
+| `tools/test_memory.py` | 48-test stdlib `unittest` suite; runs against a temp vault via the `PAIOS_REPO_ROOT` override. |
 | `knowledge/` | The vault: lifecycle folders, exempt folders, templates, and `CONVENTIONS.md`. |
 | `knowledge/CONVENTIONS.md` | The human-facing **convention contract** `verify` enforces. |
 
@@ -64,7 +64,7 @@ produce something the check side rejects.
 
 The glue has exactly one configuration knob:
 
-- **`AI_OS_REPO_ROOT`** (env var, optional) — overrides the repo root. Unset, the vault is
+- **`PAIOS_REPO_ROOT`** (env var, optional) — overrides the repo root. Unset, the vault is
   resolved script-relative to `<repo>/knowledge` (no setup). Set it to point the CLI at an
   alternate repo/vault root; the test suite uses it to target a throwaway temp vault. See
   [api-reference.md](./api-reference.md#vault-root-resolution) and the

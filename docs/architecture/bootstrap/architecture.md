@@ -33,10 +33,10 @@ This is what lets the Quick Start be "just run it."
 
 ### 2. Script-relative vault resolution, with one override
 
-`repo_root()` returns `$AI_OS_REPO_ROOT` if set, otherwise the parent of `tools/`
+`repo_root()` returns `$PAIOS_REPO_ROOT` if set, otherwise the parent of `tools/`
 (`SCRIPT_DIR.parent`). So `python3 tools/memory.py ...` finds the same `knowledge/` vault no
 matter the current working directory — the CLI is invocation-directory independent. The
-optional `AI_OS_REPO_ROOT` env var is the single seam that lets the test suite (and advanced
+optional `PAIOS_REPO_ROOT` env var is the single seam that lets the test suite (and advanced
 multi-vault use) redirect the root to a temp directory. There are no hardcoded absolute paths.
 
 ### 3. `verify` *is* the SC-3 predicate
@@ -121,7 +121,7 @@ graph TD
 ## Testing architecture
 
 `tools/test_memory.py` (48 tests, stdlib `unittest`) builds a throwaway `knowledge/` tree under
-a `tempfile.TemporaryDirectory()` and points the CLI at it via `AI_OS_REPO_ROOT` in `setUp`
+a `tempfile.TemporaryDirectory()` and points the CLI at it via `PAIOS_REPO_ROOT` in `setUp`
 (restored in `tearDown`). No test reads or writes the real vault. Coverage spans every `slug`
 vector, the parser's frontmatter cases, `capture` (including empty-slug and no-overwrite), each
 of the nine `ViolationCode`s, recall filters/matching/empty-vault, and the 0/1/2 exit-code

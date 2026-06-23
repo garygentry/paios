@@ -24,7 +24,7 @@
 - `_open_index_or_rebuild` ordering is load-bearing: `except IndexUnavailableError: raise` FIRST (subclasses IndexError_), then `except IndexError_:` unlink+reopen once.
 - `_print_index_status` omits the "(refreshed N, removed M this run)" parenthetical when refreshed==0 and deleted==0 (the --status read-only path via `_read_stats` which hardcodes 0/0).
 - `_audit` is owned by item 006 (not yet implemented); cmd_index guards the write-path audit call with `if "_audit" in globals()` so `index` works now and picks up the real audit once 006 lands.
-- Verified functionally under a temp AI_OS_REPO_ROOT: build/refresh/--status/--rebuild all print the summary; corrupt index.db auto-rebuilds once (exit 0).
+- Verified functionally under a temp PAIOS_REPO_ROOT: build/refresh/--status/--rebuild all print the summary; corrupt index.db auto-rebuilds once (exit 0).
 
 ## Item 006 — hashed-query audit log
 - Added `_normalize_query_for_hash`, `_audit`, `_rotate_audit` immediately before `_refresh_index` in tools/memory.py.

@@ -164,7 +164,7 @@ What each command does:
   retention, negative memory) and printing an `n/7` pass summary.
 
 By default the CLI resolves the vault relative to the script, so it works from any working
-directory with no setup. Set `AI_OS_REPO_ROOT=/path/to/repo` to point it at an alternate
+directory with no setup. Set `PAIOS_REPO_ROOT=/path/to/repo` to point it at an alternate
 repo/vault root (used by the test suite and for advanced multi-vault use) — see
 [specs/bootstrap/02-memory-cli.md](specs/bootstrap/02-memory-cli.md) for the resolution
 rules and full CLI reference.

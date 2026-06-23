@@ -3,7 +3,7 @@
 > Feature: `fts5-recall` · Based on PRD v1, tech-spec v1 · Forge implementation spec
 >
 > How to test fts5-recall. Mirrors the bootstrap approach (`specs/bootstrap/06-testing-strategy.md`):
-> stdlib `unittest` only, temp-vault isolation via `AI_OS_REPO_ROOT`, assert on **stable structure**
+> stdlib `unittest` only, temp-vault isolation via `PAIOS_REPO_ROOT`, assert on **stable structure**
 > (exit codes, ordering, markers, JSON keys) not prose. New tests live in `tools/test_recall.py`;
 > the eval set (`05-eval-and-seed-corpus.md`) is the acceptance plan beyond unit tests. Binds to
 > types/constants in `00-core-definitions.md`.
@@ -61,7 +61,7 @@ bootstrap fixture, `tools/test_memory.py` ~L100–137) — it does NOT re-declar
 or re-implement the fixture from scratch. (Alternatively `VaultTestCase` could be hoisted into a
 shared `tools/_testutil.py` imported by both suites; the simplest correct form is to subclass it.)
 It **inherits `setUp`/`tearDown`/`write_note`/`run_cli` unchanged** and overrides `setUp` only to
-additionally create/clean the temp `.cache/fts5/` (which already resolves under `AI_OS_REPO_ROOT`
+additionally create/clean the temp `.cache/fts5/` (which already resolves under `PAIOS_REPO_ROOT`
 via `repo_root()` → `_cache_dir()`, `00` §5):
 
 ```python
@@ -70,16 +70,16 @@ import test_memory  # reuse the bootstrap base (or move VaultTestCase → tools/
 class RecallTestCase(test_memory.VaultTestCase):
     """Temp-vault + temp-cache isolation for fts5-recall tests.
 
-    Inherits VaultTestCase: setUp makes a TemporaryDirectory, sets AI_OS_REPO_ROOT to it, and
+    Inherits VaultTestCase: setUp makes a TemporaryDirectory, sets PAIOS_REPO_ROOT to it, and
     creates knowledge/{inbox,notes,archive,sources,maps}/; tearDown restores the env and removes
-    the tree. Because repo_root() (and thus _cache_dir(), 00 §5) resolves through AI_OS_REPO_ROOT,
+    the tree. Because repo_root() (and thus _cache_dir(), 00 §5) resolves through PAIOS_REPO_ROOT,
     the index DB + audit log land in <tmp>/.cache/fts5/ — never the real repo's .cache/.
 
     The ONLY override: extend setUp to also create/clean <tmp>/.cache/fts5/ so each test starts
     from a known-empty cache.
     """
     def setUp(self) -> None:
-        super().setUp()                       # temp vault + AI_OS_REPO_ROOT (inherited)
+        super().setUp()                       # temp vault + PAIOS_REPO_ROOT (inherited)
         cache = self.root / ".cache" / "fts5"
         if cache.exists():
             shutil.rmtree(cache)

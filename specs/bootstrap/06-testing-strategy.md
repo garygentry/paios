@@ -84,7 +84,7 @@ so importing `memory` for tests is safe.
 Each test that touches the filesystem builds a **temporary vault** mirroring the real layout
 (`02-memory-cli.md`: vault root = `<repo>/knowledge`, with `inbox/`, `notes/`, `archive/`,
 `sources/`, `maps/`). The CLI resolves its repo root through `repo_root()`, which honors the
-optional **`AI_OS_REPO_ROOT`** environment override (`02-memory-cli.md` §0.3); each test sets
+optional **`PAIOS_REPO_ROOT`** environment override (`02-memory-cli.md` §0.3); each test sets
 that variable to a `tempfile.TemporaryDirectory` in `setUp` and restores it in `tearDown`, so
 `capture` / `recall` / `verify` all operate on the temp vault and **no test ever writes into
 the real `knowledge/` tree**.
@@ -105,7 +105,7 @@ class VaultTestCase(unittest.TestCase):
     """Base case: each test runs against a fresh temp vault.
 
     Builds ``<tmp>/knowledge/{inbox,notes,archive,sources,maps}`` and points the
-    CLI at it via the ``AI_OS_REPO_ROOT`` override (02-memory-cli.md §0.3), so
+    CLI at it via the ``PAIOS_REPO_ROOT`` override (02-memory-cli.md §0.3), so
     ``capture`` / ``recall`` / ``verify`` resolve the temp vault. ``write_note``
     drops a raw Markdown file into a lifecycle folder so ``verify`` has something
     to check.
@@ -118,14 +118,14 @@ class VaultTestCase(unittest.TestCase):
         for sub in VAULT_SUBDIRS:
             (self.vault / sub).mkdir(parents=True, exist_ok=True)
         # Redirect the CLI's repo/vault root at the temp dir (restored in tearDown).
-        self._prev_root = os.environ.get("AI_OS_REPO_ROOT")
-        os.environ["AI_OS_REPO_ROOT"] = str(self.root)
+        self._prev_root = os.environ.get("PAIOS_REPO_ROOT")
+        os.environ["PAIOS_REPO_ROOT"] = str(self.root)
 
     def tearDown(self) -> None:
         if self._prev_root is None:
-            os.environ.pop("AI_OS_REPO_ROOT", None)
+            os.environ.pop("PAIOS_REPO_ROOT", None)
         else:
-            os.environ["AI_OS_REPO_ROOT"] = self._prev_root
+            os.environ["PAIOS_REPO_ROOT"] = self._prev_root
         self._tmp.cleanup()  # recursively removes the temp vault
 
     def write_note(self, folder: str, filename: str, text: str) -> Path:
@@ -306,7 +306,7 @@ notes across folders, then assert on which paths appear in stdout and on the exi
 | `test_recall_walks_exempt_folders` | `recall` walks `sources/` and `maps/` too (`RECALL_FOLDERS`, `00 §6`), so a report body is findable even though `verify` exempts those folders. |
 | `test_recall_output_line_format` | A known vault note of `type: concept`, `status/seed`; assert each hit line matches `r".+  \[concept, status/seed\]"` (two-space separator, bracketed type+status). |
 | `test_recall_output_no_status_shows_question_mark` | A parseable note without a `status/*` tag; assert the output line ends `[concept, ?]` (the `?`-fallback when `_first_status` returns `None` — `02 §4`). |
-| `test_recall_output_path_is_repo_relative` | Set `AI_OS_REPO_ROOT` to the temp vault root (as in §2.2 setUp); run `recall` with a query matching one note; assert the output line's path is **repo-relative** (does not start with `/` or `~`). Exercises `_display_path` against `repo_root()` and fails loudly if `REPO_ROOT` is undefined or cached pre-override. |
+| `test_recall_output_path_is_repo_relative` | Set `PAIOS_REPO_ROOT` to the temp vault root (as in §2.2 setUp); run `recall` with a query matching one note; assert the output line's path is **repo-relative** (does not start with `/` or `~`). Exercises `_display_path` against `repo_root()` and fails loudly if `REPO_ROOT` is undefined or cached pre-override. |
 | `test_recall_no_args_lists_all` | Seed the temp vault with 2 notes in different lifecycle folders; invoke `recall` with no QUERY and no filters; assert **both** notes appear in stdout and exit 0 (full-dump behavior — `02` §4). |
 | `test_recall_empty_vault_exit_zero` | Temp vault with all lifecycle folders present but empty (no `.md` files); invoke `recall` with no args; assert exit 0 and `no matches` on stderr (empty vault is not an error — `02` §4). |
 

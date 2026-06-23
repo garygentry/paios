@@ -92,7 +92,7 @@ seed`↔`status/seed`, and `--tag` preserves today's list-membership semantics �
 ### 3.2 Derived index location & lifecycle (REQ-IDX-01/02)
 
 SQLite DB at `<repo>/.cache/fts5/index.db`, resolved via the existing `repo_root()` (so the
-`AI_OS_REPO_ROOT` test override is honored). The directory is created on demand and added to
+`PAIOS_REPO_ROOT` test override is honored). The directory is created on demand and added to
 `.gitignore` (`/.cache/`). The index is **never required in VCS** and is fully reconstructable by
 `index --rebuild` (REQ-IDX-02). It stores no authority — the vault remains the source of truth.
 **C-5 (single-user, single-host):** the index assumes a single local writer; no inter-process
@@ -334,7 +334,7 @@ conflict, retention/decay, negative-memory.
 **Depends on (reads/extends, exact signatures verified in `tools/memory.py`):**
 
 - `repo_root()`, `vault_root()` — reused for the vault walk and the `.cache/fts5/` location
-  (honors `AI_OS_REPO_ROOT`).
+  (honors `PAIOS_REPO_ROOT`).
 - `parse_note(path) -> ParsedNote` + `ParsedNote.tags`/`.note_type`, `extract_h1(body)`,
   `_normalize_status(value)`, `_first_status(note)`, `_display_path(abs_path)` — reused for
   metadata extraction, title, status normalization, path rendering.
@@ -378,7 +378,7 @@ an actionable message. The vault is **never written** (REQ-SEC-03): only `.cache
 
 ## 8. Testing Approach
 
-stdlib `unittest`, temp-vault isolation via `AI_OS_REPO_ROOT` (the `bootstrap`
+stdlib `unittest`, temp-vault isolation via `PAIOS_REPO_ROOT` (the `bootstrap`
 `VaultTestCase`/`write_note` pattern, replicated in `tools/test_recall.py`); index + audit land in
 the temp tree's `.cache/`, never the real one. Assert on stable structure (exit codes, hit
 ordering, presence of `[stale]`/`[aged]`/`⚠ conflict` markers, JSON keys), not on prose — per

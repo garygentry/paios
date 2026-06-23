@@ -204,7 +204,7 @@ yet). See [meta/security-posture.md](../../../meta/security-posture.md).
 
 ## Vault root resolution
 
-`repo_root()` returns `$AI_OS_REPO_ROOT` (resolved) if set, else `SCRIPT_DIR.parent` (the parent
+`repo_root()` returns `$PAIOS_REPO_ROOT` (resolved) if set, else `SCRIPT_DIR.parent` (the parent
 of `tools/`). `vault_root()` is `repo_root()/knowledge`; `inbox_dir()` is `vault_root()/inbox`.
 Unset, no setup is required and the CLI is invocation-directory independent. See the
 [integration guide](./guides/integration.md#pointing-the-glue-at-another-vault) for the override.

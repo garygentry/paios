@@ -27,7 +27,7 @@ jobs:
         run: python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py
 
       # Mirrors forge.config.json testCommand. The suite is stdlib-only and runs
-      # against a temp vault via AI_OS_REPO_ROOT, so it never touches knowledge/.
+      # against a temp vault via PAIOS_REPO_ROOT, so it never touches knowledge/.
       - name: Unit tests
         run: python3 -m unittest discover -s tools -p 'test_*.py'
 

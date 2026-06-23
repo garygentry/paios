@@ -12,7 +12,7 @@ performance smoke (SC-6).
 `RecallTestCase` subclasses the established bootstrap base
 `test_memory.VaultTestCase`, inheriting its temp-vault fixture and
 `run_cli(argv: list[str]) -> (code, stdout, stderr)` helper unchanged; setUp is
-overridden only to also create/clean a temp `.cache/fts5/` under AI_OS_REPO_ROOT.
+overridden only to also create/clean a temp `.cache/fts5/` under PAIOS_REPO_ROOT.
 
 Run both ways:
     python3 -m unittest discover -s tools -p 'test_*.py'   # canonical (both suites)
@@ -50,15 +50,15 @@ import test_memory  # reuse the bootstrap VaultTestCase base (06 §2)
 class RecallTestCase(test_memory.VaultTestCase):
     """Temp-vault + temp-cache isolation for fts5-recall tests (06 §2).
 
-    Inherits VaultTestCase.setUp (temp vault + AI_OS_REPO_ROOT) and
+    Inherits VaultTestCase.setUp (temp vault + PAIOS_REPO_ROOT) and
     run_cli/write_note unchanged. The ONLY override: also create/clean
     <tmp>/.cache/fts5/ so each test starts from a known-empty index + audit log.
-    Because repo_root() -> _cache_dir() resolves through AI_OS_REPO_ROOT, the
+    Because repo_root() -> _cache_dir() resolves through PAIOS_REPO_ROOT, the
     index DB and audit log land under the temp tree, never the real .cache/.
     """
 
     def setUp(self) -> None:
-        super().setUp()  # temp vault + AI_OS_REPO_ROOT (inherited, unchanged)
+        super().setUp()  # temp vault + PAIOS_REPO_ROOT (inherited, unchanged)
         cache = self.root / ".cache" / "fts5"
         if cache.exists():
             shutil.rmtree(cache)

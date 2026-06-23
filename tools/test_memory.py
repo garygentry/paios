@@ -8,7 +8,7 @@ capture/recall/verify subcommand handlers (happy + error paths), one test per
 ViolationCode (00 §6.1), the four slug() normative vectors (00 §4.1), and the
 exit-code taxonomy (00 §7).
 
-Each filesystem-touching test runs against a temp vault via the AI_OS_REPO_ROOT
+Each filesystem-touching test runs against a temp vault via the PAIOS_REPO_ROOT
 override (02 §0.3); no test writes into the real knowledge/ tree.
 
 Run both ways:
@@ -98,7 +98,7 @@ def mutate_good_note(drop=(), set_=None, body=None):
 
 
 class VaultTestCase(unittest.TestCase):
-    """Each test runs against a fresh temp vault via AI_OS_REPO_ROOT (06 §2.2)."""
+    """Each test runs against a fresh temp vault via PAIOS_REPO_ROOT (06 §2.2)."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -106,14 +106,14 @@ class VaultTestCase(unittest.TestCase):
         self.vault = self.root / "knowledge"
         for sub in VAULT_SUBDIRS:
             (self.vault / sub).mkdir(parents=True, exist_ok=True)
-        self._prev_root = os.environ.get("AI_OS_REPO_ROOT")
-        os.environ["AI_OS_REPO_ROOT"] = str(self.root)
+        self._prev_root = os.environ.get("PAIOS_REPO_ROOT")
+        os.environ["PAIOS_REPO_ROOT"] = str(self.root)
 
     def tearDown(self):
         if self._prev_root is None:
-            os.environ.pop("AI_OS_REPO_ROOT", None)
+            os.environ.pop("PAIOS_REPO_ROOT", None)
         else:
-            os.environ["AI_OS_REPO_ROOT"] = self._prev_root
+            os.environ["PAIOS_REPO_ROOT"] = self._prev_root
         self._tmp.cleanup()
 
     def write_note(self, folder, filename, text):

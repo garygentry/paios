@@ -130,7 +130,7 @@ def _assert_fts5(conn: sqlite3.Connection) -> None:
 ### 2.2 `_open_index` — open/create, create schema, guard schema_version
 
 `_open_index()` is the single entry point for obtaining a usable connection. It resolves the
-DB path via `_index_path()` (`00` §5, honoring `AI_OS_REPO_ROOT`), creates the schema from the
+DB path via `_index_path()` (`00` §5, honoring `PAIOS_REPO_ROOT`), creates the schema from the
 `00` §4 DDL if absent, probes FTS5, and enforces the `SCHEMA_VERSION` guard. A mismatch (an
 older/newer index from a prior build) triggers a **full rebuild of the schema** (drop +
 recreate) — graceful forward-compat per REQ-SCALE-01 (tech-spec §3.2: "a mismatch triggers a
@@ -141,7 +141,7 @@ def _open_index() -> sqlite3.Connection:
     """Open (creating if needed) the derived FTS5 index DB and return a ready connection.
 
     Steps:
-        1. Resolve ``_index_path()`` (00 §5 — under ``.cache/fts5/``, honoring AI_OS_REPO_ROOT;
+        1. Resolve ``_index_path()`` (00 §5 — under ``.cache/fts5/``, honoring PAIOS_REPO_ROOT;
            ``_cache_dir()`` creates the directory on demand).
         2. ``sqlite3.connect`` the file; set ``row_factory = sqlite3.Row`` for name access.
         3. ``_assert_fts5(conn)`` — fail fast if FTS5 is unavailable.
@@ -1004,7 +1004,7 @@ memory.py's existing imports). No third-party packages, no install, no network (
 
 - [ ] `_assert_fts5` raises `IndexUnavailableError` (not a bare `OperationalError`) on a build
       without FTS5; on a normal CI host it passes silently.
-- [ ] `_open_index` creates `meta`/`manifest`/`notes_fts` on a fresh DB under `AI_OS_REPO_ROOT`'s
+- [ ] `_open_index` creates `meta`/`manifest`/`notes_fts` on a fresh DB under `PAIOS_REPO_ROOT`'s
       temp tree (never the real `.cache/`); a fresh DB gets `meta.schema_version == SCHEMA_VERSION`.
 - [ ] Writing a stored `schema_version` != `SCHEMA_VERSION` then calling `_open_index` drops and
       recreates the schema (REQ-SCALE-01) — no stale-schema crash.

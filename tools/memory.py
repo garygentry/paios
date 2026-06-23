@@ -390,24 +390,24 @@ SCRIPT_DIR: Path = Path(__file__).resolve().parent     # <repo>/tools
 
 
 def repo_root() -> Path:
-    """Return the repo root: ``$AI_OS_REPO_ROOT`` if set, else script-relative.
+    """Return the repo root: ``$PAIOS_REPO_ROOT`` if set, else script-relative.
 
     Defaults to the parent of ``tools/`` (``<repo>``) so the CLI is
     invocation-directory independent (REQ-GLUE-02). The optional
-    ``AI_OS_REPO_ROOT`` environment variable overrides it (used by the test
+    ``PAIOS_REPO_ROOT`` environment variable overrides it (used by the test
     suite to target a temp vault).
 
     Returns:
         Absolute ``Path`` to the repo root.
     """
-    override = os.environ.get("AI_OS_REPO_ROOT")
+    override = os.environ.get("PAIOS_REPO_ROOT")
     return Path(override).resolve() if override else SCRIPT_DIR.parent
 
 
 def vault_root() -> Path:
     """Return the absolute path to the knowledge vault root (``<root>/knowledge``).
 
-    Resolved through ``repo_root()`` so the optional ``AI_OS_REPO_ROOT`` override
+    Resolved through ``repo_root()`` so the optional ``PAIOS_REPO_ROOT`` override
     is honored. Unset, this is ``<repo>/knowledge``.
 
     Returns:
@@ -427,7 +427,7 @@ def inbox_dir() -> Path:
 def _cache_dir() -> Path:
     """Return ``<repo>/.cache/fts5/``, creating it on demand. Outside knowledge/ (REQ-SEC-03).
 
-    Resolved via ``repo_root()`` so the ``AI_OS_REPO_ROOT`` test override is honored.
+    Resolved via ``repo_root()`` so the ``PAIOS_REPO_ROOT`` test override is honored.
     """
     d = repo_root() / ".cache" / "fts5"
     d.mkdir(parents=True, exist_ok=True)
@@ -974,7 +974,7 @@ def _drop_schema(conn: sqlite3.Connection) -> None:
 def _open_index() -> sqlite3.Connection:
     """Open (creating if needed) the derived FTS5 index DB and return a ready connection (02 §2.2).
 
-    Resolves ``_index_path()`` (00 §5, honoring AI_OS_REPO_ROOT), connects, probes FTS5, creates
+    Resolves ``_index_path()`` (00 §5, honoring PAIOS_REPO_ROOT), connects, probes FTS5, creates
     the 00 §4 schema, and enforces the ``SCHEMA_VERSION`` guard — a mismatch drops and recreates
     the schema (REQ-SCALE-01 graceful forward-compat). The caller owns closing the connection.
 

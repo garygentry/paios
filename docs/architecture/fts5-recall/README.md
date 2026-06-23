@@ -96,7 +96,7 @@ API.
 There is **no config file** and no required setup. Behavior is governed by built-in
 constants and two optional inputs:
 
-- **`AI_OS_REPO_ROOT`** (env var, optional) — overrides the repo root, and therefore both the
+- **`PAIOS_REPO_ROOT`** (env var, optional) — overrides the repo root, and therefore both the
   vault (`<root>/knowledge`) and the cache (`<root>/.cache/fts5/`). Unset, everything resolves
   script-relative. The test suite uses it to run against a throwaway temp vault.
 - **Frontmatter fields** (per note, both optional and additive) — `sensitivity:`

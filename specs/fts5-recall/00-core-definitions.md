@@ -277,7 +277,7 @@ filters `excluded`/`sensitivity` as belt-and-braces (spec `03` §6).
 ## 5. Filesystem Paths (REQ-IDX-02, REQ-SEC-03)
 
 Derived artifacts live **outside `knowledge/`**, under a gitignored cache dir. Resolved via the
-reused `repo_root()` so the `AI_OS_REPO_ROOT` test override is honored.
+reused `repo_root()` so the `PAIOS_REPO_ROOT` test override is honored.
 
 ```python
 def _cache_dir() -> Path:
@@ -388,6 +388,6 @@ caught and treated as no-results — recall never crashes (REQ-RECALL-05).
 - [ ] `sensitivity`/`conflicts-with` parse via existing `parse_note` with no parser change; a note carrying them still passes `memory.py verify`.
 - [ ] `_note_sensitivity` returns `"secret"` only for an exact `secret` value; unknown values → None (treated as `open`).
 - [ ] DDL creates `meta`, `manifest`, `notes_fts` on a fresh DB; `notes_fts` MATCH works (FTS5 present).
-- [ ] `_cache_dir()` resolves under `AI_OS_REPO_ROOT` when set (temp-vault isolation).
+- [ ] `_cache_dir()` resolves under `PAIOS_REPO_ROOT` when set (temp-vault isolation).
 - [ ] All constants importable; `STATUS_WEIGHTS` covers every status in `STATUS_TAGS`.
 - [ ] Exit-code table matches §7; new exceptions map to exit 1, never traceback.

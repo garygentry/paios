@@ -203,7 +203,7 @@ graph TD
 ## Testing architecture
 
 `tools/test_recall.py` (a stdlib `unittest` suite) builds throwaway vaults and caches under a
-`tempfile.TemporaryDirectory()`, pointing the CLI at them via `AI_OS_REPO_ROOT` so no test
+`tempfile.TemporaryDirectory()`, pointing the CLI at them via `PAIOS_REPO_ROOT` so no test
 touches the real `knowledge/` or `.cache/`. It covers freshness (stat/hash paths, deletion
 pruning), the secret filter (both layers), ranking and the seed-decay hide, conflict floor and
 heuristic, query sanitizing, the `--json` projection, and the `index`/`eval` exit codes. The

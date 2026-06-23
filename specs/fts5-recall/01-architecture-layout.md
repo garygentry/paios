@@ -100,7 +100,7 @@ Private helpers added to the single file (names normative; grouped by owning spe
 - **Index DB:** `.cache/fts5/index.db` (schema `00` §4). Fully rebuildable (`index --rebuild`);
   never required in VCS; carries no authority.
 - **Audit log:** `.cache/fts5/audit.log` (JSONL; `00` §3). Bounded by rotation (`00` §6).
-- Both resolved via `_cache_dir()` (`00` §5) → honors `AI_OS_REPO_ROOT` for test isolation.
+- Both resolved via `_cache_dir()` (`00` §5) → honors `PAIOS_REPO_ROOT` for test isolation.
 - **C-5 (single-user):** a single local writer is assumed; no inter-process locking. A crash
   mid-refresh is recoverable via `--rebuild` (the index is disposable). (tech-spec §3.2)
 

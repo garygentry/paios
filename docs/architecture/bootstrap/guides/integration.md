@@ -35,17 +35,17 @@ The vault is resolved relative to the script, so the current working directory d
 
 ## Pointing the glue at another vault
 
-By default the vault is `<repo>/knowledge`. Set **`AI_OS_REPO_ROOT`** to redirect the repo root
+By default the vault is `<repo>/knowledge`. Set **`PAIOS_REPO_ROOT`** to redirect the repo root
 (and therefore the vault) somewhere else — the test suite uses this to run against a throwaway
 temp vault so it never touches the real `knowledge/` tree:
 
 ```bash
 # Run capture/recall/verify against a scratch vault
-export AI_OS_REPO_ROOT=/tmp/scratch-vault
-mkdir -p "$AI_OS_REPO_ROOT/knowledge/inbox"
+export PAIOS_REPO_ROOT=/tmp/scratch-vault
+mkdir -p "$PAIOS_REPO_ROOT/knowledge/inbox"
 python3 tools/memory.py capture --type capture --title "Scratch" "isolated from the real vault"
 python3 tools/memory.py recall "scratch"
-unset AI_OS_REPO_ROOT
+unset PAIOS_REPO_ROOT
 ```
 
 This is the only configuration knob. The resolution rules live in

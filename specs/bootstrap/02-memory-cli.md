@@ -107,7 +107,7 @@ regardless of the caller's current working directory (`python3 tools/memory.py �
 repo root, or an absolute path from anywhere). The script lives at `<repo>/tools/memory.py`;
 the default vault is `<repo>/knowledge` (per `01-architecture-layout.md` §1).
 
-An **optional** environment override, `AI_OS_REPO_ROOT`, redirects the repo root (and thus
+An **optional** environment override, `PAIOS_REPO_ROOT`, redirects the repo root (and thus
 the vault) elsewhere. The override is what lets the test suite point the CLI at a throwaway
 temp vault (`06-testing-strategy.md` §2.2) without touching the real `knowledge/` tree, and
 lets an advanced user run the glue against an alternate vault. It is **optional** — unset, the
@@ -121,24 +121,24 @@ SCRIPT_DIR: Path = Path(__file__).resolve().parent     # <repo>/tools
 
 
 def repo_root() -> Path:
-    """Return the repo root: ``$AI_OS_REPO_ROOT`` if set, else script-relative.
+    """Return the repo root: ``$PAIOS_REPO_ROOT`` if set, else script-relative.
 
     Defaults to the parent of ``tools/`` (``<repo>``) so the CLI is
     invocation-directory independent (REQ-GLUE-02). The optional
-    ``AI_OS_REPO_ROOT`` environment variable overrides it (used by the test
+    ``PAIOS_REPO_ROOT`` environment variable overrides it (used by the test
     suite to target a temp vault, 06-testing-strategy.md §2.2).
 
     Returns:
         Absolute ``Path`` to the repo root.
     """
-    override = os.environ.get("AI_OS_REPO_ROOT")
+    override = os.environ.get("PAIOS_REPO_ROOT")
     return Path(override).resolve() if override else SCRIPT_DIR.parent
 
 
 def vault_root() -> Path:
     """Return the absolute path to the knowledge vault root (``<root>/knowledge``).
 
-    Resolved through ``repo_root()`` so the optional ``AI_OS_REPO_ROOT`` override
+    Resolved through ``repo_root()`` so the optional ``PAIOS_REPO_ROOT`` override
     is honored. Unset, this is ``<repo>/knowledge``.
 
     Returns:
@@ -153,7 +153,7 @@ def inbox_dir() -> Path:
 ```
 
 Every subcommand resolves paths through these functions (never a cached module-level
-`VAULT_ROOT`/`INBOX_DIR` constant), so a test that sets `AI_OS_REPO_ROOT` in `setUp` redirects
+`VAULT_ROOT`/`INBOX_DIR` constant), so a test that sets `PAIOS_REPO_ROOT` in `setUp` redirects
 `capture`, `recall`, and `verify` alike.
 
 The smoke run for **SC-4** (documented in `tools/` usage and `06-testing-strategy.md`):

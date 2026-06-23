@@ -31,11 +31,11 @@ Check results: 16 pass, 1 fail (CHECK-I20), 1 n/a (CHECK-I10 — single stdlib m
 - **References:** `meta/integration.md` (§1–§4 headings); `specs/bootstrap/05-meta-foundation-roadmap.md §7`; backlog items 015, 019, 021
 - **Checklist:** CHECK-I05, CHECK-I07
 
-### V-003: `AI_OS_REPO_ROOT` override not documented in any user-facing doc
+### V-003: `PAIOS_REPO_ROOT` override not documented in any user-facing doc
 - **Severity:** gap
 - **Location:** `README.md` ("Run the glue (no install)" section) and `AGENTS.md` ("How to capture / verify (the glue)" section); also absent from `meta/integration.md`
-- **Issue:** The CLI supports an optional `AI_OS_REPO_ROOT` env override that redirects the repo/vault root (`tools/memory.py` `repo_root()` L151–163; spec `02-memory-cli.md §0.3`) — the only user-facing configuration knob the glue exposes. A repo-wide grep for `AI_OS_REPO_ROOT` across `README.md AGENTS.md CLAUDE.md meta/ knowledge/CONVENTIONS.md architecture/ roadmap/` returns **zero hits**; it's documented only in the `memory.py` source docstring and the forge artifact `specs/bootstrap/02-memory-cli.md` (under `specs/`, not where a user operating the running system looks). CHECK-I20 requires config options documented "where a user would look."
-- **Suggested fix:** Add a 1–2 sentence note to `README.md`'s "Run the glue (no install)" section (and optionally `AGENTS.md`'s glue section): the vault defaults to script-relative (`<repo>/knowledge`, no setup), and `AI_OS_REPO_ROOT=/path/to/repo` redirects the repo/vault root (used by the test suite / alternate vaults). Summarize-and-link to `specs/bootstrap/02-memory-cli.md §0.3` as the canonical home rather than restating the resolution algorithm (preserve "one authoritative home" — REQ-MAINT-01). Do not redefine resolution; keep no-setup default (REQ-GLUE-02) explicit.
+- **Issue:** The CLI supports an optional `PAIOS_REPO_ROOT` env override that redirects the repo/vault root (`tools/memory.py` `repo_root()` L151–163; spec `02-memory-cli.md §0.3`) — the only user-facing configuration knob the glue exposes. A repo-wide grep for `PAIOS_REPO_ROOT` across `README.md AGENTS.md CLAUDE.md meta/ knowledge/CONVENTIONS.md architecture/ roadmap/` returns **zero hits**; it's documented only in the `memory.py` source docstring and the forge artifact `specs/bootstrap/02-memory-cli.md` (under `specs/`, not where a user operating the running system looks). CHECK-I20 requires config options documented "where a user would look."
+- **Suggested fix:** Add a 1–2 sentence note to `README.md`'s "Run the glue (no install)" section (and optionally `AGENTS.md`'s glue section): the vault defaults to script-relative (`<repo>/knowledge`, no setup), and `PAIOS_REPO_ROOT=/path/to/repo` redirects the repo/vault root (used by the test suite / alternate vaults). Summarize-and-link to `specs/bootstrap/02-memory-cli.md §0.3` as the canonical home rather than restating the resolution algorithm (preserve "one authoritative home" — REQ-MAINT-01). Do not redefine resolution; keep no-setup default (REQ-GLUE-02) explicit.
 - **References:** `tools/memory.py` L151–163 (`repo_root()`); `specs/bootstrap/02-memory-cli.md §0.3`; `PRD.md` REQ-GLUE-02; `meta/integration.md` (already documents REQ-INT-03 precedence correctly)
 - **Checklist:** CHECK-I20
 
@@ -60,11 +60,11 @@ None — all three fixes are mechanical/additive doc edits within the **authored
 - **Action:** Apply §7.1→§1, §7.2→§2, §7.3→§3, §7.4→§4 to every authored cross-reference to `meta/integration.md`; rewrite the bare `§7` in `AGENTS.md` L90 to `§3–§4` (or drop the section number). Concrete edits: `meta/security-posture.md` L97; `AGENTS.md` L90; `roadmap/roadmap.md` L124, L202, L204, L211, L214. Confirm each target heading in `meta/integration.md` after editing.
 - **Depends on:** none
 
-#### Step 3: Document the `AI_OS_REPO_ROOT` override in user-facing docs
+#### Step 3: Document the `PAIOS_REPO_ROOT` override in user-facing docs
 - **Files:** `README.md` (required); `AGENTS.md` (optional, agent audience)
 - **Addresses:** V-003
 - **Checklist:** CHECK-I20
-- **Action:** In `README.md` under "Run the glue (no install)", add a 1–2 sentence note: vault defaults to script-relative (`<repo>/knowledge`, no setup); optional `AI_OS_REPO_ROOT` env var redirects the repo/vault root for tests or alternate vaults. Summarize-and-link to `specs/bootstrap/02-memory-cli.md §0.3` as canonical home (do not restate the algorithm). Optionally mirror the one-liner in `AGENTS.md`'s glue section.
+- **Action:** In `README.md` under "Run the glue (no install)", add a 1–2 sentence note: vault defaults to script-relative (`<repo>/knowledge`, no setup); optional `PAIOS_REPO_ROOT` env var redirects the repo/vault root for tests or alternate vaults. Summarize-and-link to `specs/bootstrap/02-memory-cli.md §0.3` as canonical home (do not restate the algorithm). Optionally mirror the one-liner in `AGENTS.md`'s glue section.
 - **Depends on:** none
 
 #### Step 4: Regression sweep for any remaining spec-scheme anchors in the authored tree
@@ -78,5 +78,5 @@ None — all three fixes are mechanical/additive doc edits within the **authored
 
 - Step 1: [APPLIED] 2026-06-13 — Remapped `meta/security-posture.md` §5.x → authored §2 (negative-memory floor) / §3 (threat model). Edits: meta/spec-addendum.md (§5.2→§3), meta/integration.md (§5.2 item 6→§3 item 6), roadmap/roadmap.md L20/L115/L230 (§5.2→§3), L57/L73/L99/L124 (bare §5→§2, negative-memory referent). Targets verified against security-posture headings (§1 tiers, §2 negative-memory, §3 threat model, §4 summary).
 - Step 2: [APPLIED] 2026-06-13 — Remapped `meta/integration.md` §7.x → authored §1–§4. Edits: meta/security-posture.md L97 (§7.4→§4), AGENTS.md L90 (bare §7→§3–§4), roadmap/roadmap.md L124 (§7.1→§1), L202 (§7.2→§2), L204/L211 (§7.3→§3), L214 (§7.2/§7.3→§2/§3). Verified against integration headings (§1 seam, §2 future-path, §3 precedence, §4 approval).
-- Step 3: [APPLIED] 2026-06-13 — Documented `AI_OS_REPO_ROOT` override in README.md "Run the glue (no install)" section (script-relative default = no setup; env var redirects vault root; summarize-and-link to 02-memory-cli.md §0.3 as canonical home). AGENTS.md mirror skipped as optional.
+- Step 3: [APPLIED] 2026-06-13 — Documented `PAIOS_REPO_ROOT` override in README.md "Run the glue (no install)" section (script-relative default = no setup; env var redirects vault root; summarize-and-link to 02-memory-cli.md §0.3 as canonical home). AGENTS.md mirror skipped as optional.
 - Step 4: [APPLIED] 2026-06-13 — Regression sweep clean: `grep -rnE "security-posture\.md.*§5|integration\.md.*§7"` over authored tree returns zero hits. Legitimate `core-definitions §5` refs (1-memory.md L87/L124) preserved (point at 00-core-definitions.md, not authored docs). Re-verify: py_compile OK, 48/48 tests pass (no code touched — docs-only fixes).

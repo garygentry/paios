@@ -149,15 +149,15 @@ regression net that keeps a tuning change from silently degrading recall quality
 ## Pointing the engine at another vault
 
 By default the vault is `<repo>/knowledge` and the cache is `<repo>/.cache/fts5/`. Set
-**`AI_OS_REPO_ROOT`** to redirect the repo root (and therefore both), exactly as the test suite
+**`PAIOS_REPO_ROOT`** to redirect the repo root (and therefore both), exactly as the test suite
 does to run against a throwaway temp vault:
 
 ```bash
-export AI_OS_REPO_ROOT=/tmp/scratch-vault
-mkdir -p "$AI_OS_REPO_ROOT/knowledge/notes"
+export PAIOS_REPO_ROOT=/tmp/scratch-vault
+mkdir -p "$PAIOS_REPO_ROOT/knowledge/notes"
 python3 tools/memory.py capture --type concept --title "Scratch note" "isolated content"
 python3 tools/memory.py recall "scratch"     # builds /tmp/scratch-vault/.cache/fts5/index.db
-unset AI_OS_REPO_ROOT
+unset PAIOS_REPO_ROOT
 ```
 
 This is the only environment knob, and there are no hardcoded absolute paths.

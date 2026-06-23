@@ -21,7 +21,7 @@
 ## 1. Directory Tree (full)
 
 ```
-ai-os/
+paios/
 ├── tools/
 │   ├── memory.py            # EXTENDED — new index/eval subcommands; recall re-pointed at FTS5;
 │   │                        #   new index/manifest/ranking/snippet/conflict/audit/eval helpers

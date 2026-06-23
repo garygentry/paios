@@ -24,7 +24,7 @@ it in. The seams (verified against `~/.claude`):
   `find-skills`. These are **referenced, not absorbed** — they remain reusable global
   capabilities; the repo does not vendor copies of them.
 - **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
-  direction:** the ai-os repo is *consumed by* feature-forge — the pipeline operates on this
+  direction:** the paios repo is *consumed by* feature-forge — the pipeline operates on this
   repo's `specs/` tree. Data flows **INTO** forge, not out of it. There is no import
   dependency from the repo onto forge; the seam is documented only for clarity.
 - **`graphify`** can write into an Obsidian vault (`--obsidian`) and serve a graph over MCP
@@ -73,7 +73,7 @@ hold in the meantime.
 When behavior differs between repo conventions, `AGENTS.md`, `CLAUDE.md`, the global Claude
 Code config, skills/plugins, and future MCP servers, these rules decide which source wins:
 
-1. **Repo-local conventions govern this repository's substrate and artifacts.** Within ai-os,
+1. **Repo-local conventions govern this repository's substrate and artifacts.** Within paios,
    [`knowledge/CONVENTIONS.md`](../knowledge/CONVENTIONS.md) and `AGENTS.md` are
    authoritative for how notes, frontmatter, folders, and artifacts are shaped. The repo-local
    `CLAUDE.md` is a redirect stub to `AGENTS.md` and defines no rule of its own.

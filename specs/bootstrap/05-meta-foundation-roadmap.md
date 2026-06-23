@@ -137,7 +137,7 @@ map `01-architecture-layout.md` §2.1). The **human entry point** — distinct f
    `roadmap/` (the phased plan), `specs/` (forge pipeline artifacts). Mirror
    `01-architecture-layout.md` §1.
 3. **Open as an Obsidian vault.** State that the repo root is an Obsidian vault: open the
-   `ai-os/` folder in Obsidian; `[[wikilinks]]` and Markdown render natively; `.obsidian/`
+   `paios/` folder in Obsidian; `[[wikilinks]]` and Markdown render natively; `.obsidian/`
    is gitignored. Reading/UX is expected on Windows desktop; authoring/hosting on the Linux
    host (REQ-PORT-01). Note `assets/` holds attachments.
 4. **Run the glue (one command).** The minimal end-to-end proof:
@@ -318,7 +318,7 @@ by convention; it does **not** copy them in:
   `playwright-cli`, `starlight-docs`, and the symlinked `feature-forge`, `rauf`,
   `find-skills`. Referenced, not absorbed.
 - **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
-  direction:** the ai-os repo is *consumed by* feature-forge (the pipeline operates on
+  direction:** the paios repo is *consumed by* feature-forge (the pipeline operates on
   `specs/`) — data flows **INTO** forge, not out. No import risk; documented for clarity.
 - **`graphify`**: can write into an Obsidian vault (`--obsidian`) and serve a graph over MCP
   (`--mcp`). Cited in the storage/retrieval **build plan** (`04`) as an existing tool to
@@ -345,7 +345,7 @@ conflict handling** (carried into §7.3).
 State which source wins when behavior differs between repo conventions, `AGENTS.md`,
 `CLAUDE.md`, global Claude Code config, skills/plugins, and future MCP servers:
 
-- **Repo-local conventions govern this repository's substrate and artifacts.** Within ai-os,
+- **Repo-local conventions govern this repository's substrate and artifacts.** Within paios,
   `knowledge/CONVENTIONS.md` / `AGENTS.md` are authoritative.
 - **`~/.claude` provides reusable agent capabilities and global defaults** (skills, plugins,
   global `CLAUDE.md`) — it does not override repo-local conventions for this repo.

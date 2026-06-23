@@ -24,7 +24,7 @@ Failures correspond to V-001..V-005. V-006 is a quality improvement (not a check
 SC-1's per-pillar discipline (chosen approach + ≥1 rejected alternative + ≥1 citation) is
 structurally guaranteed by the §3.3 fixed template — deferring the actual prose to forge-3 is
 correct, not a gap; glue minimality (C-6) respected; constraints C-1..C-7 honored at the spec
-level; integration data-flow direction (feature-forge consumes ai-os) correct and verified;
+level; integration data-flow direction (feature-forge consumes paios) correct and verified;
 research reports untracked in git, `tools/` not yet created, and freshly-added forge.config.json
 are all expected at this stage and are non-issues.
 

@@ -41,7 +41,7 @@ open, the resolving open-question ID (OQ-n) is noted.
 ### 2.1 Target repository layout (REQ-SCAF-01, OQ-3)
 
 ```
-ai-os/
+paios/
 ├── README.md                       # human entry point (updated)
 ├── AGENTS.md                       # CANONICAL agent/convention entry (REQ-SCAF-03)
 ├── CLAUDE.md                       # 2-line stub → "read AGENTS.md"
@@ -530,7 +530,7 @@ Documented in `meta/integration.md`. The seams (verified from `~/.claude`):
   `starlight-docs`, and symlinks `feature-forge`, `rauf`, `find-skills`). The repo *references*
   these by convention; it does not copy them in.
 - **`feature-forge`** is a symlink to `<workspace>/feature-forge`. **Data-flow
-  direction:** the ai-os repo is *consumed by* feature-forge (the pipeline operates on
+  direction:** the paios repo is *consumed by* feature-forge (the pipeline operates on
   `specs/`), not vice-versa. No import risk; documented for clarity.
 - **`graphify`** (trigger `/graphify`): can write into an Obsidian vault (`--obsidian`) and serve
   the graph over MCP (`--mcp`). Cited in the §3.7 storage/retrieval build plan as an existing tool

@@ -47,7 +47,7 @@ These are *summaries*; the full, authoritative rules live in
 
 ## Stable paths
 
-The paths below are the **stable, agent-bindable public contract** of the ai-os layout
+The paths below are the **stable, agent-bindable public contract** of the paios layout
 (`specs/bootstrap/01-architecture-layout.md` §3). All other paths under `knowledge/`,
 `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice.
 

@@ -63,7 +63,7 @@ Post-dedup: arch V-121+V-122 and cross-ref V-141 and integration V-192 all flagg
 - **Severity:** improvement
 - **Location:** `01-architecture-layout.md` (whole doc — no "Public API" / "exports vs. internal" section or statement)
 - **Issue:** CHECK-S32 requires each implementation spec to have a clear "public API" section defining what is exported/stable vs. internal. `02-memory-cli.md` §0.2 marks internal helpers vs. the public subcommand surface; `00-core-definitions.md` §8 has an "authoritative home" table; `tech-spec.md` §2.2 names the two public contracts. `01` §3 "Stable paths" table is effectively the layout's public surface, and §1 "Infrastructure zones left in place" names internal zones — but neither section explicitly labels itself as "stable, agent-bindable contract" vs. "internal, may change."
-- **Suggested fix:** Add one or two sentences to `01-architecture-layout.md` §3 framing the Stable-paths table as the layout's public contract: "The paths in this table are the stable, agent-bindable surface of the ai-os layout. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice — see tech-spec §2.2 for the two overarching public contracts." This makes the exported-vs-internal boundary explicit.
+- **Suggested fix:** Add one or two sentences to `01-architecture-layout.md` §3 framing the Stable-paths table as the layout's public contract: "The paths in this table are the stable, agent-bindable surface of the paios layout. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice — see tech-spec §2.2 for the two overarching public contracts." This makes the exported-vs-internal boundary explicit.
 - **References:** `01-architecture-layout.md` §1, §3; `tech-spec.md` §2.2; `02-memory-cli.md` §0.2; `00-core-definitions.md` §8
 - **Checklist:** CHECK-S32
 
@@ -156,7 +156,7 @@ Apply in order; Steps 1–5 are independent and can be applied in any sequence o
 - **Files:** `specs/bootstrap/01-architecture-layout.md`
 - **Addresses:** V-003
 - **Checklist:** CHECK-S32
-- **Action:** At the start (or end) of §3 "Stable paths", add: "The paths in this table are the stable, agent-bindable surface of the ai-os layout — see tech-spec §2.2 for the two overarching public contracts. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice."
+- **Action:** At the start (or end) of §3 "Stable paths", add: "The paths in this table are the stable, agent-bindable surface of the paios layout — see tech-spec §2.2 for the two overarching public contracts. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice."
 - **Depends on:** none
 - **Rationale:** One-sentence clarification; makes the exported-vs-internal boundary explicit.
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "project": "ai-os — bootstrap",
+  "project": "paios — bootstrap",
   "description": "Stage-0 bootstrap of paios: reorganize the repo from a numbered-folder layout into a substrate layout (architecture/, knowledge/, tools/, meta/, roadmap/), author the opinionated architecture definition + memory-layer conventions, ship one stdlib-only capture/recall/verify glue script with tests, and write the meta foundation + phased roadmap. Built foundation-first per the forge implementation specs (specs/bootstrap/00–06). Each item runs in a fresh loop context and is self-contained.",
   "items": [
     {

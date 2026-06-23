@@ -1,6 +1,6 @@
 # Bootstrap
 
-The **bootstrap** feature establishes the foundation of the AI-OS: a versioned
+The **bootstrap** feature establishes the foundation of paios: a versioned
 **knowledge substrate** (the `knowledge/` vault and its convention contract), the
 **architecture and governance docs** that describe the system being built, and a single
 piece of **running glue** — `tools/memory.py` — that proves the memory conventions work

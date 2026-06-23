@@ -31,7 +31,7 @@ knowledge substrate* (`knowledge/`), *running glue* (`tools/`), and *meta* (`met
 `specs/` kept for forge. Full target tree:
 
 ```
-ai-os/
+paios/
 ├── README.md                       # human entry point (rewritten)
 ├── AGENTS.md                       # CANONICAL agent/convention entry (REQ-SCAF-03)
 ├── CLAUDE.md                       # 2-line stub → "read AGENTS.md"
@@ -171,7 +171,7 @@ others link).
 in `AGENTS.md` — read it first." It only redirects; it defines no rule. (Distinct from the
 global `~/.claude/CLAUDE.md`, which is unaffected — see `meta/integration.md`.)
 
-**Stable paths** an agent may rely on (REQ-SCAF-02, REQ-NFR-AGENT-01). The paths in this table are the **stable, agent-bindable public contract** of the ai-os layout — see tech-spec §2.2 for the two overarching public contracts. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice:
+**Stable paths** an agent may rely on (REQ-SCAF-02, REQ-NFR-AGENT-01). The paths in this table are the **stable, agent-bindable public contract** of the paios layout — see tech-spec §2.2 for the two overarching public contracts. All other paths under `knowledge/`, `meta/`, `tools/`, and `roadmap/` are internal and may be reorganized without notice:
 
 | Concern | Stable path |
 |---------|-------------|

@@ -10,7 +10,8 @@ This is the **paios substrate** — the canonical, version-controlled home of a
 Personal AI OS: its opinionated definition, its knowledge substrate, and its minimal
 running glue. The repo splits by concern: `architecture/` (what the system *is*),
 `knowledge/` (the memory substrate / Obsidian vault), `tools/` (the running glue), and
-`meta/` (boundary, posture, checks). See [`README.md`](README.md) for the human tour and
+`meta/` (boundary, posture, checks). See [`README.md`](README.md) for the human tour,
+[`QUICKSTART.md`](QUICKSTART.md) for install + first-run, and
 [`architecture/overview.md`](architecture/overview.md) for the system definition.
 
 ## Read-first contract for agents

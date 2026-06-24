@@ -13,8 +13,9 @@ Read these two documents first — they are the contract everything else depends
 - [knowledge/CONVENTIONS.md](knowledge/CONVENTIONS.md) — the full memory-layer authoring
   rules (frontmatter schema, tag taxonomy, folder↔status invariant, file-as-identity).
 
-The [architecture overview](architecture/overview.md) explains what the system is and why,
-and [meta/glossary.md](meta/glossary.md) defines the domain vocabulary.
+New to the repo? [QUICKSTART.md](QUICKSTART.md) gets you from a clone to your first
+captured note. The [architecture overview](architecture/overview.md) explains what the
+system is and why, and [meta/glossary.md](meta/glossary.md) defines the domain vocabulary.
 
 ## Approval boundaries
 

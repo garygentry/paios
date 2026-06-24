@@ -1,9 +1,9 @@
 # paios — Personal AI OS
 
-A durable, version-controlled home for one person's knowledge and the agentic harness
-that operates over it. paios is a **personal operating substrate**: a plain-text memory
-vault, a small set of authoring conventions, and the minimal glue that proves those
-conventions work end to end.
+**A durable, plain-text home for your knowledge — one you capture into and recall from on
+demand, and that AI agents can operate over.** Notes live as Markdown files in a version-
+controlled vault, so your memory outlives any single chat session. Capture a thought in
+seconds; find it again later, ranked and with its source intact.
 
 > [!WARNING]
 > **Early, experimental architecture.** This repo is at **stage 0 — bootstrap**: an
@@ -15,35 +15,64 @@ conventions work end to end.
 
 ---
 
-## What paios is — and is not
+## Quickstart
 
-paios is defined as much by what it deliberately *is not* as by what it is. Three
-comparators fix the boundary:
+No install step — `tools/memory.py` is **stdlib-only Python 3**: no `pip`, no virtualenv,
+no dependencies.
 
-| Compared to… | paios **is** | paios **is not** |
-|--------------|---------------|-------------------|
-| A **chatbot** | A versioned substrate with durable, cross-session memory — notes live in a plain-text vault and survive any single conversation. | A turn-by-turn product where a "session" owns the state. The vault owns the state; conversations are transient operators over it. |
-| An **agent framework** | A personal operating substrate that *uses* agents and coding-agent harnesses to act over your data. It integrates existing harnesses rather than reimplementing them. | A library *for building* general-purpose agents. It ships no agent-authoring API. |
-| A **traditional OS** | OS-*analogous* in its decomposition — memory ≈ brain, storage/retrieval ≈ filesystem, orchestration ≈ kernel, model routing ≈ CPU/scheduler, MCP tools ≈ the syscall layer. | A literal operating system. The OS framing is an analogy that structures the design, not an implementation claim. |
+```bash
+git clone https://github.com/garygentry/paios.git && cd paios
 
-### Why it's "OS-like"
+# Capture your first note (lands in knowledge/inbox/ as a status/seed note)
+python3 tools/memory.py capture --type capture --title "My first note" "Something worth keeping."
 
-The substrate behaves like an OS — rather than a helper script — because it has four
-properties a script lacks:
+# Recall it (full-text, ranked, with provenance)
+python3 tools/memory.py recall "first note"
+```
 
-1. **Durable cross-session state** — the vault outlives any conversation.
-2. **An assembled-context plane** — context is deliberately gathered before a model call,
-   not improvised turn by turn.
-3. **Explicit authority boundaries** — some actions run automatically; others must cross a
-   human-in-the-loop approval gate.
-4. **Logged state mutations** — changes to durable state are recorded for auditability.
+`capture` writes `knowledge/inbox/my-first-note.md` — a conformant Markdown note with the
+title as its H1 and canonical frontmatter. `recall` searches the vault and prints ranked
+hits as `path — title [status]` plus a snippet, so you can trace every result to its source.
+
+That's the whole loop. Want the fuller tour — verifying notes, the index, running it as an
+Obsidian vault? See **[QUICKSTART.md](QUICKSTART.md)**.
+
+---
+
+## How it works
+
+A few ideas explain the whole thing:
+
+- **The vault owns the state.** Nothing important lives only in a chat. Knowledge is
+  captured into a plain-text vault (`knowledge/`) and recalled on demand, by hand or by
+  tool. Conversations come and go; the files persist.
+- **Three memory tiers, identified by folder.** *Working* — `knowledge/inbox/` — fast,
+  low-stakes capture (`status/seed`). *Durable* — `knowledge/notes/` — distilled,
+  load-bearing knowledge (`status/developing` → `stable` → `open`). *Archival* —
+  `knowledge/archive/` — kept for provenance, aged out of active recall (`status/archived`).
+- **capture → distill → recall.** *Capture* a raw thought into the inbox; *distill* the
+  keepers into durable notes, promoting their status as they mature; *recall* them later
+  with provenance intact. Promoting a note moves the file *and* bumps its status together,
+  so the folder and its `status/*` tag always agree.
+- **File-as-identity.** A note's identity is its filename, which is `slug(H1) + ".md"`.
+  The title is the H1 heading — there is no `title:` or `id:` field. Capture refuses to
+  silently overwrite an existing note.
+- **Sensitivity tiers.** Data is `open` (fine for any hosted model), `sensitive` (trusted
+  providers, human-approved egress), or `secret` (credentials — never leaves the host,
+  never persisted). In bootstrap this is *documented intent*, not yet an enforced control.
+
+For the full treatment — what paios is and is *not*, the operating model, and why it's
+"OS-like" — see [architecture/overview.md](architecture/overview.md). The complete
+authoring rules live in [knowledge/CONVENTIONS.md](knowledge/CONVENTIONS.md); the
+sensitivity posture in [meta/security-posture.md](meta/security-posture.md).
 
 ---
 
 ## The five pillars
 
-paios is organized into five pillars. The pillar set is fixed; each pillar's decision
-lives in its own deep-dive under [`architecture/pillars/`](architecture/pillars/).
+paios is organized into five pillars, each an analogy to part of an operating system. The
+pillar set is fixed; each decision lives in its own deep-dive under
+[`architecture/pillars/`](architecture/pillars/).
 
 | Pillar | OS analogy | One-line role | Status |
 |--------|-----------|---------------|--------|
@@ -54,42 +83,6 @@ lives in its own deep-dive under [`architecture/pillars/`](architecture/pillars/
 | **Deployment & Interface** | I/O + syscall surface | Where paios runs and how the operator works with it; single-machine now, multi-machine + phone directional. | Planned |
 
 Full system definition: [architecture/overview.md](architecture/overview.md).
-
----
-
-## Core concepts
-
-A handful of ideas explain how the whole thing fits together.
-
-**The vault owns the state.** Nothing important lives only in a chat session. Knowledge
-is captured into a plain-text vault (`knowledge/`) and recalled on demand, by hand or by
-tool. Conversations come and go; the files persist.
-
-**Memory tiers.** Every note lives in one of three lifecycle tiers, identified by folder:
-
-- **Working** — `knowledge/inbox/` — fast, low-stakes, reversible capture (`status/seed`).
-- **Durable** — `knowledge/notes/` — distilled, load-bearing knowledge (`status/developing` → `stable` → `open`).
-- **Archival** — `knowledge/archive/` — kept for provenance, aged out of active recall (`status/archived`).
-
-**capture → distill → recall.** The memory lifecycle: *capture* a raw thought into the
-inbox; *distill* the keepers into durable notes (promoting their status as they mature);
-*recall* them later with their provenance intact. Folders `sources/` and `maps/` are
-exempt from the lifecycle — they hold research reports and Maps of Content.
-
-**Folder ↔ status invariant.** A note's folder and its `status/*` tag always agree
-(`inbox/` ⇒ `status/seed`; `notes/` ⇒ `developing`/`stable`/`open`; `archive/` ⇒
-`archived`). Promoting a note means moving the file *and* bumping the status together. The
-tier is therefore unambiguous from folder + tag alone — no separate lookup.
-
-**File-as-identity.** A note's identity is its filename, which is `slug(H1) + ".md"`. The
-title is the note's H1 heading — there is no `title:` field and no `id:` field. This keeps
-a single source of truth and lets capture refuse to silently overwrite an existing note.
-
-**Sensitivity tiers & the negative-memory floor.** Data is classified `open` (fine to send
-to any hosted model), `sensitive` (trusted providers, human-approved egress), or `secret`
-(credentials and keys — never leaves the host, never persisted to the vault). The `secret`
-tier is the **negative-memory floor**. In bootstrap this is *documented intent*, not yet an
-enforced control — see [meta/security-posture.md](meta/security-posture.md).
 
 ---
 
@@ -111,16 +104,16 @@ enforced control — see [meta/security-posture.md](meta/security-posture.md).
 
 The repository root is the vault root. Open it in Obsidian with **Open folder as vault →
 select the repo folder**. `[[wikilinks]]` and Markdown render natively; `.obsidian/` is
-gitignored. Reading and authoring by hand work entirely within Obsidian — the CLI below is
+gitignored. Reading and authoring by hand work entirely within Obsidian — the CLI is
 optional convenience, not a requirement.
 
 ---
 
-## Using the memory CLI
+## The memory CLI — reference
 
-`tools/memory.py` is **stdlib-only Python 3 — no install step, no dependencies**. It is the
-*conventions proof*: a small tool that exercises the authoring rules end to end. It has five
-subcommands.
+`tools/memory.py` is the *conventions proof*: a small, stdlib-only tool that exercises the
+authoring rules end to end. The Quickstart above covers the two commands you need first
+(`capture` and `recall`); the full surface is five subcommands.
 
 ```bash
 # Capture a conformant note into knowledge/inbox/ (status/seed by construction)
@@ -171,20 +164,6 @@ rules and full CLI reference.
 
 ---
 
-## A day in the life
-
-You read something worth keeping, so you capture it — by hand in Obsidian, or with
-`python3 tools/memory.py capture …`. It lands in `knowledge/inbox/` as a `status/seed` note;
-nothing durable was decided, and it cost you almost nothing. Later, reviewing the inbox, you
-keep the ideas that earned their place: you move them into `knowledge/notes/` and bump their
-status to `developing`, then `stable` as they mature. Weeks on, when a question comes up, you
-recall — `python3 tools/memory.py recall <query>`, or Obsidian's own search — and the
-matching notes come back with their provenance intact, so you can trace every answer to its
-source. Notes that have gone quiet drift to `knowledge/archive/`, out of active recall but
-never lost.
-
----
-
 ## Roadmap snapshot
 
 - **Stage 0 — Bootstrap ✅** — definition, substrate layout, and the memory glue (capture /
@@ -231,6 +210,7 @@ recall pipeline.
 
 | What | Where |
 |------|-------|
+| Get started (install + first note) | [QUICKSTART.md](QUICKSTART.md) |
 | Agent / convention first-read | [AGENTS.md](AGENTS.md) |
 | What paios is (system definition) | [architecture/overview.md](architecture/overview.md) |
 | Memory conventions (full contract) | [knowledge/CONVENTIONS.md](knowledge/CONVENTIONS.md) |

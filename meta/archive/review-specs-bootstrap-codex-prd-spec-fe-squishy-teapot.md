@@ -197,7 +197,7 @@ the threat categories + approval-boundary posture + the future-spec threat-model
 
 **§8 Testing / §6 note (traceability, codex #13)** — state that future pillar specs rely on forge's
 `TRACEABILITY.md` + per-doc Requirement Coverage tables + `validate-traceability.py`
-(`/home/gary/workspace/feature-forge/scripts/validate-traceability.py`); the bootstrap tech-spec
+(feature-forge's `scripts/validate-traceability.py`); the bootstrap tech-spec
 already does inline REQ traceability, so **no bespoke traceability mechanism is added** — referenced
 by REQ-SPEC-01.
 
@@ -206,9 +206,9 @@ addendum's forge-coupling (OQ-5).
 
 ## Critical Files
 
-- `/home/gary/workspace/ai-os/specs/bootstrap/PRD.md` — requirement additions/amends, user story, SCs
-- `/home/gary/workspace/ai-os/specs/bootstrap/tech-spec.md` — sections, layout, migration, template
-- `/home/gary/workspace/ai-os/specs/bootstrap/.pipeline-state.json` — version + verify-state ripple
+- `specs/bootstrap/PRD.md` — requirement additions/amends, user story, SCs
+- `specs/bootstrap/tech-spec.md` — sections, layout, migration, template
+- `specs/bootstrap/.pipeline-state.json` — version + verify-state ripple
 - Reference (read-only, for citations): `01-sources/reports/aois-deep-research-{claude,gemini,gpt}.md`;
   feature-forge spec archetypes + `validate-traceability.py` (to keep the addendum non-duplicative)
 - Housekeeping: `specs/bootstrap/codex-prd-spec-feedback.md` is currently untracked — keep it as the

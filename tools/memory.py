@@ -910,9 +910,9 @@ def _display_path(abs_path: str) -> str:
         otherwise ``abs_path`` unchanged.
     """
     try:
-        return str(Path(abs_path).resolve().relative_to(repo_root()))
+        return Path(abs_path).resolve().relative_to(repo_root()).as_posix()
     except ValueError:
-        return abs_path
+        return Path(abs_path).as_posix()
 
 
 # --- index store lifecycle (spec 02 §2 — FTS5 probe, open/create, schema, meta) ---
@@ -2558,6 +2558,16 @@ def main(argv: list[str] | None = None) -> int:
         The subcommand's process exit code (0/1; argparse exits 2 directly on
         usage errors before this returns).
     """
+    # Ensure UTF-8 stdio so glyphs like ✓/⚠ render on platforms whose console
+    # defaults to a legacy code page (e.g. Windows cp1252). No-op on POSIX.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args))

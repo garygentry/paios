@@ -1,8 +1,15 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-1-prd",
+  "currentStage": "forge-2-tech",
   "branch": "forge/paios-daily-driver",
   "stages": {
-    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" }
+    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
+    "forge-1-prd": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-25T22:33:49Z",
+      "artifacts": ["specs/paios-daily-driver/semantic-recall/PRD.md"],
+      "basedOnVersions": {}
+    }
   }
 }

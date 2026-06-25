@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "epic": "paios-daily-driver",
+  "description": "The paios Daily Driver epic decomposes roadmap Phases 2-5 into a dependency-ordered set of forge features that take paios from a working memory-recall CLI to a personally usable Personal AI OS: semantic/vector recall on top of the shipped FTS5 index, MCP exposure of the vault so harnesses call memory as a trusted tool, sensitivity-aware model routing as the egress-enforcement point, and a deployment/operator interface across the Linux host, Windows desktop, and phone. Pillars are built in dependency order (memory recall -> routing -> deployment). Bootstrap (Stage 0) and Phase 1 (fts5-recall) are completed prerequisites, not members.",
+  "status": "active",
+  "narrativeDoc": "EPIC.md",
+  "createdAt": "2026-06-25T22:15:03Z",
+  "updatedAt": "2026-06-25T22:15:03Z",
+  "features": [
+    {
+      "name": "semantic-recall",
+      "charter": "Add semantic/vector recall over the knowledge vault on top of the shipped FTS5 text index (roadmap Phase 2 / memory-pillar build-plan item 3). Builds a local embedding index over the vault (local embedding model preferred; a hosted embedding model may be used only for OPEN-tier data and the choice is recorded against C-1) and answers recall queries semantically, fused with or fronting the FTS5 results, returning cited hits. Must meet or beat the Phase-1 REQ-MEM-05 eval baseline (extended with paraphrase/semantic queries that text recall misses) on usefulness and precision/noise without regressing provenance, freshness, or conflict handling. Secret-tier data is never embedded or indexed and the vector store stays on-host (meta/security-posture.md section 2). Charter only - forge-1-prd captures detailed requirements.",
+      "dependsOn": [],
+      "exposes": [
+        {
+          "name": "recall",
+          "kind": "function",
+          "summary": "Semantic + lexical recall returning cited, ranked hits (path + matched note) with freshness/conflict markers; fuses local vector results with the FTS5 index."
+        },
+        {
+          "name": "RecallResult",
+          "kind": "type",
+          "summary": "Cited recall-hit shape (path, title, snippet, score, freshness/conflict markers) consumed by downstream tool exposure."
+        }
+      ],
+      "consumes": []
+    },
+    {
+      "name": "mcp-vault-server",
+      "charter": "A local MCP server that exposes the vault's recall capability as a harness-callable tool returning cited results (roadmap Phase 3 / memory-pillar build-plan item 4), runnable from Claude Code and other harnesses. Recall-only in v1 (no write/capture tool). The server honors the exempt-folder rule and never serves secret-tier data over MCP; tool descriptors are pinned/reviewed so there is no silent descriptor change (tool-poisoning mitigation, meta/security-posture.md section 3 items 2 and 5). Charter only - forge-1-prd captures detailed requirements.",
+      "dependsOn": ["semantic-recall"],
+      "exposes": [
+        {
+          "name": "recall-tool",
+          "kind": "endpoint",
+          "summary": "MCP tool surfacing semantic + lexical recall to harnesses, returning the same cited hits the CLI returns; pinned/reviewed descriptor."
+        }
+      ],
+      "consumes": [
+        {
+          "from": "semantic-recall",
+          "name": "recall",
+          "summary": "The recall function and RecallResult shape the MCP tool wraps and serves over the protocol."
+        }
+      ]
+    },
+    {
+      "name": "model-routing",
+      "charter": "A sensitivity-aware model router that, given a task and its sensitivity tier, selects which model handles it per the policy dimensions in architecture/pillars/4-model-routing.md (sensitivity, task complexity, latency/cost, locality), honoring the cloud-first frontier default (C-1). It is the enforcement point for the negative-memory floor on model calls - secret-tier tasks are never routed to a hosted model - and records each routing choice auditably (meta/security-posture.md section 3 items 4 and 6). Charter only - forge-1-prd captures detailed requirements.",
+      "dependsOn": ["mcp-vault-server"],
+      "exposes": [
+        {
+          "name": "route",
+          "kind": "function",
+          "summary": "Selects a model for a (task, sensitivity-tier) input per policy and records the auditable decision; enforces secret-tier no-egress."
+        },
+        {
+          "name": "RoutingDecision",
+          "kind": "type",
+          "summary": "Audited routing record (task, sensitivity tier, chosen model, rationale) for observability."
+        }
+      ],
+      "consumes": [
+        {
+          "from": "mcp-vault-server",
+          "name": "recall-tool",
+          "summary": "Memory recall tool the router can route model-backed work against (roadmap: routing has a memory tool to route against)."
+        }
+      ]
+    },
+    {
+      "name": "deployment-interface",
+      "charter": "The operator UX and deployment across the Linux host, Windows desktop, and phone (C-2), satisfying the REQ-UX-01 Given/When/Then operator criteria in architecture/pillars/5-deployment-interface.md. Reachable from the supported surfaces; drives real model-backed work through the router with memory recall, within the interface approval boundaries (meta/security-posture.md section 3 items 3, 4, and 6). Charter only - forge-1-prd captures detailed requirements.",
+      "dependsOn": ["model-routing", "mcp-vault-server"],
+      "exposes": [
+        {
+          "name": "operator-interface",
+          "kind": "module",
+          "summary": "Deployment + operator interface meeting pillar-5 Given/When/Then, reachable across host/desktop/phone within approval boundaries."
+        }
+      ],
+      "consumes": [
+        {
+          "from": "model-routing",
+          "name": "route",
+          "summary": "Routes operator-driven tasks to the appropriate model, sensitivity-safe."
+        },
+        {
+          "from": "mcp-vault-server",
+          "name": "recall-tool",
+          "summary": "Surfaces memory recall to the operator through the interface."
+        }
+      ]
+    }
+  ]
+}

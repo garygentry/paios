@@ -1,0 +1,8 @@
+{
+  "epic": "paios-daily-driver",
+  "currentStage": "forge-1-prd",
+  "branch": "forge/paios-daily-driver",
+  "stages": {
+    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" }
+  }
+}

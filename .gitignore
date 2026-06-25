@@ -14,6 +14,10 @@ Thumbs.db
 .idea/
 .vscode/
 
+# --- Python bytecode cache ---
+__pycache__/
+*.py[cod]
+
 # --- Optional: large/binary research artifacts ---
 # Uncomment if you'd rather keep big PDFs out of git history and store them
 # elsewhere (e.g. cloud drive, git-lfs). For now we version everything.

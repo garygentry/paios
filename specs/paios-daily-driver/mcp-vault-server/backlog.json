@@ -21,7 +21,7 @@
       "status": "pending",
       "completedAt": null,
       "dependsOn": [],
-      "notes": "Spec 01 §3.1/§3.2 give the exact bodies. Upstream symbols confirmed: _recall_with_meta memory.py:1127, recall memory.py:938, _index_path memory.py:537, _read_stats memory.py:2479, INDEX_SCOPE_DEFAULT memory.py:118, IndexStats memory.py:443. V-009: there is no existing read-only/non-creating open helper to reuse — the mode=ro connect is genuinely net-new. Behavioral parity / no-build tests for these seams land in item 002's test file (it must import mcp_vault_server, created in 002); this item is verified structurally via py_compile + import hygiene + the existing suite.",
+      "notes": "Spec 01 §3.1/§3.2 give the exact bodies. Upstream symbols confirmed: _recall_with_meta memory.py:1127, recall memory.py:938, _index_path memory.py:537, _read_stats memory.py:2479, INDEX_SCOPE_DEFAULT memory.py:118, IndexStats memory.py:443. V-009: there is no existing read-only/non-creating open helper to reuse — the mode=ro connect is genuinely net-new. DEFERRED VERIFICATION: behavioral parity and no-build correctness of these two seams are verified in item 002 via RecallWithMetaParityTest and IndexStatusNoBuildTest (those tests must import mcp_vault_server, created in 002). This item's own acceptance is therefore STRUCTURAL ONLY (py_compile + import hygiene + the existing suite staying green) — do not treat that as full behavioral coverage; item 002 closes it.",
       "estimatedIterations": 1,
       "specReferences": [
         "specs/paios-daily-driver/mcp-vault-server/01-architecture-layout.md"
@@ -41,12 +41,13 @@
         "RecallEnvelope/StatusEnvelope/RecallToolInput defined with exactly the spec 00 §5/§6 keys; ALLOWED_SCOPE and WRAPPER_OVERHEAD_BUDGET_MS==50.0 present",
         "tools/requirements-mcp.txt pins the MCP SDK and is NOT added to the test baseline",
         "tools/test_mcp_vault_server.py defines the §5 fixtures/helpers and DiscoverNameGuardTest, DescriptorPinTest, RecallWithMetaParityTest, IndexStatusNoBuildTest",
+        "python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes (mcp SDK absent)",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
       "status": "pending",
       "completedAt": null,
       "dependsOn": ["001"],
-      "notes": "Spec 00 has the exact code for every symbol. The test file is born here with shared fixtures so later items only ADD their own test classes. RecallWithMetaParityTest and IndexStatusNoBuildTest verify item 001's seams against a real temp vault (MCPVaultTestCase subclasses test_memory.VaultTestCase). assert_descriptors_pinned() itself is added in item 003 (spec 04 §2) — do not call it here. OQ-T3: the mcp SDK version/import path must be confirmed when requirements-mcp.txt is first resolved; keep all SDK touch-points behind the MCP_AVAILABLE seam so py_compile works with the SDK absent.",
+      "notes": "Spec 00 has the exact code for every symbol. The test file is born here with shared fixtures so later items only ADD their own test classes. RecallWithMetaParityTest and IndexStatusNoBuildTest verify item 001's seams against a real temp vault (MCPVaultTestCase subclasses test_memory.VaultTestCase). assert_descriptors_pinned() itself is added in item 003 (spec 04 §2) — do not call it here. OQ-T3: the mcp SDK version/import path must be confirmed when requirements-mcp.txt is first resolved; keep all SDK touch-points behind the MCP_AVAILABLE seam so py_compile works with the SDK absent. SCOPE: this is the heaviest item in the backlog (4 files; ~8 module subsystems + the full test scaffold). It stays a single iteration because spec 00/05 give verbatim bodies (mechanical transcription, not design). If an iteration stalls here, the natural split point is 002a (production module + lock + requirements) then 002b (test scaffold: sys.path shim, shared fixtures, the four foundation test classes) with 002b dependsOn 002a.",
       "estimatedIterations": 1,
       "specReferences": [
         "specs/paios-daily-driver/mcp-vault-server/00-core-definitions.md",
@@ -66,6 +67,7 @@
         "assert_descriptors_pinned() does not raise when lock == DESCRIPTOR_HASH and raises DescriptorDriftError when the lock is missing/unreadable or the live hash drifts",
         "isolated_handler converts a raising body into a structured error result (never re-raises): a bare Exception -> code 'VAULT_SERVER_ERROR', a VaultServerError subclass -> its own code, IndexUnavailableError/IndexError_ -> 'RECALL_UNAVAILABLE'",
         "ScopeGuardTest, PathRecheckTest, HandlerIsolationTest, and the mutated-builder drift case pass",
+        "python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes (mcp SDK absent)",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
       "status": "pending",
@@ -91,6 +93,7 @@
         "_audit is invoked once per successful call with op 'mcp-recall' and hits == the post-slice served count and the validated scope tuple",
         "recall_with_meta raising IndexUnavailableError surfaces as ToolUnavailableError (code RECALL_UNAVAILABLE) with a leak-free message; results keys are the unchanged 9-key RecallResult projection",
         "WrapperOverheadTest passes: wrapper p50 overhead over a direct recall_with_meta call is <= WRAPPER_OVERHEAD_BUDGET_MS (50ms)",
+        "python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes (mcp SDK absent)",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
       "status": "pending",
@@ -115,12 +118,13 @@
         "index_available is False (and the call is NOT an error) when index_status() returns None; True when it returns IndexStats",
         "fresh is False for an absent or never-built index (built_at == 0.0) and True for a built index (built_at > 0.0)",
         "degraded == (not semantic.is_available())",
+        "python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes (mcp SDK absent)",
         "StatusSideEffectTest passes; python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
       "status": "pending",
       "completedAt": null,
       "dependsOn": ["003"],
-      "notes": "Spec 03 §4 is the load-bearing contrast: vault_status uses index_status() (read-only) while vault_recall uses recall_with_meta() (auto-build). Depends on 003 only for isolated_handler/error model; independent of item 004 (different handler, no shared code) so it can run in parallel with 004.",
+      "notes": "Spec 03 §4 is the load-bearing contrast: vault_status uses index_status() (read-only) while vault_recall uses recall_with_meta() (auto-build). Depends on 003 only for isolated_handler/error model. Independent of item 004 at the symbol level (different handler, no call dependency; only shared dependency is 003) — but 004 and 005 co-edit the same two files (tools/mcp_vault_server.py and tools/test_mcp_vault_server.py), so they are NOT chained with a dependsOn edge (that would over-constrain) yet should be applied sequentially (004 then 005) to avoid concurrent edits to the shared files.",
       "estimatedIterations": 1,
       "specReferences": [
         "specs/paios-daily-driver/mcp-vault-server/03-status-tool.md",
@@ -159,7 +163,7 @@
       "description": "Add the protocol-lane tests (spec 05 §3.2) to tools/test_mcp_vault_server.py. These require the real MCP SDK and a real warm index; they are gated by @unittest.skipUnless(MCP_AVAILABLE, ...) so they report skipped-not-failed (never failed) in the default core lane where the SDK is absent.\n\n1. Add the _in_process_server() helper: an in-process stdio session over the registered FastMCP server using the official SDK's in-memory/test client. VERIFY-BEFORE-IMPLEMENT (OQ-T3): the in-process client API, the FastMCP constructor, and the stdio-runner entry point must be confirmed against the pinned SDK; confine all SDK touch-points to this helper and serve().\n\n2. Add @skipUnless(MCP_AVAILABLE, 'MCP SDK not installed (tools/requirements-mcp.txt)') classes subclassing MCPVaultTestCase:\n   - ProtocolRecallParityTest (SC-1): assert serve()'s construction registers exactly {RECALL_TOOL_NAME, STATUS_TOOL_NAME}; and that vault_recall over the in-process session returns the SAME cited RecallResult paths the CLI returns for the same query+filters (element-for-element), every hit cited via path, envelope keys == {results, degraded, count}.\n   - ProtocolSecretFloorTest (SC-2): seed a sensitivity:secret note, query its terms, assert neither its filename/path nor its secret token appears anywhere in the served envelope JSON.\n   - ProtocolDegradedTest (SC-3): force degradation (memory.semantic = None, restored in cleanup), query, assert env['degraded'] is True, count >= 1 (lexical hits still returned, never a hard fail).\n\nDo not modify any core-lane class or the production module — this item only adds protocol-lane tests.",
       "acceptanceCriteria": [
         "tools/test_mcp_vault_server.py adds _in_process_server() and the @skipUnless(MCP_AVAILABLE) classes ProtocolRecallParityTest, ProtocolSecretFloorTest, ProtocolDegradedTest",
-        "in the core lane (mcp SDK absent) python3 -m unittest discover -s tools -p 'test_*.py' stays green and reports the Protocol* classes as skipped, not failed",
+        "in the core lane (mcp SDK absent) python3 -m unittest discover -s tools -p 'test_*.py' -v stays green (zero failures/errors) and shows each of the three Protocol* test methods as skipped with reason 'MCP SDK not installed ...' (non-zero skip count — proving the classes were collected, not silently absent)",
         "the Protocol* classes carry the @unittest.skipUnless(MCP_AVAILABLE, ...) decorator sourcing MCP_AVAILABLE from the module under test (not a re-probe)",
         "no core-lane test class or production module behavior is changed by this item"
       ],

@@ -86,6 +86,13 @@
       },
       "itemCount": 7,
       "note": "MCP SDK version/import path (OQ-T3) is unresolved — must be pinned in tools/requirements-mcp.txt at item 002 before implementing the FastMCP touch-points (items 002/006/007)."
+    },
+    "forge-verify-backlog": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-backlog-2026-06-26.md",
+      "findingsCount": 5,
+      "verifiedAt": "2026-06-26T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z"
     }
   },
   "updatedAt": "2026-06-26T00:00:00Z"

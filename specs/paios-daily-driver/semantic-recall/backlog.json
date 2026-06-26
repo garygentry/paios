@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1",
+  "project": "semantic-recall",
+  "description": "Add local, on-host semantic (embedding) recall to the paios memory tool, fused with the existing FTS5 lexical recall via Reciprocal Rank Fusion. Epic member of paios-daily-driver. memory.py stays stdlib-pure; all fastembed+numpy code is isolated in a new tools/semantic.py imported through a guarded seam that degrades to lexical-only when the embedding runtime is absent. Items are dependency-ordered so each leaves both verify commands green; the recall refactor precedes the fusion seam (via a _semantic_search stub) and the seed corpus precedes the atomic eval edit.",
+  "items": [
+    {
+      "id": "001",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add semantic seam, embeddings DDL, _models_dir, and carrier types to memory.py",
+      "description": "Foundation edits to tools/memory.py that introduce the semantic-recall scaffolding WITHOUT changing any runtime behavior yet. Do all of:\n1. Add the guarded import seam near the top: `try:\\n    import semantic\\nexcept Exception:\\n    semantic = None` (00 §1.1). Use `except Exception` (not just ImportError) so a present-but-broken native dep also degrades.\n2. Append the `embeddings` table DDL to the existing SCHEMA_DDL string (verbatim from 00 §4 / 03 §2.1): columns `path TEXT PRIMARY KEY`, `model_id TEXT NOT NULL`, `dim INTEGER NOT NULL`, `vector BLOB NOT NULL`, wrapped in `CREATE TABLE IF NOT EXISTS embeddings(...)`. It must be materialized by the existing single _create_schema(conn) executescript call alongside notes_fts/manifest/meta.\n3. Extend _drop_schema to also `DROP TABLE IF EXISTS embeddings;` (drop it before the others) so version-bump rebuilds and `index --rebuild` recreate it cleanly (03 §2.2).\n4. Add a NEW helper `_models_dir() -> Path` returning `_cache_dir() / \"models\"`, created on demand (mkdir parents/exist_ok), a sibling of the shipped _index_path/_audit_path (01 §3). It must honor PAIOS_REPO_ROOT via the reused _cache_dir().\n5. Add the constant `RRF_K = 60` (00 §6) with a short comment marking it VOLATILE.\n6. Add the stdlib carrier types: `Origin = Literal[\"lexical\", \"semantic\", \"both\"]`; the `RecallResult` TypedDict with the 9 keys from 00 §2 (path, title, snippet, type, status, created, score, markers, origin); and the `FusionResult` frozen dataclass from 00 §3 (hits, origins, semantic_used).\nDO NOT bump SCHEMA_VERSION here and DO NOT touch EVAL_CRITERIA or add EVAL_SCHEMA_VERSION — those are atomic in item 009. Do not import numpy or any third-party module into memory.py (it must stay stdlib-pure).",
+      "acceptanceCriteria": [
+        "tools/memory.py contains a guarded `try: import semantic / except Exception: semantic = None` seam and no third-party import",
+        "SCHEMA_DDL includes the embeddings table; opening a fresh DB creates it (SELECT name FROM sqlite_master WHERE name='embeddings' returns a row)",
+        "_drop_schema removes the embeddings table along with notes_fts/manifest/meta",
+        "_models_dir() returns <repo>/.cache/fts5/models/ and honors PAIOS_REPO_ROOT",
+        "RRF_K, Origin, RecallResult, and FusionResult are defined; SCHEMA_VERSION is unchanged and EVAL_CRITERIA is untouched",
+        "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py passes and python3 -m unittest discover -s tools -p 'test_*.py' passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Foundation for items 003/005/006/007/009. The import seam IS the degradation boundary (01 §2). Keep memory.py stdlib-only — the ImportHygieneTest in test_recall.py enforces it (amended in item 004).",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/00-core-definitions.md",
+        "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md",
+        "specs/paios-daily-driver/semantic-recall/03-index-and-storage.md"
+      ]
+    },
+    {
+      "id": "002",
+      "type": "chore",
+      "priority": 1,
+      "title": "Add pinned tools/requirements-semantic.txt and document offline model pre-fetch",
+      "description": "Create tools/requirements-semantic.txt pinning the local embedding runtime (C-LOCAL, REQ-SEC-01, 01 §4). It must pin `fastembed` and `numpy` (plus the transitive onnxruntime/tokenizers) to EXACT versions frozen from the actual working install on the host — run `python3 -m pip install fastembed numpy` then `pip freeze` and copy the resolved versions. Do NOT invent version strings; these are a volatile C-7 detail that must reflect the current official fastembed release. Add a header comment explaining the file is offline-installable and never auto-installed by memory.py.\nAlso document (in the file's comments and/or a short setup note in README/QUICKSTART if one exists) the two-step operator setup from 01 §5: (1) `python3 -m pip install -r tools/requirements-semantic.txt`; (2) one-time pre-fetch of BAAI/bge-small-en-v1.5 into .cache/fts5/models/ via fastembed's TextEmbedding(model_name=..., cache_dir=\".cache/fts5/models\"), after which all runs use local_files_only=True.\nDo NOT introduce a pyproject.toml or setup.py (the repo runs loose scripts under tools/). Do NOT modify .gitignore — /.cache/ is already ignored.",
+      "acceptanceCriteria": [
+        "tools/requirements-semantic.txt exists and pins fastembed and numpy (and the transitive onnxruntime/tokenizers) to exact, real versions from a pip freeze of the working install",
+        "No pyproject.toml or setup.py is introduced; .gitignore is unchanged",
+        "The file documents that it is offline-installable and never auto-installed, and the offline model pre-fetch step is documented"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "needsHuman": false,
+      "dependsOn": [],
+      "notes": "Volatile pins (C-7): freeze versions on the operator's Linux host; do not guess. If fastembed/numpy cannot be installed or frozen on this loop host (no network / restricted env), emit RAUF_NEEDS_HUMAN:<reason> rather than inventing versions. The embedding-enabled CI lane and the item-011 ship gate depend on this file.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "003",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement tools/semantic.py embedding runtime",
+      "description": "Create the new module tools/semantic.py — the ONLY module permitted to import fastembed/numpy (00 §1.2, spec 02). Implement exactly the public surface and private helpers in spec 02:\n- Module header: `from __future__ import annotations`; `import os, sys`; `import numpy as np` at module top; fastembed imported LAZILY inside _model()/is_available() only (so a missing/broken dep degrades, never crashes import).\n- Constants (00 §6, byte-for-byte): MODEL_ID=\"BAAI/bge-small-en-v1.5\", EMBED_DIM=384, EMBED_MAX_TOKENS=512, RRF_SEMANTIC_TOPK=50, EMBED_DTYPE=np.float32, _CHARS_PER_TOKEN=6.\n- BLOB round-trip (00 §4): vector_to_blob, blob_to_vector (raises ValueError on wrong length), matrix_from_blobs (skip-with-warning to stderr on corrupt blobs; returns (matrix, kept_indices)).\n- SemanticHit frozen dataclass (path, score) and SemanticUnavailableError exception (00 §3/§7).\n- _models_dir() reaching memory._models_dir() via a LAZY `import memory` (avoid an import cycle); _model() cached singleton loading with local_files_only=True and a sticky _MODEL_LOAD_FAILED flag; _harden_offline_env() setting HF_HUB_OFFLINE/TRANSFORMERS_OFFLINE via setdefault before first load.\n- is_available() -> bool: never raises, no network; returns True iff _model() loads.\n- embed_texts(texts) -> (N,384) float32 L2-normalized (empty list -> (0,384)); embed_query(text) -> (384,) float32 L2-normalized. Both _truncate then embed then _normalize; raise SemanticUnavailableError on runtime/shape failure.\n- _truncate (char-budget cap), _normalize (handles 1-D and 2-D, guards zero-norm to avoid nan).\n- cosine_topk(query_vec, matrix, paths, k) -> list[SemanticHit] using matrix @ query_vec then np.argpartition top-k, descending; raises ValueError if len(paths) != matrix.shape[0]; returns [] for empty matrix or k<=0.\nVerify the exact fastembed API (TextEmbedding constructor keywords, .embed() generator) against current docs at impl time — it is VOLATILE (C-7).",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/semantic.py passes",
+        "`import semantic` succeeds even when fastembed is not installed (it is imported lazily, not at module top)",
+        "is_available() returns False without raising when the dep or model is absent, and makes no network call",
+        "embed_texts returns (N,384) float32 unit-norm rows and (0,384) for []; embed_query returns (384,) float32 unit-norm; cosine_topk returns <=k descending SemanticHit and raises ValueError on path/row mismatch",
+        "vector_to_blob/blob_to_vector round-trip exactly and blob_to_vector raises ValueError on a wrong-length blob",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "semantic.py NEVER touches SQLite and never imports a network client (requests/httpx/urllib.request) — the item-004 ImportHygieneTest will enforce {fastembed, numpy, memory} only. Reaches back to memory._models_dir() lazily inside _models_dir() to avoid an import cycle with the seam in 001.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/02-embedding-runtime.md",
+        "specs/paios-daily-driver/semantic-recall/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "004",
+      "type": "test",
+      "priority": 1,
+      "title": "Amend ImportHygieneTest to per-file allowed sets and scan semantic.py",
+      "description": "Edit the ImportHygieneTest in tools/test_recall.py (spec 06 §4.1/§4.2, 01 §6.3). Replace the single `allowed` set applied to every scanned file with a per-file dict and iterate its keys (adding semantic.py to the scanned set):\n```\nstdlib = set(sys.stdlib_module_names)\nper_file_allowed = {\n    \"memory.py\":      stdlib | {\"memory\", \"test_memory\"},\n    \"test_recall.py\": stdlib | {\"memory\", \"test_memory\", \"semantic\"},\n    \"semantic.py\":    stdlib | {\"fastembed\", \"numpy\", \"memory\"},\n}\n```\nThe AST-walk logic (collect Import/ImportFrom roots at level 0) is unchanged; only the allowed-set lookup becomes per-file and the loop iterates `per_file_allowed.items()`. This is a STATIC source scan (it does not import semantic.py), so it runs and passes in both the embedding and lexical-only lanes regardless of whether fastembed/numpy are installed. Do NOT add test_semantic.py to this dict. Leave every other class in test_recall.py untouched (SC-2).",
+      "acceptanceCriteria": [
+        "ImportHygieneTest uses a per-file allowed dict and scans memory.py, test_recall.py, and semantic.py",
+        "The test passes whether or not fastembed/numpy are installed (static AST scan, no import of semantic.py)",
+        "memory.py is constrained to stdlib|{memory,test_memory}; semantic.py to stdlib|{fastembed,numpy,memory}; a stray non-allowed import in semantic.py would fail the test",
+        "No other test class in test_recall.py is modified",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003"],
+      "notes": "Positive constraint, not a subtractive exemption — this is the test-enforced no-egress floor (REQ-SEC-01) for semantic.py. The _valid_eval_dataset realign (also in test_recall.py) belongs to item 009, not here.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/06-testing-strategy.md",
+        "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "005",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement embeddings storage and refresh in memory.py",
+      "description": "Add the embeddings index/storage half to tools/memory.py (spec 03), keeping memory.py stdlib-pure (no numpy import — delegate all numpy to semantic.*). Implement:\n1. _embed_text(title, body) -> str: whole-note `title + \"\\n\" + body` (body alone if title is None), trimmed to a coarse outer char budget `EMBED_MAX_TOKENS * 8` (looser than semantic._truncate's binding cap) (03 §3.2).\n2. _refresh_embeddings(conn, *, changed_texts, deleted_paths): prune deleted_paths rows; return early if changed_texts empty (zero embed work warm); degradation-gate on `semantic is None or not semantic.is_available()` (warn to stderr, return — never raises); else batch (size 64) embed via semantic.embed_texts and upsert ON CONFLICT(path) restamping model_id/dim/vector; per-batch SemanticUnavailableError and per-note vector_to_blob failure are warned-and-skipped (03 §3.3).\n3. Hook into the existing _refresh_index loop (03 §3.1): collect a `changed` list of (path, _embed_text(...)) for each non-excluded (re)indexed note — mirroring the `if not row.excluded` _index_one secret gate — collect deleted_paths, and call _refresh_embeddings at the end over the SAME scope.\n4. Pin guard: _embeddings_pin_ok(conn) (True if semantic None or all rows match semantic.MODEL_ID/EMBED_DIM) wired into _open_index after the schema_version guard; on False, DELETE FROM embeddings (03 §4).\n5. Back-fill: on the sha256 fast-path, also re-embed when the note is non-secret and has no embeddings row, via _missing_embedding(conn, rel) and prior_title(conn, rel) (returns manifest.title AS-IS including None) (03 §4.1).\n6. _load_embedding_matrix(conn, scope) -> (matrix, paths): secret-filtered embeddings⋈manifest join (m.excluded=0 AND sensitivity!='secret') restricted to scope folders, BLOBs handed to semantic.matrix_from_blobs (numpy stays in semantic.py); returns (None, []) when semantic is None (03 §5).",
+      "acceptanceCriteria": [
+        "A sensitivity: secret note gets no embeddings row after index, and is filtered out of _load_embedding_matrix even when a vector is hand-inserted (defense-in-depth)",
+        "Warm steady-state (no edits) calls semantic.embed_texts zero times on the second run; editing one note re-embeds only that note; a deleted/moved note's embeddings row is pruned",
+        "A stored model_id/dim mismatch clears the embeddings table on next _open_index and the table back-fills on the next refresh without a full lexical rebuild",
+        "index --rebuild drops and rebuilds the embeddings table; with semantic unavailable, index exits 0 and builds the lexical index only",
+        "memory.py contains no `import numpy`/np.* usage (ImportHygieneTest green)",
+        "python3 -m py_compile ... and python3 -m unittest discover -s tools -p 'test_*.py' pass (lexical-only lane)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001", "003"],
+      "notes": "The caller pre-filters secret/scope (single chokepoint); _refresh_embeddings adds no row a note is not entitled to. prior_title MUST return None (never '') so back-filled vectors are byte-identical to the original embed (03 §4.1). _load_embedding_matrix is consumed by item 007.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/03-index-and-storage.md"
+      ]
+    },
+    {
+      "id": "006",
+      "type": "refactor",
+      "priority": 1,
+      "title": "Refactor cmd_recall into importable recall() with lexical-only parity",
+      "description": "Refactor the recall pipeline in tools/memory.py (spec 04 §2/§4/§6/§8) so it returns the public RecallResult contract, WITHOUT adding real fusion yet (use a stub). The degraded/lexical-only result set must be byte-for-byte Phase-1.\n1. Factor cmd_recall's inline pipeline into `_recall_with_meta(query, *, tag, type, status, scope, include_aged) -> (list[RecallResult], IndexStats, bool)` and a thin public `recall(...) -> list[RecallResult]` that discards the extra two values (signature per 04 §2.1, 01 §6.2). Reduce cmd_recall to: build kwargs -> _recall_with_meta -> render -> footer -> audit, with the same exit codes (1 only on index-open failure).\n2. Add a `_semantic_search(conn, q) -> (list, bool)` STUB that returns ([], False) for now (real impl in item 007).\n3. Add a per-path relevance override to _rank_hits: `_rank_hits(hits, q, *, relevance_by_path=None)`; when None, relevance == -hit.bm25 byte-for-byte Phase-1; when provided, that value replaces -bm25. Everything else (status weight, seed-age penalty, [stale]/[aged] markers, aged-hide, tiebreak sort) unchanged.\n4. Add _to_recall_results(ranked, origins) — the single 9-key projection (8 inherited fts5 keys + origin, defaulting 'lexical') — and _render_results_json/_render_results_human over list[RecallResult].\n5. Extend _print_footer with an optional `semantic_used: bool | None = None` param (default None leaves non-recall callers unchanged); when not None, print the on/degraded line.\nWire _recall_with_meta to call the stub, then _rrf_fuse is NOT yet used — for this item simply run the existing _rank_hits/_detect_conflicts on the lexical Hits (relevance_by_path=None) and project. The old _render_hits_json/_render_hits_human are superseded by the new renderers.",
+      "acceptanceCriteria": [
+        "recall(query) is importable and returns list[RecallResult]; recall --json emits exactly 9 keys per element with the 8 inherited keys byte-for-byte and origin == 'lexical'",
+        "recall() and recall --json produce identical objects (one projection in _to_recall_results)",
+        "cmd_recall exit codes are unchanged (0 on run incl. no-match; 1 only on index-open failure)",
+        "All existing Phase-1 recall/ranking/filter/conflict/negative-memory tests in test_recall.py stay green (no regression, SC-2)",
+        "python3 -m py_compile ... and python3 -m unittest discover -s tools -p 'test_*.py' pass"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "This is a refactor, not new behavior (tech-spec §2.1). The _semantic_search stub keeps the suite green and lets item 007 drop in real fusion by replacing the stub and passing relevance_by_path. _print_footer/_rank_hits gain only backward-compatible optional params.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/04-fusion-and-recall.md",
+        "specs/paios-daily-driver/semantic-recall/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "007",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add RRF fusion and the semantic search seam to recall",
+      "description": "Replace the _semantic_search stub with the real fusion path in tools/memory.py (spec 04 §3/§5/§7/§9):\n1. _rrf_fuse(lexical, semantic, conn) -> FusionResult: compute 1-based per-list ranks, sum `1/(RRF_K+rank)` per path, set origin (lexical|semantic|both), synthesize a Hit for each semantic-only path, return RankedHit list ordered by descending fused score with a deterministic path tiebreak; semantic_used = bool(semantic).\n2. Real _semantic_search(conn, q) -> (list[SemanticHit], bool): return ([], False) when semantic is None, q.query is empty, not is_available(), or the matrix is empty; else embed_query -> _load_embedding_matrix(conn, scope) -> semantic.cosine_topk(..., RRF_SEMANTIC_TOPK). Catch SemanticUnavailableError and any Exception -> ([], False) with a stderr warning. Never raises, never networks.\n3. _synthesize_semantic_hits(conn, paths) -> dict[path, Hit]: join manifest under the SAME secret guard AND the same --tag/--type/--status filter predicates as _fts_search (parity, 04 §9), snippet via _semantic_snippet, bm25=0.0; drop any path whose row is secret-guarded/vanished.\n4. _semantic_snippet(path) -> str: leading collapsed body text (SEMANTIC_SNIPPET_CHARS=200) via the existing parse_note/repo_root helpers; returns '' on any failure (never raises).\n5. Wire into _recall_with_meta: lexical=_fts_search; (semantic, semantic_used)=_semantic_search; fusion=_rrf_fuse; ranked=_rank_hits([rh.hit for rh in fusion.hits], q, relevance_by_path={rh.hit.path: rh.score}); ranked=_detect_conflicts(ranked); project with fusion.origins. Footer prints 'recall: semantic recall on (fused with lexical)' when semantic_used else the degraded notice.",
+      "acceptanceCriteria": [
+        "_rrf_fuse reproduces the spec 04 §3.3 worked example order (task-queue > model-routing-policy > cron-jobs) with origins both/semantic/lexical",
+        "A paraphrase query sharing no terms with its note surfaces that note with origin='semantic' above an unrelated lexical match (SC-1)",
+        "Freshness/conflict/retention markers survive fusion (stable outranks archived[stale] at equal relevance; conflicting pair both co-returned and flagged; aged hidden unless --include-aged)",
+        "A secret note never appears in fused results even with a hand-inserted vector; off-filter semantic-only hits are dropped at parity with lexical",
+        "On a host without fastembed, recall returns the same cited ranked lexical list as Phase-1, exit 0; _semantic_search never raises or opens a socket",
+        "python3 -m py_compile ... and python3 -m unittest discover -s tools -p 'test_*.py' pass"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003", "005", "006"],
+      "notes": "_rank_hits/_detect_conflicts run AFTER fusion on the merged set (the subtlest correctness point, 04 §4) — the fused RRF value is the relevance term, demotions/markers apply on top unchanged. _load_embedding_matrix comes from item 005; the relevance_by_path override from item 006.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/04-fusion-and-recall.md"
+      ]
+    },
+    {
+      "id": "008",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add the semantic seed corpus notes",
+      "description": "Author the net-new conformant seed notes the semantic eval paraphrase queries target (spec 05 §5). Their bodies must share MEANING but NOT salient wording with the queries, so only semantic recall retrieves them. Each must conform to the convention contract (specs/bootstrap/00-core-definitions.md §1.3): required core type/tags (>=1 status/*)/created, an H1 whose slug equals the filename, folder<->status matching.\n1. knowledge/notes/model-routing-policy.md (S1): type concept; tags [concept, status/stable, theme/routing]; created a real date; H1 '# Model Routing policy'; body describing how a task's model is chosen using vocabulary like routing/escalate/frontier (disjoint from 'how do we pick which model runs a task?').\n2. knowledge/notes/on-host-embeddings-keep-recall-private.md (S2): type concept; tags [concept, status/stable, theme/memory, theme/security]; created a real date; H1 '# On-host embeddings keep recall private'; body describing keeping recall private via on-host embedding (on-host/egress/embed) disjoint from 'stop the assistant from leaking private notes to the cloud'.\n3. If the [[Routing]] map note does not already exist, add a minimal conformant knowledge/maps/Routing.md (exempt folder) so S1's `up: \"[[Routing]]\"` resolves; otherwise drop the up: line. [[Memory]] already exists.\nUse the frontmatter sketches in 05 §5.2 as normative for the frontmatter; bodies are 1-2 lines.",
+      "acceptanceCriteria": [
+        "knowledge/notes/model-routing-policy.md and knowledge/notes/on-host-embeddings-keep-recall-private.md exist and pass `python3 tools/memory.py verify <path>`",
+        "Each note's H1 slug equals its filename and its frontmatter matches the 05 §5.2 sketch (type/tags/created)",
+        "If added, knowledge/maps/Routing.md prints `exempt` under verify and is excluded from index/eval scope",
+        "Each note body is lexically disjoint from its paraphrase query (shares meaning, not salient terms)",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Reused Phase-1 notes (markdown-vault-is-portable-memory.md, microvm-sandboxing-isolates-tool-execution.md, the planted secret vault-sync-automation-credentials.md) already ship — do not re-author them. created is not load-bearing for the semantic criterion. These notes are referenced by recall_eval.json in item 009, so they must exist first.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/05-eval-and-seed-corpus.md"
+      ]
+    },
+    {
+      "id": "009",
+      "type": "feature",
+      "priority": 1,
+      "title": "Land the atomic eval edit: SCHEMA_VERSION bump, eval decoupling, and semantic criterion",
+      "description": "Land the coordinated, ATOMIC eval edit in ONE item (spec 05 §4, 00 §6) — splitting any part breaks the suite. Do all of:\n1. Bump `SCHEMA_VERSION = 2` in tools/memory.py (DB-only; materializes the embeddings table via the existing _open_index DROP+recreate on the 1->2 mismatch).\n2. Add `EVAL_SCHEMA_VERSION = 1` near SCHEMA_VERSION (the recall_eval.json dataset-shape version, decoupled).\n3. Amend EVAL_CRITERIA to the eight keys ending in 'semantic'.\n4. Change `_validate_eval_dataset` to compare `dataset.get('schema_version') != EVAL_SCHEMA_VERSION` (NOT SCHEMA_VERSION), with the updated error message.\n5. Add the `semantic` block (3 expected + 2 failure cases, exactly per 05 §3.1) under `criteria` in tools/recall_eval.json, keeping `schema_version: 1` and `corpus_scope` unchanged.\n6. Realign the test helper `_valid_eval_dataset()` in tools/test_recall.py to build fixtures with `memory.EVAL_SCHEMA_VERSION` (NOT memory.SCHEMA_VERSION).\n7. Reword every stale 'seven'/'7/7'/'n/7' string in memory.py and test_recall.py to the amended eight-criteria wording (use `grep -n seven tools/memory.py tools/test_recall.py` to find them; the GATE: value is computed from len(results), only docstrings/comments are hardcoded).",
+      "acceptanceCriteria": [
+        "With SCHEMA_VERSION == 2, _validate_eval_dataset(json.load(recall_eval.json)) (schema_version 1) raises nothing",
+        "recall_eval.json's criteria keys are exactly the eight EVAL_CRITERIA, schema_version is still 1, and the semantic block has non-empty expected and failure arrays",
+        "EVAL_SCHEMA_VERSION = 1 exists and the validator compares against it, not SCHEMA_VERSION",
+        "No stale 'seven'/'7/7' string remains in tools/memory.py or tools/test_recall.py (grep clean)",
+        "BrokenEvalGateTest and EvalDatasetErrorTest pass; opening a v1 DB after the bump yields the embeddings table",
+        "python3 -m py_compile ... and python3 -m unittest discover -s tools -p 'test_*.py' pass"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001", "008"],
+      "notes": "Researcher-flagged conflict #4: bumping SCHEMA_VERSION without the EVAL_SCHEMA_VERSION decoupling would reject recall_eval.json and break the gate. The four edits (4a EVAL_CRITERIA, 4b decoupling, 4c json block, 4d test fixture) are atomic — land them together. The real 8/8 gate needs the embedding lane (item 011); the unittest suite stays green here regardless.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/05-eval-and-seed-corpus.md",
+        "specs/paios-daily-driver/semantic-recall/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "010",
+      "type": "test",
+      "priority": 1,
+      "title": "Add tools/test_semantic.py suite and extend typeCheckCommand",
+      "description": "Create tools/test_semantic.py (spec 06 §5) and extend the forge typeCheckCommand. The suite must pass in BOTH the embedding lane (fastembed + pre-fetched model) and the lexical-only lane (no dep), with no code change between lanes.\n1. Module top imports only stdlib + local siblings (unittest, json, socket, sqlite3, importlib.util, test_recall, test_memory, memory) plus a guarded `try: import semantic / except Exception: semantic = None`. numpy is imported LAZILY inside the embedding-path tests and the fake-embed helper only.\n2. Add the SEMANTIC_AVAILABLE probe (`_semantic_importable()` -> import semantic + is_available, never raises) and `_install_fake_embedder(testcase, *, ranking)` (lazy numpy; patches semantic.is_available/embed_query/embed_texts, restored via addCleanup).\n3. SemanticTestCase subclasses test_recall.RecallTestCase (temp vault + temp .cache/fts5/). Add the classes from 06 §5: EmbeddingPathTest (@skipUnless SEMANTIC_AVAILABLE), FusionTest (fake embedder, both lanes), DegradationTest (both lanes, never skipped), NoEgressTest (reuse test_recall._NoSocketGuard), SecretFloorTest, RebuildTest, PinGuardTest, StalenessTest, and an AuditAndFooterTest for the semantic-used footer + hashed-query audit.\n4. Extend forge.config.json typeCheckCommand by appending `tools/semantic.py tools/test_semantic.py` to the existing py_compile string.",
+      "acceptanceCriteria": [
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes WITHOUT fastembed installed (embedding-path tests reported skipped, not failed) and degradation tests run in that lane",
+        "Module import does not crash on a no-numpy host (numpy imported lazily, never at module top)",
+        "forge.config.json typeCheckCommand includes tools/semantic.py and tools/test_semantic.py, and that py_compile command passes",
+        "NoEgressTest asserts zero sockets opened on the recall/index paths (lexical-only lane at minimum)",
+        "No existing test_recall.py/test_memory.py class is modified by this item"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003", "005", "007", "009"],
+      "notes": "Embedding-path-only assertions are @unittest.skipUnless(SEMANTIC_AVAILABLE); fusion/marker/secret/rebuild tests use the deterministic fake embedder so they run dep-free in both lanes. The full 8/8 eval gate is verified separately in item 011 (needs the real model).",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/06-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "011",
+      "type": "chore",
+      "priority": 2,
+      "title": "Verify the 8/8 eval ship gate on the embedding lane",
+      "description": "Final acceptance gate (spec 05 §6, REQ-MEM-05). On the embedding-enabled lane (fastembed installed per item 002 and the BAAI/bge-small-en-v1.5 model pre-fetched into .cache/fts5/models/):\n1. Run `python3 tools/memory.py index` to build embeddings over the seed corpus, then `python3 tools/memory.py eval` and confirm it prints eight PASS lines and `GATE: 8/8`, exit 0; confirm `python3 tools/memory.py eval --json` emits {\"gate\":\"8/8\",\"passed\":8,\"total\":8,...}.\n2. Confirm a degraded/lexical-only run (no fastembed/model) yields `GATE: 7/8`, exit 1 — the semantic criterion's paraphrase cases fail without real embeddings (deliberate: the gate cannot be passed without working semantic recall).\n3. Confirm both lanes make zero network calls (the no-egress socket guard already covers this in the suite; spot-check index+eval under the guard).\nOnly add an RRF_K or minimum-cosine-floor change if a specific semantic failure case demands it (e.g. failure #2 floats an off-topic note to #1) — document and justify the change against that case; otherwise RRF_K stays 60 and no floor is added (the simplest passing configuration wins, OQ-B).",
+      "acceptanceCriteria": [
+        "`python3 tools/memory.py eval` prints GATE: 8/8 and exits 0 on the embedding lane; --json reports passed 8 / total 8",
+        "A degraded/lexical-only run yields GATE: 7/8 and exits 1",
+        "Both lanes make zero network calls during index + eval",
+        "No RRF_K/cosine-floor constant is added beyond RRF_K = 60 unless a specific semantic failure case required it (and any such change is documented and justified)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "needsHuman": false,
+      "dependsOn": ["002", "007", "008", "009", "010"],
+      "notes": "Requires the embedding lane (fastembed + pre-fetched model). If that lane is unavailable on this loop host (no network for the one-time model pre-fetch, or deps not installable), emit RAUF_NEEDS_HUMAN:<reason> — this gate cannot be validated lexical-only by design. Depends transitively on 001/003/005/006 via the items listed.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/semantic-recall/05-eval-and-seed-corpus.md"
+      ]
+    }
+  ]
+}

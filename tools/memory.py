@@ -98,6 +98,14 @@ TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
 # VOLATILE — tuned ONLY if the REQ-EVAL-02 gate demands it (OQ-B); 60 is the canonical default.
 RRF_K = 60
 
+# Embedding-side constants (03 §3). memory.py stays stdlib-pure: it never imports numpy and
+# never reaches into ``semantic`` at module-load time (the seam may be None). EMBED_MAX_TOKENS
+# mirrors 00 §6 (512) for the COARSE outer char guard below — the single binding char cap lives
+# in semantic._truncate (×6), so ×8 here is intentionally looser and the two never disagree.
+EMBED_MAX_TOKENS = 512                              # 00 §6 — token window (mirrored for the guard)
+_EMBED_CHAR_BUDGET = EMBED_MAX_TOKENS * 8           # COARSE outer guard (> the 02 §3 binding cap)
+_EMBED_BATCH_SIZE = 64                              # notes per embed_texts call. VOLATILE (C-7).
+
 INDEX_SCOPE_DEFAULT: tuple[str, ...] = ("inbox", "notes", "archive")   # lifecycle (OQ-1)
 INDEX_SCOPE_SOURCES: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps")
 
@@ -1092,6 +1100,9 @@ def _open_index() -> sqlite3.Connection:
             _drop_schema(conn)                     # DROP meta/manifest/notes_fts
             _create_schema(conn)
             _meta_set(conn, "schema_version", str(SCHEMA_VERSION))
+        if not _embeddings_pin_ok(conn):           # REQ-MAINT-01 — stale model/dim vector space
+            conn.execute("DELETE FROM embeddings")  # clear the stale vector space only (03 §4)
+            # back-filled on the next _refresh_index via the §4.1 missing-embedding branch
         conn.commit()
     except IndexUnavailableError:                   # FTS5 missing — close before propagating
         conn.close()                                # do not leak the connection
@@ -1384,6 +1395,163 @@ def _rotate_audit() -> None:
         print(f"warning: could not rotate audit log: {exc}", file=sys.stderr)
 
 
+def _embed_text(title: str | None, body: str) -> str:
+    """Build the whole-note embedding input ``title + "\\n" + body`` (03 §3.2, tech-spec §3.4).
+
+    Pre-trimmed to a generous char budget so a runaway body never bloats the tokenizer; the
+    pinned model (semantic.py) still applies its own EMBED_MAX_TOKENS token truncation. A note
+    with no H1 (title is None) embeds the body alone.
+
+    Args:
+        title: The note H1 (IndexRow.title / manifest.title), or None.
+        body: The raw note body (ParsedNote.body) — the SAME body _index_one writes to notes_fts.
+
+    Returns:
+        The truncated ``"<title>\\n<body>"`` text fed to semantic.embed_texts.
+    """
+    text = f"{title}\n{body}" if title else body
+    return text[:_EMBED_CHAR_BUDGET]
+
+
+def _missing_embedding(conn: sqlite3.Connection, rel: str) -> bool:
+    """True iff this in-scope note has a manifest row but no embeddings row (needs (re)embed, 03 §4.1)."""
+    return conn.execute(
+        "SELECT 1 FROM embeddings WHERE path = ? LIMIT 1", (rel,)
+    ).fetchone() is None
+
+
+def prior_title(conn: sqlite3.Connection, rel: str) -> str | None:
+    """Return manifest.title for an unchanged note AS-IS, including None (never '') (03 §4.1).
+
+    Equals extract_h1(body) — the same value the §3.1 path passes — so the back-filled vector
+    is byte-identical to the original embed for the same body. Coercing a NULL title to '' here
+    would embed ``"\\n<body>"`` vs. ``<body>`` — different vectors for the same note.
+    """
+    row = conn.execute("SELECT title FROM manifest WHERE path = ?", (rel,)).fetchone()
+    return row["title"] if row is not None else None
+
+
+def _refresh_embeddings(
+    conn: sqlite3.Connection,
+    *,
+    changed_texts: list[tuple[str, str]],
+    deleted_paths: list[str],
+) -> None:
+    """Reconcile the ``embeddings`` table against the notes ``_refresh_index`` re-indexed (03 §3.3).
+
+    Writes one L2-normalized vector per CHANGED non-secret in-scope note (the set already
+    secret-/scope-filtered by the caller, §3.1 — this function adds NO row a note is not
+    entitled to) and deletes rows for vanished/out-of-scope notes. Called once at the end of
+    ``_refresh_index`` over the SAME ``scope`` (REQ-IDX-04). Warm steady-state (empty
+    ``changed_texts`` and ``deleted_paths``) does ZERO embedding work (REQ-PERF-01).
+
+    Degradation (REQ-DEGRADE-01, REQ-PERF-02): if ``semantic`` is None or not available, the
+    function SKIPS all embedding work and returns — the lexical index has already been built by
+    the caller, so recall still works (degraded to lexical). Per-note/per-batch embed failure is
+    warned-and-skipped (00 §7). This function NEVER raises to the caller.
+
+    Args:
+        conn: The open index connection (caller commits).
+        changed_texts: ``(rel_path, embed_text)`` for each non-secret note (re)indexed this run.
+        deleted_paths: rel-paths whose manifest/notes_fts rows the caller already deleted.
+    """
+    # 1. Prune vanished/out-of-scope/now-secret rows in lockstep with notes_fts.
+    for rel in deleted_paths:
+        conn.execute("DELETE FROM embeddings WHERE path = ?", (rel,))
+
+    if not changed_texts:
+        return                                      # nothing re-indexed → no embed work (PERF-01)
+
+    # 2. Degradation gate — the lexical index is already built; embedding is best-effort.
+    if semantic is None or not semantic.is_available():     # 00 §1.1 seam + spec 02 gate
+        print("warning: semantic embeddings unavailable — index built lexical-only "
+              "(recall will degrade to lexical)", file=sys.stderr)
+        return                                      # REQ-DEGRADE-01 / REQ-PERF-02 — never blocks
+
+    # 3. Batched embed + upsert (REQ-PERF-02).
+    for start in range(0, len(changed_texts), _EMBED_BATCH_SIZE):
+        batch = changed_texts[start:start + _EMBED_BATCH_SIZE]
+        paths = [p for p, _ in batch]
+        texts = [t for _, t in batch]
+        try:
+            vectors = semantic.embed_texts(texts)   # (len(batch), EMBED_DIM) float32, normalized
+        except semantic.SemanticUnavailableError as exc:
+            # Mid-build model loss → skip the rest, keep the lexical index (00 §7, REQ-DEGRADE-01).
+            print(f"warning: embedding batch failed, skipping remaining notes: {exc}",
+                  file=sys.stderr)
+            return
+        for rel, vec in zip(paths, vectors):
+            try:
+                blob = semantic.vector_to_blob(vec)  # 00 §4/§5 — validates float32/contiguous
+            except (ValueError, TypeError) as exc:
+                print(f"warning: skipping embedding for {rel}: {exc}", file=sys.stderr)
+                continue                            # per-note skip; still lexically recallable
+            conn.execute(
+                "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?) "
+                "ON CONFLICT(path) DO UPDATE SET "
+                "model_id=excluded.model_id, dim=excluded.dim, vector=excluded.vector",
+                (rel, semantic.MODEL_ID, semantic.EMBED_DIM, blob),
+            )
+
+
+def _embeddings_pin_ok(conn: sqlite3.Connection) -> bool:
+    """Return True iff the stored embeddings all match the pinned model/dim (03 §4, REQ-MAINT-01).
+
+    Returns True for an empty/absent table (nothing to mismatch — a fresh build fills it) and
+    for ``semantic is None`` (the lexical store is untouched, not a pin failure). A single
+    mismatching row means the whole table was built under a different model and is a stale
+    vector space; the caller forces a rebuild (00 §4 pin-guard invariant).
+    """
+    if semantic is None:
+        return True
+    row = conn.execute(
+        "SELECT 1 FROM embeddings WHERE model_id != ? OR dim != ? LIMIT 1",
+        (semantic.MODEL_ID, semantic.EMBED_DIM),
+    ).fetchone()
+    return row is None
+
+
+def _load_embedding_matrix(
+    conn: sqlite3.Connection,
+    scope: tuple[str, ...],
+) -> tuple["object | None", list[str]]:
+    """Assemble the secret-filtered, in-scope embedding matrix for the cosine scan (03 §5, spec 04 §2).
+
+    Joins ``embeddings`` against ``manifest`` with the SAME two-layer secret guard as the
+    lexical query path (``m.excluded = 0 AND (sensitivity IS NULL OR sensitivity != 'secret')``
+    — REQ-SEC-02 defense-in-depth, SC-4) and restricts to the requested ``scope`` folders
+    (REQ-IDX-04 parity), so a vector is loaded ONLY for a note that is also lexically visible.
+    BLOBs are handed to ``semantic.matrix_from_blobs`` (numpy stays in semantic.py); corrupt
+    blobs are skipped-with-warning there (00 §7).
+
+    Returns ``(matrix, paths)`` with ``paths[i]`` labelling ``matrix[i]`` (``N == 0`` valid), or
+    ``(None, [])`` when ``semantic is None`` (defensive — the caller treats None as "no semantic
+    candidates" and degrades to lexical, REQ-DEGRADE-01).
+    """
+    if semantic is None:                            # no numpy/EMBED_DIM available → empty
+        return None, []
+
+    placeholders = ",".join("?" for _ in scope)
+    rows = conn.execute(
+        f"SELECT e.path AS path, e.vector AS vector "
+        f"FROM embeddings e JOIN manifest m ON m.path = e.path "
+        f"WHERE m.excluded = 0 "
+        f"  AND (m.sensitivity IS NULL OR m.sensitivity != 'secret') "   # SC-4 defense-in-depth
+        f"  AND m.folder IN ({placeholders}) "                            # REQ-IDX-04 scope parity
+        f"ORDER BY e.path",
+        tuple(scope),
+    ).fetchall()
+
+    # memory.py reads the BLOBs (stdlib) but never touches numpy — the float32 reconstruction +
+    # stacking is delegated to semantic.matrix_from_blobs (00 §5), which returns the matrix and
+    # the indices it kept (corrupt/wrong-length blobs dropped with a warning, 00 §7).
+    blobs = [r["vector"] for r in rows]
+    row_paths = [r["path"] for r in rows]
+    matrix, kept = semantic.matrix_from_blobs(blobs)        # 00 §5 — numpy lives in semantic.py
+    paths = [row_paths[i] for i in kept]
+    return matrix, paths                                    # matrix is (0, EMBED_DIM) when kept == []
+
+
 def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:
     """Reconcile the index against the vault and return transparency counters (REQ-IDX-03).
 
@@ -1405,6 +1573,7 @@ def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexSta
     refreshed = deleted = skipped_secret = 0
     walked = _indexable_notes(scope)
     on_disk: set[str] = set()
+    changed: list[tuple[str, str]] = []     # (rel_path, embed_text) for (re)embedded notes (03 §3.1)
 
     for folder, note in walked:
         if note.parse_error is not None:
@@ -1434,20 +1603,31 @@ def _refresh_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexSta
             # content identical; only mtime/size drifted — refresh stat keys, no re-index
             conn.execute("UPDATE manifest SET mtime = ?, size = ? WHERE path = ?",
                          (st.st_mtime, st.st_size, rel))
+            # ...BUT re-embed if the vector is missing (pin-clear, first build after a degraded
+            # run, etc.) and the note is embeddable (not secret) — 03 §4.1 back-fill.
+            if _note_sensitivity(note) != "secret" and _missing_embedding(conn, rel):
+                changed.append((rel, _embed_text(prior_title(conn, rel), note.body)))
             continue
         row = _build_index_row(folder, note, sha256=digest, mtime=st.st_mtime, size=st.st_size)
         if row.excluded:
             skipped_secret += 1
         _index_one(conn, row, note.body)
         refreshed += 1
+        if not row.excluded:                        # mirror the _index_one secret gate (03 §3.1)
+            changed.append((row.path, _embed_text(row.title, note.body)))
 
     # Removed (and out-of-scope pruning): manifest paths no longer on the in-scope disk set.
     stored_paths = [r["path"] for r in conn.execute("SELECT path FROM manifest").fetchall()]
+    deleted_paths: list[str] = []
     for rel in stored_paths:
         if rel not in on_disk:
             conn.execute("DELETE FROM manifest WHERE path = ?", (rel,))
             conn.execute("DELETE FROM notes_fts WHERE path = ?", (rel,))
+            deleted_paths.append(rel)
             deleted += 1
+
+    # Embeddings refresh over the SAME scope, only the changed/vanished set (03 §3.1, REQ-IDX-03).
+    _refresh_embeddings(conn, changed_texts=changed, deleted_paths=deleted_paths)
 
     _meta_set(conn, "built_at", repr(time.time()))
     _meta_set(conn, "scope", TAG_DELIM.join(scope))

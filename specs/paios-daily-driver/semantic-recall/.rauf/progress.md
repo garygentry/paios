@@ -38,3 +38,24 @@
   omission is a defect; code is source of truth and the suite must stay green.
 - The AST scan is purely static (no `import semantic.py`), so it runs identically
   in both lanes. semantic.py is now positively pinned to {fastembed, numpy, memory}.
+
+## Item 005 (embeddings storage/refresh in memory.py) — learnings
+
+- memory.py cannot reference `semantic.EMBED_MAX_TOKENS` at module-load (the seam may be
+  None), so a memory-local `EMBED_MAX_TOKENS = 512` constant mirrors 00 §6 purely for the
+  COARSE `_EMBED_CHAR_BUDGET = ×8` outer guard. The single BINDING char cap stays in
+  semantic._truncate (×6); ×8 ≥ ×6 so the two layers never disagree on the text reaching
+  the model. `_load_embedding_matrix` is annotated `-> tuple["object | None", ...]` (not
+  `np.ndarray`) to keep numpy out of memory.py entirely.
+- `_embeddings_pin_ok`/`_load_embedding_matrix`/etc. are referenced by `_open_index` and
+  `_refresh_index` which appear EARLIER in the file — fine, Python resolves names at call
+  time. Placed the new helpers just above `_refresh_index`.
+- The §4.1 back-fill lives in the sha256 fast-path branch, NOT the stat fast-path. So a
+  truly-warm run (mtime+size match) does ZERO embedding work and never even queries
+  `_missing_embedding`. Back-fill only fires when content is unchanged but stat drifted
+  (or the embeddings row is gone) — verified: wipe embeddings + bump mtime → exactly 1
+  re-embed, no lexical re-index.
+- `test_recall.PerfAndNetworkTest.test_recall_under_ci_ceiling` is an env-FLAKY tripwire
+  (2 s ceiling over a `run_cli` subprocess on a 2000-note vault). It fails under machine
+  load on the BASELINE too (stash-tested: 1/3 fail unchanged). In-process warm recall is
+  0.24 s both with and without this item's changes — zero real regression. Don't chase it.

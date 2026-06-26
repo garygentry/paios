@@ -1,6 +1,6 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-5-loop",
+  "currentStage": "forge-6-docs",
   "updatedAt": "2026-06-26T00:00:00Z",
   "branch": "forge/paios-daily-driver",
   "stages": {
@@ -103,8 +103,16 @@
       "fixedAt": "2026-06-26T00:00:00Z"
     },
     "forge-5-loop": {
-      "status": "in-progress",
-      "startedAt": "2026-06-26T00:00:00Z"
+      "status": "complete",
+      "startedAt": "2026-06-26T00:00:00Z",
+      "completedAt": "2026-06-26T00:00:00Z",
+      "basedOnVersions": {
+        "forge-4-backlog": 1
+      },
+      "artifacts": [
+        "specs/paios-daily-driver/semantic-recall/.rauf/state.json"
+      ],
+      "notes": "12/12 items done (1 review-created fix item 012). 8/8 eval ship gate passed on the embedding lane. Full suite green (119 tests)."
     }
   }
 }

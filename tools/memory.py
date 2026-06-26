@@ -899,39 +899,111 @@ def cmd_recall(args: argparse.Namespace) -> int:
     """
     scope = INDEX_SCOPE_SOURCES if args.include_sources else INDEX_SCOPE_DEFAULT
     try:
-        conn = _open_index_or_rebuild()
+        results, stats, semantic_used = _recall_with_meta(
+            (args.query or None),
+            tag=args.tag,
+            type=args.type,
+            status=(args.status or None),
+            scope=scope,
+            include_aged=bool(args.include_aged),
+        )
     except IndexUnavailableError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except IndexError_ as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+    if args.json:
+        _render_results_json(results)
+    else:
+        _render_results_human(results, stats, semantic_used)
+
+    _audit("recall", (args.query or None), len(results), stats.scope)
+    return 0
+
+
+def recall(
+    query: "str | None",
+    *,
+    tag: "str | None" = None,
+    type: "str | None" = None,
+    status: "str | None" = None,
+    scope: tuple[str, ...] = INDEX_SCOPE_DEFAULT,
+    include_aged: bool = False,
+) -> list["RecallResult"]:
+    """Run the fused (semantic + lexical) recall pipeline and return cited, ranked hits.
+
+    The charter ``recall`` function (01 §6.2) consumed by mcp-vault-server. Returns the public
+    RecallResult contract (00 §2) — the SAME 9-key projection that ``recall --json`` emits.
+
+    In this refactor (item 006) semantic recall is a stub (_semantic_search returns ([], False)),
+    so the result set is byte-for-byte the Phase-1 lexical-only list; item 007 drops in real
+    fusion. recall() NEVER hard-fails on a missing model (exit 0, SC-3).
+    """
+    results, _stats, _semantic_used = _recall_with_meta(
+        query, tag=tag, type=type, status=status, scope=scope, include_aged=include_aged
+    )
+    return results
+
+
+def _semantic_search(
+    conn: sqlite3.Connection,
+    q: RecallQuery,
+) -> tuple[list, bool]:
+    """STUB (item 006): semantic recall not wired yet — always degrades to lexical-only.
+
+    Item 007 replaces this with the real embed_query -> _load_embedding_matrix -> cosine_topk
+    path (spec 04 §7). Until then it returns ([], False) so fusion runs lexical-only and the
+    footer reports the degraded notice.
+    """
+    return [], False
+
+
+def _recall_with_meta(
+    query: "str | None",
+    *,
+    tag: "str | None",
+    type: "str | None",
+    status: "str | None",
+    scope: tuple[str, ...],
+    include_aged: bool,
+) -> tuple[list["RecallResult"], IndexStats, bool]:
+    """Internal: run the recall pipeline and ALSO return IndexStats + semantic_used (spec 04 §2).
+
+    cmd_recall calls THIS; the public recall() discards the extra two values. Raises
+    IndexUnavailableError / IndexError_ from the index-open / refresh step — both land on the
+    same exit-1 mapping in cmd_recall, identical to Phase 1. Every OTHER failure degrades to
+    lexical-only (REQ-DEGRADE-01).
+    """
+    conn = _open_index_or_rebuild()
     try:
         stats = _refresh_index(conn, scope)
 
         q = RecallQuery(
-            query=(args.query or None),
-            tag=args.tag,
-            note_type=args.type,
-            status=(_normalize_status(args.status) if args.status else None),
-            as_json=bool(args.json),
-            include_sources=bool(args.include_sources),
-            include_aged=bool(args.include_aged),
+            query=(query or None),
+            tag=tag,
+            note_type=type,
+            status=(_normalize_status(status) if status else None),
+            as_json=False,
+            include_sources=(scope == INDEX_SCOPE_SOURCES),
+            include_aged=include_aged,
         )
 
-        hits = _fts_search(conn, q)
-        ranked = _rank_hits(hits, q)
+        lexical = _fts_search(conn, q)
+        semantic_hits, semantic_used = _semantic_search(conn, q)
+
+        # Item 006: no real fusion yet — rank the lexical Hits directly (relevance_by_path=None
+        # == byte-for-byte Phase-1), then project. Item 007 inserts _rrf_fuse here and passes
+        # relevance_by_path so the fused RRF value drives relevance.
+        ranked = _rank_hits(lexical, q)
         ranked = _detect_conflicts(ranked)
 
-        if q.as_json:
-            _render_hits_json(ranked)
-        else:
-            _render_hits_human(ranked, stats)
-
-        _audit("recall", q.query, len(ranked), stats.scope)
+        origins: dict[str, Origin] = {h.path: "lexical" for h in lexical}
+        results = _to_recall_results(ranked, origins)
+        return results, stats, semantic_used
     finally:
         conn.close()
-    return 0
 
 
 def _normalize_status(value: str) -> str:
@@ -1829,7 +1901,12 @@ def _seed_age_penalty(
     return 0.0, ()
 
 
-def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
+def _rank_hits(
+    hits: list["Hit"],
+    q: RecallQuery,
+    *,
+    relevance_by_path: "dict[str, float] | None" = None,
+) -> list["RankedHit"]:
     """Score, mark, filter, and sort the FTS candidate set (spec 03 §5, tech-spec §3.6).
 
     For each Hit::
@@ -1839,6 +1916,13 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
         penalty, markers = _seed_age_penalty(hit.status, hit.created)  (retention, REQ-QUAL-03)
         score            = relevance * weight - penalty
         markers         += (MARKER_STALE,) if status == "status/archived"  (REQ-QUAL-01)
+
+    Relevance source (spec 04 §4.1): UNCHANGED for the lexical-only path — when
+    ``relevance_by_path is None``, relevance == ``-hit.bm25`` exactly as Phase 1
+    (byte-for-byte). When the fusion pass supplies ``relevance_by_path`` (path -> fused
+    RRF score), THAT value replaces ``-bm25`` as the relevance term; everything else
+    (status weight, seed-age penalty, [stale]/[aged] markers, aged-hide, tiebreak sort)
+    is identical.
 
     C-7 (bm25 sign): SQLite's ``bm25()`` returns LOWER == more relevant, so ``-bm25``
     makes higher == better. A more-relevant hit (smaller raw bm25) thus ranks first.
@@ -1866,7 +1950,10 @@ def _rank_hits(hits: list["Hit"], q: RecallQuery) -> list["RankedHit"]:
     """
     ranked: list[RankedHit] = []
     for h in hits:
-        relevance = -h.bm25
+        if relevance_by_path is not None:
+            relevance = relevance_by_path[h.path]   # FUSED RRF score (descending == better)
+        else:
+            relevance = -h.bm25                      # Phase-1 lexical (unchanged)
         weight = _status_weight(h.status)
         penalty, age_markers = _seed_age_penalty(h.status, h.created)
         score = relevance * weight - penalty
@@ -2079,8 +2166,40 @@ def _render_markers(markers: tuple[str, ...]) -> str:
     return " ".join(glyphs)
 
 
-def _render_hits_human(ranked: list["RankedHit"], stats: IndexStats) -> None:
-    """Print ranked cited hits to stdout + a transparency footer to stderr (spec 03 §6.1).
+def _to_recall_results(
+    ranked: list["RankedHit"],
+    origins: "dict[str, Origin]",
+) -> list["RecallResult"]:
+    """Project the post-fusion, post-conflict RankedHit list to RecallResult (spec 04 §6, 00 §2).
+
+    The SINGLE place the 9-key contract is materialized (used by both recall() and --json) so
+    the importable and CLI outputs are identical (SC-7). The eight inherited keys are
+    byte-for-byte the fts5-recall projection; ``origin`` is the one additive key (defaults to
+    "lexical" for any path missing from ``origins`` — a ranked hit always has an origin).
+    """
+    results: list[RecallResult] = []
+    for rh in ranked:
+        h = rh.hit
+        results.append({
+            "path": h.path,
+            "title": h.title,
+            "snippet": h.snippet,
+            "type": h.note_type,
+            "status": h.status,
+            "created": h.created,
+            "score": rh.score,
+            "markers": list(rh.markers),
+            "origin": origins.get(h.path, "lexical"),
+        })
+    return results
+
+
+def _render_results_human(
+    results: list["RecallResult"],
+    stats: IndexStats,
+    semantic_used: bool,
+) -> None:
+    """Print cited RecallResult hits to stdout + transparency footer to stderr (spec 04 §6/§8).
 
     Per hit (REQ-RECALL-02 — path + H1 title + matched snippet)::
 
@@ -2091,28 +2210,32 @@ def _render_hits_human(ranked: list["RankedHit"], stats: IndexStats) -> None:
     On no match, prints ``no results`` to STDERR (nothing to stdout, so a piped
     consumer sees clean/empty stdout; recall still exits 0, REQ-RECALL-05).
 
-    The transparency footer (REQ-OBS-02) always goes to STDERR (keeps stdout
-    pipe-clean): index freshness + indexed/skipped counts from IndexStats.
+    The transparency footer (REQ-OBS-02) + the semantic-used/degraded notice
+    (REQ-DEGRADE-02, SC-8) always go to STDERR (keeps stdout pipe-clean).
     """
-    for rh in ranked:
-        h = rh.hit
-        title = h.title or "?"
-        markers = _render_markers(rh.markers)
-        header = f"{h.path}  — {title}  [{h.status or '?'}]"
+    for r in results:
+        title = r["title"] or "?"
+        markers = _render_markers(tuple(r["markers"]))
+        header = f"{r['path']}  — {title}  [{r['status'] or '?'}]"
         if markers:
             header += f" {markers}"
         print(header)
-        if h.snippet:
-            print(f"    {h.snippet}")
+        if r["snippet"]:
+            print(f"    {r['snippet']}")
 
-    if not ranked:
+    if not results:
         print("no results", file=sys.stderr)
 
-    _print_footer(stats)
+    _print_footer(stats, semantic_used=semantic_used)
 
 
-def _print_footer(stats: IndexStats) -> None:
-    """Write the OBS-02 transparency footer to stderr (spec 03 §6.1)."""
+def _print_footer(stats: IndexStats, *, semantic_used: "bool | None" = None) -> None:
+    """Write the OBS-02 transparency footer to stderr (spec 03 §6.1, spec 04 §8).
+
+    ``semantic_used`` defaults to None so non-recall callers (index --status) are unaffected —
+    the index-freshness footer line is UNCHANGED (byte-for-byte). When ``semantic_used`` is not
+    None, an adjacent line states whether semantic recall ran or degraded (REQ-DEGRADE-02, SC-8).
+    """
     scope = ",".join(stats.scope)
     footer = (
         f"index: {stats.indexed} notes "
@@ -2121,31 +2244,25 @@ def _print_footer(stats: IndexStats) -> None:
         f"scope={scope}"
     )
     print(footer, file=sys.stderr)
+    if semantic_used is True:
+        print("recall: semantic recall on (fused with lexical)", file=sys.stderr)
+    elif semantic_used is False:
+        print(
+            "recall: semantic recall unavailable — lexical-only results",
+            file=sys.stderr,
+        )
 
 
-def _render_hits_json(ranked: list["RankedHit"]) -> None:
-    """Print the ranked hits as a JSON array to stdout (spec 03 §6.2, REQ-RECALL-04).
+def _render_results_json(results: list["RecallResult"]) -> None:
+    """Print the 9-key RecallResult array to stdout (spec 04 §6, REQ-RECALL-04).
 
-    Each element carries EXACTLY the machine-contract key set (00 §3 RankedHit
-    projection): ``{path, title, snippet, type, status, created, score, markers}``.
-    ``markers`` is the list of raw MARKER_* values (NOT the rendered glyphs).
-    No-match prints ``[]`` (REQ-RECALL-05). The footer is NOT emitted here so
-    stdout stays valid JSON.
+    Each element carries EXACTLY the nine-key machine contract (00 §2): the eight inherited
+    fts5-recall keys ``{path, title, snippet, type, status, created, score, markers}`` plus
+    ``origin``. ``markers`` is the list of raw MARKER_* values (NOT the rendered glyphs).
+    No-match prints ``[]`` (REQ-RECALL-05). The footer is NOT emitted here so stdout stays
+    valid JSON.
     """
-    payload = [
-        {
-            "path": rh.hit.path,
-            "title": rh.hit.title,
-            "snippet": rh.hit.snippet,
-            "type": rh.hit.note_type,
-            "status": rh.hit.status,
-            "created": rh.hit.created,
-            "score": rh.score,
-            "markers": list(rh.markers),
-        }
-        for rh in ranked
-    ]
-    print(json.dumps(payload, ensure_ascii=False))
+    print(json.dumps(results, ensure_ascii=False))
 
 
 def _rebuild_index(conn: sqlite3.Connection, scope: tuple[str, ...]) -> IndexStats:

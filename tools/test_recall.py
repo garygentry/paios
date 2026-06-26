@@ -324,8 +324,10 @@ class RankingTest(RecallTestCase):
         self.assertTrue(payload)
         self.assertEqual(
             set(payload[0]),
-            {"path", "title", "snippet", "type", "status", "created", "score", "markers"},
+            {"path", "title", "snippet", "type", "status", "created", "score",
+             "markers", "origin"},
         )
+        self.assertEqual(payload[0]["origin"], "lexical")
 
     def test_citation_human_has_path_title_snippet(self):
         self.write_note("notes", "alpha.md",

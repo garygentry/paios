@@ -138,8 +138,8 @@
         "All existing Phase-1 recall/ranking/filter/conflict/negative-memory tests in test_recall.py stay green (no regression, SC-2)",
         "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py and python3 -m unittest discover -s tools -p 'test_*.py' pass"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T14:50:30.462Z",
       "dependsOn": [
         "001"
       ],

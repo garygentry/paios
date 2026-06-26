@@ -59,3 +59,17 @@
   (2 s ceiling over a `run_cli` subprocess on a 2000-note vault). It fails under machine
   load on the BASELINE too (stash-tested: 1/3 fail unchanged). In-process warm recall is
   0.24 s both with and without this item's changes — zero real regression. Don't chase it.
+
+## Item 006 (recall refactor + lexical parity) — learnings
+
+- The Phase-1 `RankingTest.test_json_projection_keys` hard-asserted the exact 8-key set,
+  so adding `origin` (the new 9th contract key) FAILS it. Updated that test to the 9-key
+  set + an `origin == 'lexical'` assertion — this is the intended contract change (00 §2),
+  not a regression. No other Phase-1 test referenced the projection key set.
+- `_recall_with_meta` sets `as_json=False` on the RecallQuery unconditionally (projection
+  is contract-shaped, not CLI-mode-driven); `_fts_search`/`_rank_hits` never read `as_json`,
+  so this is safe. cmd_recall now branches on `args.json` at the render step only.
+- Verified `recall("…") == json.loads(recall --json …)` — one projection point
+  (`_to_recall_results`) guarantees SC-7. Stub `_semantic_search` returns ([], False) so
+  the footer prints the degraded notice and item 007 can drop in real fusion by replacing
+  the stub + passing `relevance_by_path` to `_rank_hits`.

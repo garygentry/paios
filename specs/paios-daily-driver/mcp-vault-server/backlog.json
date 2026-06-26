@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "1",
+  "project": "mcp-vault-server",
+  "description": "MCP vault server (epic member of paios-daily-driver): a thin, on-host stdio MCP protocol adapter over the shipped semantic-recall layer. Exposes two read-only tools, vault_recall and vault_status, that wrap tools/memory.py without re-implementing any recall logic. All MCP-SDK code is isolated in a new tools/mcp_vault_server.py so memory.py stays Python-stdlib-pure; the SDK is an optional, pinned dependency absent from the default test baseline (two-lane testing). Enforces an independent secret/exempt-folder security boundary, content-hash-pinned tool descriptors, and per-call handler isolation. Built foundation-first from the implementation spec suite (00 core-definitions, 01 architecture-layout, 02 recall-tool, 03 status-tool, 04 security-boundary, 05 testing-strategy).",
+  "items": [
+    {
+      "id": "001",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add memory.py read-only seams: recall_with_meta() and index_status()",
+      "description": "Add two additive, stdlib-pure public wrappers to tools/memory.py per spec 01 §3. Both are read-only with NO behavioral change to any existing function. memory.py must stay third-party-import-free (the ImportHygieneTest / stdlib-purity floor must still pass).\n\n1. recall_with_meta(query, *, tag=None, type=None, status=None, scope=INDEX_SCOPE_DEFAULT, include_aged=False) -> tuple[list[RecallResult], IndexStats, bool]: a thin re-export that delegates straight to the existing internal _recall_with_meta (tools/memory.py:1127) and returns its full (results, stats, semantic_used) tuple. Add NO logic. Leave the existing recall() (tools/memory.py:938) completely unchanged — it keeps returning only the results list. Because both delegate to the same _recall_with_meta, recall_with_meta(...)[0] must be element-for-element identical to recall(...) for the same args.\n\n2. index_status() -> IndexStats | None: read-only index status WITHOUT building, refreshing, or querying. Implementation: db_path = _index_path() (tools/memory.py:537); if not db_path.exists(): return None; else open a NON-CREATING read-only connection — conn = sqlite3.connect(f\"file:{db_path}?mode=ro\", uri=True); conn.row_factory = sqlite3.Row; return _read_stats(conn, INDEX_SCOPE_DEFAULT) (tools/memory.py:2479) in a try/finally that closes the conn. It MUST NOT call _open_index() (memory.py:1313), _open_index_or_rebuild() (memory.py:2456), or _refresh_index() — all of those create the db file / apply schema, which is a write side effect.\n\nPlace both functions near the existing recall/stats code. Do not add any import of a third-party package. sqlite3 is already imported by memory.py.",
+      "acceptanceCriteria": [
+        "tools/memory.py defines recall_with_meta(query, *, tag, type, status, scope, include_aged) delegating to _recall_with_meta and returning (results, stats, semantic_used)",
+        "tools/memory.py defines index_status() returning None when _index_path() does not exist and an IndexStats via a read-only mode=ro connection + _read_stats when it does",
+        "index_status() never calls _open_index/_open_index_or_rebuild/_refresh_index (no build, refresh, or write side effect)",
+        "recall() is unchanged and recall_with_meta(...)[0] equals recall(...) for the same args",
+        "memory.py adds no third-party import (stdlib-purity floor intact)",
+        "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py passes",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Spec 01 §3.1/§3.2 give the exact bodies. Upstream symbols confirmed: _recall_with_meta memory.py:1127, recall memory.py:938, _index_path memory.py:537, _read_stats memory.py:2479, INDEX_SCOPE_DEFAULT memory.py:118, IndexStats memory.py:443. V-009: there is no existing read-only/non-creating open helper to reuse — the mode=ro connect is genuinely net-new. Behavioral parity / no-build tests for these seams land in item 002's test file (it must import mcp_vault_server, created in 002); this item is verified structurally via py_compile + import hygiene + the existing suite.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "002",
+      "type": "feature",
+      "priority": 1,
+      "title": "Create mcp_vault_server.py core module, descriptor lock, requirements, and seed tests",
+      "description": "Create tools/mcp_vault_server.py implementing the full spec-00 surface (types, error model, descriptors, pinning, the SDK import seam), plus the pinned lock file, the isolated requirements file, and the test file with shared fixtures and the foundation test classes.\n\ntools/mcp_vault_server.py:\n1. Stdlib imports: hashlib, json, sys, pathlib.Path, typing (Any, Literal, TypedDict).\n2. Upstream imports from memory: EXEMPT_FOLDERS, INDEX_SCOPE_DEFAULT, IndexUnavailableError, Origin, RecallResult, _audit, index_status, recall_with_meta. Also `import semantic`.\n3. MCP-SDK import seam (the ONLY SDK import in the codebase): try: from mcp.server.fastmcp import FastMCP; MCP_AVAILABLE=True; except Exception: FastMCP=None; MCP_AVAILABLE=False. VERIFY-BEFORE-IMPLEMENT (OQ-T3): the `mcp` package is not yet in the repo — confirm the exact import path against the pinned SDK; if it differs, fix it ONLY inside this seam.\n4. Error model (spec 00 §7): VaultServerError(Exception) with class attr code='VAULT_SERVER_ERROR' and __init__ setting self.message; subclasses ToolInputError (code 'TOOL_INPUT_INVALID'), ScopeRejectedError (code 'SCOPE_REJECTED'), ToolUnavailableError (code 'RECALL_UNAVAILABLE').\n5. Envelopes (spec 00 §5): RecallEnvelope TypedDict {results: list[RecallResult], degraded: bool, count: int}; StatusEnvelope TypedDict {index_available: bool, fresh: bool, degraded: bool}.\n6. Input model + constants (spec 00 §6): RecallToolInput TypedDict (total=False); ALLOWED_SCOPE = frozenset(INDEX_SCOPE_DEFAULT); WRAPPER_OVERHEAD_BUDGET_MS = 50.0.\n7. Descriptor builders (spec 00 §3/§4) — pure/deterministic, no I/O or clock: RECALL_TOOL_NAME='vault_recall', STATUS_TOOL_NAME='vault_status', build_recall_descriptor() and build_status_descriptor() returning the exact {name, description, inputSchema} dicts in the spec.\n8. Pinning (spec 00 §8): DESCRIPTOR_LOCK_PATH = Path(__file__).resolve().parent / 'mcp_descriptors.lock'; _canonical_descriptor_bytes() = json.dumps([build_recall_descriptor(), build_status_descriptor()], sort_keys=True, separators=(',',':'), ensure_ascii=True).encode('utf-8'); DESCRIPTOR_HASH = hashlib.sha256(_canonical_descriptor_bytes()).hexdigest(); _recompute_descriptor_hash() recomputing the same; DescriptorDriftError(VaultServerError) code='DESCRIPTOR_DRIFT'.\n\nCreate tools/requirements-mcp.txt: pin the official MCP Python SDK (e.g. `mcp==<pinned>`), mirroring tools/requirements-semantic.txt header style; NOT added to the test baseline.\n\nCreate tools/mcp_descriptors.lock: a single line = the lowercase SHA-256 hex of DESCRIPTOR_HASH plus a trailing newline (no JSON, no comments). Generate it from the real DESCRIPTOR_HASH value.\n\nCreate tools/test_mcp_vault_server.py per spec 05 §2/§5: a `sys.path.insert(0, str(Path(__file__).resolve().parent))` shim, `import memory`, `import test_memory`, guarded `import mcp_vault_server as mvs`, `MCP_AVAILABLE = mvs.MCP_AVAILABLE`. Add the §5 fixtures/helpers exactly: _inject_fake_recall, _fake_hit, _fake_index_stats, class _Spy, _spy_audit, _spy, and class MCPVaultTestCase(test_memory.VaultTestCase). Add foundation test classes: DiscoverNameGuardTest; DescriptorPinTest (live hash == lock; assert_descriptors_pinned-not-yet-present so test only the hash equality + stability + a mutated-builder drift using _recompute is deferred to item 003 — here assert DESCRIPTOR_HASH == lock contents and DESCRIPTOR_HASH == _recompute_descriptor_hash()); RecallWithMetaParityTest; IndexStatusNoBuildTest. End the file with `if __name__ == '__main__': unittest.main()`.\n\nThe module MUST import cleanly with the SDK absent (MCP_AVAILABLE False).",
+      "acceptanceCriteria": [
+        "tools/mcp_vault_server.py imports cleanly with the mcp SDK absent and sets MCP_AVAILABLE to False",
+        "Error model present: VaultServerError/ToolInputError/ScopeRejectedError/ToolUnavailableError each carry the stable code and a leak-free message",
+        "build_recall_descriptor() and build_status_descriptor() are pure (no I/O, no clock) and return the spec 00 §3/§4 schemas; RECALL_TOOL_NAME=='vault_recall', STATUS_TOOL_NAME=='vault_status'",
+        "DESCRIPTOR_HASH is stable across calls (== _recompute_descriptor_hash()) and equals the contents of tools/mcp_descriptors.lock (stripped)",
+        "RecallEnvelope/StatusEnvelope/RecallToolInput defined with exactly the spec 00 §5/§6 keys; ALLOWED_SCOPE and WRAPPER_OVERHEAD_BUDGET_MS==50.0 present",
+        "tools/requirements-mcp.txt pins the MCP SDK and is NOT added to the test baseline",
+        "tools/test_mcp_vault_server.py defines the §5 fixtures/helpers and DiscoverNameGuardTest, DescriptorPinTest, RecallWithMetaParityTest, IndexStatusNoBuildTest",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Spec 00 has the exact code for every symbol. The test file is born here with shared fixtures so later items only ADD their own test classes. RecallWithMetaParityTest and IndexStatusNoBuildTest verify item 001's seams against a real temp vault (MCPVaultTestCase subclasses test_memory.VaultTestCase). assert_descriptors_pinned() itself is added in item 003 (spec 04 §2) — do not call it here. OQ-T3: the mcp SDK version/import path must be confirmed when requirements-mcp.txt is first resolved; keep all SDK touch-points behind the MCP_AVAILABLE seam so py_compile works with the SDK absent.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/00-core-definitions.md",
+        "specs/paios-daily-driver/mcp-vault-server/01-architecture-layout.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "003",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the security boundary: scope guard, path re-check, drift assertion, handler isolation",
+      "description": "Add the four security mechanisms (spec 04) to tools/mcp_vault_server.py, plus their core-lane tests. All are read-only and bind to the error model + pinning constants from item 002.\n\n1. validate_scope(scope: list[str] | None) -> tuple[str, ...] (spec 04 §3): None -> return INDEX_SCOPE_DEFAULT; not a list / not all str -> raise ToolInputError('scope must be an array of strings'); empty list -> raise ToolInputError('scope, if provided, must be a non-empty array'); compute requested = {s.strip() for s in scope}; rejected = requested - ALLOWED_SCOPE; if rejected -> raise ScopeRejectedError naming sorted(rejected), sorted(ALLOWED_SCOPE), sorted(EXEMPT_FOLDERS); else return tuple(sorted(requested)). Never returns 'sources'/'maps'.\n\n2. filter_hits_to_scope(hits, allowed_scope) -> list[RecallResult] (spec 04 §4): keep a hit iff hit['path'].split('/',1)[0] is in set(allowed_scope); drop others, preserving order; collect dropped top-level folders and, if any, call _log_scope_drop(count, folders) (a helper writing ONE leak-free stderr line carrying only the count and folder names — never path/snippet/title). Never raises.\n\n3. assert_descriptors_pinned() -> None (spec 04 §2): read DESCRIPTOR_LOCK_PATH.read_text(encoding='utf-8').strip(); on OSError raise DescriptorDriftError (fail-closed, treat missing/unreadable lock as drift); if pinned != DESCRIPTOR_HASH raise DescriptorDriftError naming both hashes and pointing at the re-pin procedure. Leak-free messages, no stack trace.\n\n4. isolated_handler(fn) decorator (spec 04 §7) using functools.wraps: try fn(...); except VaultServerError as exc -> return _error_result(exc.code, exc.message); except (IndexUnavailableError, IndexError_) -> return _error_result(ToolUnavailableError.code, 'recall is unavailable: the index could not be built or opened'); except Exception -> return _error_result(VaultServerError.code, 'an internal server error occurred handling the tool call'). Never catches BaseException (KeyboardInterrupt/SystemExit propagate). Import IndexError_ here, guarded: `from memory import IndexError_, IndexUnavailableError`. Add the SDK-shaped helpers _error_result(code, message) -> dict, _is_error_result(result) -> bool, _error_code(result) -> str (spec 04 §7; their exact dict shape is the OQ-T3 touch-point — pick a structured {code, message} shape now and keep all three consistent).\n\nAdd to tools/test_mcp_vault_server.py: ScopeGuardTest, PathRecheckTest, HandlerIsolationTest (spec 05 §3.1), plus the now-implementable DescriptorPinTest mutated-builder drift case (patch build_recall_descriptor so the live hash drifts and assert assert_descriptors_pinned() raises DescriptorDriftError; restore in cleanup).",
+      "acceptanceCriteria": [
+        "validate_scope(None) == INDEX_SCOPE_DEFAULT; validate_scope(['notes']) == ('notes',); validate_scope(['sources']), (['maps']), (['bogus']) each raise ScopeRejectedError; a non-list and an empty list raise ToolInputError; no return path contains 'sources' or 'maps'",
+        "filter_hits_to_scope drops a hit whose path top-segment is not in allowed_scope, keeps in-scope hits in original order, never raises, and logs drops leak-free (no path/snippet)",
+        "assert_descriptors_pinned() does not raise when lock == DESCRIPTOR_HASH and raises DescriptorDriftError when the lock is missing/unreadable or the live hash drifts",
+        "isolated_handler converts a raising body into a structured error result (never re-raises): a bare Exception -> code 'VAULT_SERVER_ERROR', a VaultServerError subclass -> its own code, IndexUnavailableError/IndexError_ -> 'RECALL_UNAVAILABLE'",
+        "ScopeGuardTest, PathRecheckTest, HandlerIsolationTest, and the mutated-builder drift case pass",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "Spec 04 gives full function bodies. The floor is enforced structurally (scope + path containment) because RecallResult has no sensitivity field (memory.py:377). requested - ALLOWED_SCOPE covers both exempt-folder and out-of-range rejection in one allow-list decision. Catching base IndexError_ already covers IndexUnavailableError. _error_result/_is_error_result/_error_code share one SDK-dependent shape (OQ-T3) — pin them together.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/04-security-boundary.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "004",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the vault_recall handler pipeline",
+      "description": "Add the vault_recall handler (spec 02) to tools/mcp_vault_server.py, plus its core-lane tests. The handler does only validation, the scope guard, the recall delegation, presentation-only post-processing, and the audit write — no retrieval logic.\n\n1. _validate_recall_input(*, query, tag, type, status, scope, limit) -> RecallToolInput (spec 02 §2.1): normalize query via .strip() and treat empty/whitespace as absent (None); if no query AND no tag/type/status -> raise ToolInputError('provide a query or at least one filter (tag/type/status)'); if scope is not None and not (list of str) -> raise ToolInputError('scope must be an array of strings'); if limit is not None and (not int or <= 0) -> raise ToolInputError('limit must be a positive integer'); build and return the RecallToolInput with only the present keys. Do NOT normalize the status string — pass it through as given.\n\n2. handle_recall(*, query=None, tag=None, type=None, status=None, scope=None, limit=None) -> RecallEnvelope (spec 02 §2-§8): parsed = _validate_recall_input(...); scope_tuple = validate_scope(parsed.get('scope')); call recall_with_meta(parsed.get('query'), tag=parsed.get('tag'), type=parsed.get('type'), status=parsed.get('status'), scope=scope_tuple) inside a try that maps (IndexUnavailableError, IndexError_) -> raise ToolUnavailableError('vault index is unavailable and could not be built; run `python3 tools/memory.py index` and retry') from exc; served = results[:limit] if limit else results; degraded = not semantic_used; served = filter_hits_to_scope(served, scope_tuple); envelope = {'results': served, 'degraded': degraded, 'count': len(served)}; _audit('mcp-recall', parsed.get('query'), len(served), scope_tuple); return envelope. Do NOT pass include_aged. The handler raises typed errors and relies on isolated_handler (item 003) for catch-all isolation — it does not catch-all itself.\n\nAdd to tools/test_mcp_vault_server.py (spec 05 §3.1): LimitSliceTest, DegradedFlagTest, InputValidationTest, AuditMarkerTest, WrapperOverheadTest. Use the existing _inject_fake_recall / _spy_audit fixtures from item 002.",
+      "acceptanceCriteria": [
+        "handle_recall with limit=N returns an envelope with len(results) <= N and count == len(results); absent limit returns the full ranked list",
+        "the limit slice is applied after recall_with_meta returns (head slice, order preserved) and degraded == (not semantic_used)",
+        "an entirely empty call (no query, no filter) raises ToolInputError; non-array scope and limit<=0 raise ToolInputError; a filter-only call (e.g. tag only) is accepted",
+        "_audit is invoked once per successful call with op 'mcp-recall' and hits == the post-slice served count and the validated scope tuple",
+        "recall_with_meta raising IndexUnavailableError surfaces as ToolUnavailableError (code RECALL_UNAVAILABLE) with a leak-free message; results keys are the unchanged 9-key RecallResult projection",
+        "WrapperOverheadTest passes: wrapper p50 overhead over a direct recall_with_meta call is <= WRAPPER_OVERHEAD_BUDGET_MS (50ms)",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003"],
+      "notes": "Spec 02 has the full pipeline + data-flow summary (§10). Status string normalization happens downstream in _recall_with_meta via _normalize_status — the server must not normalize it (REQ-TOOL-05 parity). _audit hashes the query and is best-effort (catches OSError) — do not wrap it in extra try/except. The limit slice lives in the server layer because recall_with_meta has no limit param.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/02-recall-tool.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "005",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the vault_status handler",
+      "description": "Add the read-only vault_status handler (spec 03) to tools/mcp_vault_server.py, plus its core-lane test. It reports three operational signals with NO side effects and NO note-derived content.\n\n1. _derive_fresh(stats: IndexStats | None) -> bool (spec 03 §3.2): return stats is not None and stats.built_at > 0.0. (Freshness is anchored on built_at because the read-only path returns refreshed/deleted == 0 unconditionally and cannot distinguish a stale index.)\n\n2. handle_status() -> StatusEnvelope (spec 03 §2): stats = index_status(); index_available = stats is not None; fresh = _derive_fresh(stats); degraded = not semantic.is_available(); return StatusEnvelope(index_available=index_available, fresh=fresh, degraded=degraded). The handler takes NO inputs, does NO input parsing, and MUST NOT call recall_with_meta() or _open_index_or_rebuild() (no build/refresh/query). It carries no try/except of its own — it relies on isolated_handler (item 003). The envelope carries EXACTLY the three keys and no results/path/snippet/score/markers/origin or any RecallResult field (spec 03 §6).\n\nAdd to tools/test_mcp_vault_server.py (spec 05 §3.1): StatusSideEffectTest — using the _spy helper from item 002, assert handle_status() invokes memory.index_status() at least once and memory.recall_with_meta() zero times; the envelope keys == {index_available, fresh, degraded}; index_available is False (not an error) when index_status() returns None; degraded mirrors semantic.is_available().",
+      "acceptanceCriteria": [
+        "handle_status() returns a StatusEnvelope with exactly the keys {index_available, fresh, degraded} and no note-derived field",
+        "handle_status() invokes index_status() and never invokes recall_with_meta() or _open_index_or_rebuild() (no build/refresh)",
+        "index_available is False (and the call is NOT an error) when index_status() returns None; True when it returns IndexStats",
+        "fresh is False for an absent or never-built index (built_at == 0.0) and True for a built index (built_at > 0.0)",
+        "degraded == (not semantic.is_available())",
+        "StatusSideEffectTest passes; python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003"],
+      "notes": "Spec 03 §4 is the load-bearing contrast: vault_status uses index_status() (read-only) while vault_recall uses recall_with_meta() (auto-build). Depends on 003 only for isolated_handler/error model; independent of item 004 (different handler, no shared code) so it can run in parallel with 004.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/03-status-tool.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "006",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement serve() stdio entry point and extend forge.config.json typeCheckCommand",
+      "description": "Wire the two handlers into a FastMCP stdio server and extend the project type-check command.\n\n1. In tools/mcp_vault_server.py add serve() -> None (spec 01 §5): if not MCP_AVAILABLE: raise RuntimeError('MCP SDK not installed; see tools/requirements-mcp.txt'); call assert_descriptors_pinned() FIRST (drift refuses startup); construct server = FastMCP('paios-vault'); register two tools, vault_recall (body = handle_recall from item 004) and vault_status (body = handle_status from item 005), EACH wrapped by isolated_handler, sourcing name/description/inputSchema from build_recall_descriptor()/build_status_descriptor() so the pinned hash governs; then run the stdio transport via server.run(). Open NO network listener — configure no host, port, or socket (REQ-MCP-02). Add `if __name__ == '__main__': serve()` at the end of the module. VERIFY-BEFORE-IMPLEMENT (OQ-T3): confirm the FastMCP constructor signature, the tool-registration call, and the stdio run call against the pinned SDK; confine all SDK touch-points to serve() and the import seam.\n\n2. Update forge.config.json: extend typeCheckCommand to append `tools/mcp_vault_server.py tools/test_mcp_vault_server.py` to the existing py_compile file list, so it becomes: python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py. py_compile compiles (does not import), so the absent mcp SDK does not break it provided all SDK side effects stay behind the MCP_AVAILABLE seam. Do not change testCommand (it already auto-discovers the new test file).",
+      "acceptanceCriteria": [
+        "serve() raises RuntimeError when MCP_AVAILABLE is False, and otherwise calls assert_descriptors_pinned() before registering any tool",
+        "serve() registers vault_recall and vault_status, each wrapped by isolated_handler, with metadata sourced from the pinned descriptor builders, and runs over stdio with no host/port/socket configured",
+        "the module ends with `if __name__ == '__main__': serve()`",
+        "forge.config.json typeCheckCommand includes tools/mcp_vault_server.py and tools/test_mcp_vault_server.py and testCommand is unchanged",
+        "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes with the mcp SDK absent",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["004", "005"],
+      "notes": "Spec 01 §5/§6. serve() and the import seam are the only SDK touch-points. The startup gate (assert_descriptors_pinned first) plus the CI DescriptorPinTest together close the descriptor-drift gap. With the SDK installed, `python3 tools/mcp_vault_server.py` should start a stdio server opening no network listener — verifiable only in the protocol lane (item 007) / manually, since the SDK is absent from the test baseline.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/01-architecture-layout.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "007",
+      "type": "test",
+      "priority": 2,
+      "title": "Add the SDK-gated protocol test lane",
+      "description": "Add the protocol-lane tests (spec 05 §3.2) to tools/test_mcp_vault_server.py. These require the real MCP SDK and a real warm index; they are gated by @unittest.skipUnless(MCP_AVAILABLE, ...) so they report skipped-not-failed (never failed) in the default core lane where the SDK is absent.\n\n1. Add the _in_process_server() helper: an in-process stdio session over the registered FastMCP server using the official SDK's in-memory/test client. VERIFY-BEFORE-IMPLEMENT (OQ-T3): the in-process client API, the FastMCP constructor, and the stdio-runner entry point must be confirmed against the pinned SDK; confine all SDK touch-points to this helper and serve().\n\n2. Add @skipUnless(MCP_AVAILABLE, 'MCP SDK not installed (tools/requirements-mcp.txt)') classes subclassing MCPVaultTestCase:\n   - ProtocolRecallParityTest (SC-1): assert serve()'s construction registers exactly {RECALL_TOOL_NAME, STATUS_TOOL_NAME}; and that vault_recall over the in-process session returns the SAME cited RecallResult paths the CLI returns for the same query+filters (element-for-element), every hit cited via path, envelope keys == {results, degraded, count}.\n   - ProtocolSecretFloorTest (SC-2): seed a sensitivity:secret note, query its terms, assert neither its filename/path nor its secret token appears anywhere in the served envelope JSON.\n   - ProtocolDegradedTest (SC-3): force degradation (memory.semantic = None, restored in cleanup), query, assert env['degraded'] is True, count >= 1 (lexical hits still returned, never a hard fail).\n\nDo not modify any core-lane class or the production module — this item only adds protocol-lane tests.",
+      "acceptanceCriteria": [
+        "tools/test_mcp_vault_server.py adds _in_process_server() and the @skipUnless(MCP_AVAILABLE) classes ProtocolRecallParityTest, ProtocolSecretFloorTest, ProtocolDegradedTest",
+        "in the core lane (mcp SDK absent) python3 -m unittest discover -s tools -p 'test_*.py' stays green and reports the Protocol* classes as skipped, not failed",
+        "the Protocol* classes carry the @unittest.skipUnless(MCP_AVAILABLE, ...) decorator sourcing MCP_AVAILABLE from the module under test (not a re-probe)",
+        "no core-lane test class or production module behavior is changed by this item"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["006"],
+      "notes": "Spec 05 §3.2. These prove the boundary end-to-end (SC-1/2/3) over real stdio framing, complementing the core lane. Full green of the Protocol* classes requires `pip install -r tools/requirements-mcp.txt` (out of band, not part of the default verify). The acceptance criteria are checkable in the SDK-absent baseline via the skipped-not-failed guarantee; the SDK-present pass is an operator step.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md"
+      ]
+    }
+  ]
+}

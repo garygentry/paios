@@ -1,8 +1,23 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-1-prd",
+  "currentStage": "forge-2-tech",
   "branch": "forge/paios-daily-driver",
   "stages": {
-    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" }
-  }
+    "forge-0-epic": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-25T22:15:03Z"
+    },
+    "forge-1-prd": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-26T00:00:00Z",
+      "artifacts": [
+        "specs/paios-daily-driver/mcp-vault-server/PRD.md"
+      ],
+      "basedOnVersions": {},
+      "commit": "19e494375fd0465d1a2991ce17a71da971c38438"
+    }
+  },
+  "updatedAt": "2026-06-26T00:00:00Z"
 }

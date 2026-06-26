@@ -103,9 +103,17 @@ class ImportHygieneTest(unittest.TestCase):
         # SC-8 / C-1: memory.py and this suite must import only the stdlib (plus the
         # two local sibling modules). A stray `import requests` must fail the suite,
         # not just CI. This is the in-suite half of the no-egress guarantee.
-        allowed = set(sys.stdlib_module_names) | {"memory", "test_memory", "semantic"}
+        stdlib = set(sys.stdlib_module_names)
+        per_file_allowed = {
+            # memory.py imports the local sibling `semantic` via the guarded seam
+            # (00 §1.1) — a local module, not a third-party import, so the stdlib-only
+            # floor is preserved.
+            "memory.py":      stdlib | {"memory", "test_memory", "semantic"},
+            "test_recall.py": stdlib | {"memory", "test_memory", "semantic"},
+            "semantic.py":    stdlib | {"fastembed", "numpy", "memory"},
+        }
         here = Path(__file__).resolve().parent
-        for fname in ("memory.py", "test_recall.py"):
+        for fname, allowed in per_file_allowed.items():
             with self.subTest(file=fname):
                 tree = ast.parse((here / fname).read_text(encoding="utf-8"))
                 roots: set[str] = set()

@@ -242,8 +242,8 @@
         "PerfTest (@skipUnless SEMANTIC_AVAILABLE) times a warm fused recall under the loose CI ceiling (06 §5.9, SC-5/REQ-PERF-01; WARM_CEILING_S is VOLATILE) and is reported skipped (not failed) in the lexical-only lane",
         "Each new public/handler symbol named in 06 §6(a) (_refresh_embeddings, _load_embedding_matrix, _rrf_fuse, _semantic_search, _synthesize_semantic_hits, _to_recall_results, vector_to_blob/blob_to_vector round-trip, cosine_topk) is exercised by name in ≥1 test class"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T15:10:37.385Z",
       "dependsOn": [
         "003",
         "005",

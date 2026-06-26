@@ -102,3 +102,24 @@
   EVAL_SCHEMA_VERSION==1, and that a v1 eight-criteria dataset runs through _run_eval
   returning len(EVAL_CRITERIA) results without raising. The full 8/8 gate still needs
   the embedding lane (item 011) — semantic paraphrase cases fail lexical-only by design.
+
+## Item 010 (test_semantic.py suite + typeCheckCommand) — learnings
+
+- The deterministic fake embedder CANNOT key on path the way spec 06 §3.2 literally
+  writes it: production `_refresh_embeddings` feeds `semantic.embed_texts` the whole-note
+  embed TEXT (`_embed_text(extract_h1(body), body)`), never the path. So `_install_fake_embedder`
+  reads each ranked note's file, computes the exact embed-text via `memory._embed_text`, and maps
+  text→rank-vector (plus a body-substring fallback). Unranked notes get an orthogonal vector
+  (cosine 0) so they sink — NOT qvec (qvec would float them to #1).
+- Fake-embedder classes are gated `@skipUnless(SEMANTIC_IMPORTABLE := semantic is not None)`, not
+  SEMANTIC_AVAILABLE: they need numpy + the module present but NOT a live model (they patch
+  is_available/embed_*). On THIS host (fastembed installed, model NOT pre-fetched) is_available()
+  is False → SEMANTIC_AVAILABLE False (9 embedding-path tests skip) but SEMANTIC_IMPORTABLE True
+  (fusion/rebuild/pin/audit run dep-free). StalenessTest patches is_available=True itself so the
+  warm build actually stores vectors.
+- SC-6 rebuild: `index --rebuild` (drop+recreate+reindex, `_rebuild_index`), NOT a bare `index`.
+  A bare `index` over unchanged files hits the stat fast-path and the embeddings back-fill only
+  fires in the sha256 branch (item-005 note) — so DELETE-table + `index` does NOT re-embed warm
+  files. The canonical derived-cache rebuild is `--rebuild`.
+- Final: 119 tests, 9 skipped (EmbeddingPathTest×7 + NoEgress-embedding×1 + PerfTest×1) in the
+  lexical-only lane; py_compile clean over all five files. No test_recall/test_memory class touched.

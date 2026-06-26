@@ -27,6 +27,7 @@ Key architectural decisions (all confirmed in the tech interview):
 | Module layout | **New `tools/semantic.py`**, imported via `try/except` | REQ-DEGRADE-01 |
 | Public contract | **Stabilize the 8-key `--json` shape as `RecallResult`** | charter, REQ-RECALL-04 |
 | Build trigger | **Extend `index`; recall auto-refreshes incrementally** | REQ-IDX-03/05 |
+| Embed scope | **Same scope-walked set as FTS5** (default excludes `sources/`+`maps/`) | REQ-IDX-04 |
 
 Nothing in `knowledge/` changes — this is the **read path only** (PRD §6). The vector store
 is a derived, gitignored, fully rebuildable cache; deleting it loses nothing (SC-6).
@@ -39,12 +40,14 @@ Single-project Python layout (`tools/`), no packages. Two new files, additive ed
 tools/
   memory.py        # EDIT: import semantic via try/except; embeddings table in schema;
                    #       embedding refresh in _refresh_index; RRF fusion in recall path;
-                   #       footer/audit extended; SCHEMA_VERSION bump; RecallResult documented
+                   #       footer/audit extended; SCHEMA_VERSION bump; RecallResult documented;
+                   #       add 'semantic' key to EVAL_CRITERIA (+ "exactly seven" message/docstring
+                   #       updates); add EVAL_SCHEMA_VERSION constant, decouple from SCHEMA_VERSION
   semantic.py      # NEW: all fastembed + numpy code. The ONLY place third-party imports live.
   test_memory.py   # unchanged
   test_recall.py   # EDIT: ImportHygieneTest scoped to exempt semantic.py
   test_semantic.py # NEW: embedding-path, fusion, degradation, no-egress tests
-  recall_eval.json # EDIT: add paraphrase/semantic queries (new criterion block)
+  recall_eval.json # EDIT: add a new 'semantic' criterion block (must match the amended EVAL_CRITERIA)
 ```
 
 ### 2.1 Public API surface
@@ -140,6 +143,14 @@ steady-state (nothing edited) does **zero** embedding work → meets the ~1s bud
 embedding cannot complete or the model is unavailable, recall degrades to lexical with a
 notice rather than blocking (REQ-DEGRADE-01).
 
+**Exempt-folder parity (REQ-IDX-04).** Embeddings are written for **exactly the same
+scope-walked note set** as `notes_fts`: the embedding refresh receives the same `scope`
+`_refresh_index` is called with, so the default scope (`INDEX_SCOPE_DEFAULT`) excludes
+`knowledge/sources/` and `knowledge/maps/`, and `index --include-sources` widens **both** the
+FTS5 and embedding sets identically. The embeddings write is gated by the same two exclusions
+as `notes_fts` — exempt-folder (via scope) **and** secret (`excluded=1`, §4.1) — so a note
+absent from the lexical index is never embedded.
+
 **Alternatives considered:** explicit-build-only (recall never re-embeds) — rejected because
 it weakens the REQ-IDX-03 "never manually rebuild" promise by letting the index silently lag
 the files.
@@ -164,11 +175,16 @@ CREATE TABLE IF NOT EXISTS embeddings (
   and the query-time load joins against `manifest` with the same
   `excluded = 0 AND (sensitivity IS NULL OR sensitivity != 'secret')` guard
   (defense-in-depth: excluded at write **and** filtered at read).
-- **`SCHEMA_VERSION` bump** (memory.py:84) triggers the existing DROP+recreate path so the new
-  table appears cleanly on upgrade. **The eval dataset `schema_version` (recall_eval.json /
-  `_validate_eval_dataset`, memory.py:2138) MUST be decoupled** from the DB `SCHEMA_VERSION`
-  — these are independent version numbers and the validation is updated so a DB bump does not
-  force an eval-schema bump. (Researcher-flagged conflict #4.)
+- **`SCHEMA_VERSION` bump** (`SCHEMA_VERSION`, currently 1) triggers the existing DROP+recreate
+  path so the new table appears cleanly on upgrade. **The eval dataset `schema_version`
+  (recall_eval.json / `_validate_eval_dataset`) MUST be decoupled** from the DB `SCHEMA_VERSION`:
+  `_validate_eval_dataset` currently compares `dataset.get("schema_version") != SCHEMA_VERSION`,
+  so bumping the DB version to add the embeddings table would, unfixed, reject the existing
+  `recall_eval.json` (schema_version: 1) and break the REQ-EVAL gate. **Required `memory.py`
+  edit:** introduce a separate `EVAL_SCHEMA_VERSION` constant and have `_validate_eval_dataset`
+  compare against *it* instead. `recall_eval.json`'s `schema_version` value stays `1` unless the
+  eval-dataset shape itself changes incompatibly (adding the `semantic` criterion block does not
+  require a bump). (Researcher-flagged conflict #4.)
 - **Model/dim pin guard (REQ-MAINT-01):** if stored `model_id`/`dim` ≠ the pinned constants,
   the embedding table is treated as stale and rebuilt — swapping models can never silently
   mix vector spaces.
@@ -220,15 +236,25 @@ list[RecallResult]` — the factored pipeline `cmd_recall` calls; the charter `r
 |--------|-----|-----|
 | `_refresh_index(conn, scope)` | :1294 | hook incremental embedding refresh into the same staleness loop |
 | `_file_sha256(path)` | :1051 | reuse content-hash for embedding staleness |
-| `_indexable_notes(scope)` | — | same note set to embed |
-| `_index_one(conn, row, body)` | :1157 | mirror its secret-exclusion chokepoint for the embeddings write |
-| `_fts_search` / `_rank_hits` | :307 region | one input list to RRF + post-fusion demotions |
-| `_detect_conflicts(...)` | :1787 | conflict marker pass on merged set |
-| `_cache_dir()` / `_index_path()` | :427/:437 | DB + model cache location (`.cache/fts5/`) |
-| `_audit(op, query, hits, scope)` | :1227 | extend op coverage (semantic recall + embed rebuild) |
-| `_print_footer(...)` | :1841 | add semantic-used vs degraded line |
-| `SCHEMA_VERSION` | :84 | bump → triggers clean rebuild incl. new table |
-| `Hit` / `RankedHit` | :285/:307 | internal; carry `origin` through fusion |
+| `_indexable_notes(scope)` | `_indexable_notes` | same scope-walked note set to embed (default scope excludes `sources/`+`maps/`; see REQ-IDX-04, §3.6) |
+| `_index_one(conn, row, body)` | `_index_one` | mirror its secret-exclusion chokepoint for the embeddings write |
+| `_fts_search` / `_rank_hits` | `_fts_search` / `_rank_hits` | one input list to RRF + post-fusion demotions |
+| `_detect_conflicts(...)` | `_detect_conflicts` | conflict marker pass on merged set |
+| `_cache_dir()` / `_index_path()` | `_cache_dir` / `_index_path` | DB + model cache location (`.cache/fts5/`) |
+| `_audit(op, query, hits, scope)` | `_audit` | extend op coverage (semantic recall + embed rebuild) |
+| `_print_footer(...)` | `_print_footer` | render the footer; the semantic-used/degraded flag is a **recall-time** fact `IndexStats` doesn't carry — thread it separately (see below) |
+| `_validate_eval_dataset(...)` | `_validate_eval_dataset` | **decouple** eval `schema_version` from DB `SCHEMA_VERSION`: introduce a separate `EVAL_SCHEMA_VERSION` constant and compare against it (see §4.1) |
+| `SCHEMA_VERSION` | `SCHEMA_VERSION` (=1) | bump → triggers clean rebuild incl. new table |
+| `EVAL_CRITERIA` | `EVAL_CRITERIA` | **add** the new `semantic` criterion key (closed-set guard; see §8) |
+| `Hit` / `RankedHit` | `Hit` / `RankedHit` | internal; carry `origin` through fusion |
+
+> Line numbers are intentionally omitted as `Loc` here — they drift (C-7 volatile-detail
+> posture); cite by symbol name. **Degradation footer (REQ-OBS-01/REQ-DEGRADE-02, SC-8):**
+> "semantic recall used vs. degraded to lexical-only" is a query-time condition (was
+> `semantic.is_available()` true, did fusion run), not an index counter. Thread it as a
+> recall-time `semantic_used: bool | None` produced by the `recall()` pipeline after fusion and
+> emitted to stderr (either via a new optional `_print_footer` parameter or a distinct adjacent
+> stderr line) — **not** as a field on `IndexStats`.
 
 **Provided to:** `mcp-vault-server` — `recall()` + `RecallResult` (§5). No code imports it yet.
 
@@ -273,11 +299,23 @@ Follows the existing layered, warn-and-skip posture:
 exempt `semantic.py` with allowed roots `{fastembed, numpy}`. Existing Phase-1 suites must
 stay green (no-regression, SC-2).
 
-**Eval gate (REQ-EVAL-01/02, the REQ-MEM-05 gate):** `recall_eval.json` gains a
-paraphrase/semantic block (queries whose expected notes share meaning not wording, plus
-failure cases). Any net-new seed notes are real, conformant, and pass `memory.py verify` +
-CI SC-3 (REQ-EVAL-03). Ship gate: **(a)** no regression on the Phase-1 set **and** **(b)**
-meet-or-beat on the new semantic set (REQ-EVAL-02, SC-2).
+**Eval gate (REQ-EVAL-01/02, the REQ-MEM-05 gate):** the semantic eval set is a **new,
+distinct `semantic` criterion** (decided in tech review), not cases folded into existing
+criteria — matching REQ-EVAL-02's "meet-or-beat on the new semantic set" framing, where the
+semantic set is independently scored and gated. Because `_validate_eval_dataset` enforces a
+**closed set** (`set(criteria) == set(EVAL_CRITERIA)`, currently exactly seven keys), this
+requires a coordinated edit:
+
+- **`memory.py`:** add `"semantic"` to the `EVAL_CRITERIA` tuple, and update the "exactly
+  seven"/closed-set wording in the validation error messages and the `CriterionResult` comment
+  so they reference the amended set.
+- **`recall_eval.json`:** add a `semantic` block under `criteria` with `expected` queries
+  (paraphrase/semantic — expected notes share meaning not wording) and `failure` cases, so the
+  dataset's criteria keys still equal `EVAL_CRITERIA`.
+
+Any net-new seed notes are real, conformant, and pass `memory.py verify` + CI SC-3
+(REQ-EVAL-03). Ship gate: **(a)** no regression on the Phase-1 seven-criteria set **and**
+**(b)** the new `semantic` criterion meets-or-beats the baseline (REQ-EVAL-02, SC-2).
 
 ## 9. Dependencies
 

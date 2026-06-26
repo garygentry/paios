@@ -164,8 +164,8 @@
         "On a host without fastembed, recall returns the same cited ranked lexical list as Phase-1, exit 0; _semantic_search never raises or opens a socket",
         "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py and python3 -m unittest discover -s tools -p 'test_*.py' pass"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T14:53:33.928Z",
       "dependsOn": [
         "003",
         "005",

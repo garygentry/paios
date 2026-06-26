@@ -98,6 +98,10 @@ TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
 # VOLATILE — tuned ONLY if the REQ-EVAL-02 gate demands it (OQ-B); 60 is the canonical default.
 RRF_K = 60
 
+# Leading-body excerpt budget for a semantic-only hit's snippet (spec 04 §5.1). VOLATILE
+# (cosmetic, C-7) — a non-lexical match has no FTS5 snippet(), so we show opening prose.
+SEMANTIC_SNIPPET_CHARS = 200
+
 # Embedding-side constants (03 §3). memory.py stays stdlib-pure: it never imports numpy and
 # never reaches into ``semantic`` at module-load time (the seam may be None). EMBED_MAX_TOKENS
 # mirrors 00 §6 (512) for the COARSE outer char guard below — the single binding char cap lives
@@ -951,13 +955,160 @@ def _semantic_search(
     conn: sqlite3.Connection,
     q: RecallQuery,
 ) -> tuple[list, bool]:
-    """STUB (item 006): semantic recall not wired yet — always degrades to lexical-only.
+    """Run semantic recall, or degrade to empty + semantic_used=False (spec 04 §7, REQ-DEGRADE-01).
 
-    Item 007 replaces this with the real embed_query -> _load_embedding_matrix -> cosine_topk
-    path (spec 04 §7). Until then it returns ([], False) so fusion runs lexical-only and the
-    footer reports the degraded notice.
+    Returns ``([], False)`` — recall continues lexical-only — when ANY of:
+      - ``semantic is None``            (lib absent / failed import, 00 §1.1)
+      - ``q.query`` is None/empty       (no query to embed — filter-only listing, REQ-RECALL-05)
+      - ``not semantic.is_available()`` (model not loadable, 02 §2)
+      - the embeddings matrix is empty  (no vectors built yet, 03 §5)
+      - any ``SemanticUnavailableError`` / unexpected error from embed/scan (00 §7) — caught here.
+
+    NEVER raises. NEVER makes a network call (REQ-SEC-01 — ``local_files_only``, enforced in 02).
+
+    Returns:
+        ``(semantic_hits, semantic_used)``. ``semantic_used`` is True ONLY when the semantic scan
+        actually ran (the capability was used), regardless of how many candidates it contributed.
     """
-    return [], False
+    if semantic is None or not q.query:
+        return [], False
+    try:
+        if not semantic.is_available():
+            return [], False
+        # Matrix assembly: secret-filtered embeddings ⋈ manifest (03 §5). Scope matches the
+        # lexical query (REQ-IDX-04 parity) so the semantic set mirrors the FTS5 visible set.
+        scope = INDEX_SCOPE_SOURCES if q.include_sources else INDEX_SCOPE_DEFAULT
+        matrix, paths = _load_embedding_matrix(conn, scope)
+        if matrix is None or len(paths) == 0:
+            return [], False
+        qvec = semantic.embed_query(q.query)                    # 02 §2 — on-host only
+        hits = semantic.cosine_topk(qvec, matrix, paths, semantic.RRF_SEMANTIC_TOPK)
+        return hits, True
+    except semantic.SemanticUnavailableError:
+        return [], False
+    except Exception as exc:                                    # any embedding/numpy failure
+        print(f"warning: semantic recall unavailable: {exc}", file=sys.stderr)
+        return [], False
+
+
+# Semantic-only metadata join (spec 04 §5/§9). Reuses the SAME two-layer secret guard AND the
+# SAME --type/--status/--tag filter predicates as _fts_search (parity) so an off-filter or
+# secret-guarded semantic-only candidate is dropped before fusion ordering (REQ-RECALL-05, SC-4).
+_SEMANTIC_META_SQL = (
+    "SELECT m.path, m.title, m.type, m.status, m.created, m.tags, m.theme, m.conflicts_with "
+    "FROM manifest AS m "
+    "WHERE m.path = :path "
+    "AND m.excluded = 0 "
+    "AND (m.sensitivity IS NULL OR m.sensitivity != 'secret') "
+    "AND (:type IS NULL OR m.type = :type) "
+    "AND (:status IS NULL OR m.status = :status) "
+    "AND (:tag IS NULL OR m.tags LIKE '%|' || :tag || '|%')"
+)
+
+
+def _semantic_snippet(path: str) -> str:
+    """Leading body text as the displayed excerpt for a semantic-only hit (spec 04 §5.1).
+
+    No FTS5 ``snippet()`` exists for a non-lexical match, so we show the note's opening prose,
+    mirroring the Hit "leading body text when the match is in title/tags only" fallback. Read-only
+    (REQ-SEC-03); a missing/unparseable note yields ``""`` so the hit still renders. Never raises.
+    """
+    try:
+        body = parse_note(repo_root() / path).body or ""
+    except Exception:
+        return ""
+    excerpt = " ".join(body.split())                            # collapse whitespace/newlines
+    return excerpt[:SEMANTIC_SNIPPET_CHARS].rstrip()
+
+
+def _synthesize_semantic_hits(
+    conn: sqlite3.Connection,
+    paths: list[str],
+    q: RecallQuery,
+) -> dict[str, "Hit"]:
+    """Build a Hit for each semantic-only path by joining manifest metadata (spec 04 §5/§9).
+
+    A semantic-only path has no _fts_search Hit (no lexical match). We reconstruct the Hit from
+    the SAME manifest columns _fts_search selects, under the SAME secret guard AND the SAME
+    --type/--status/--tag filter predicates (parity, REQ-RECALL-05). ``snippet`` is leading body
+    text (§5.1); ``bm25`` is 0.0 (UNUSED — the fused relevance override §4.1 supplies the score).
+
+    A path whose manifest row is secret-guarded out, off-filter, or vanished yields NO Hit — it is
+    dropped from the fused set (defense-in-depth, REQ-SEC-02 / SC-4). Never raises; a per-path
+    failure skips that path.
+
+    Returns:
+        dict path -> Hit for every path that resolved to a non-secret, in-filter manifest row.
+    """
+    out: dict[str, Hit] = {}
+    params = {
+        "type": q.note_type,
+        "status": q.status,
+        "tag": q.tag,
+    }
+    for path in paths:
+        try:
+            row = conn.execute(_SEMANTIC_META_SQL, {"path": path, **params}).fetchone()
+        except sqlite3.OperationalError:
+            continue
+        if row is None:                              # secret-guarded / off-filter / vanished -> drop
+            continue
+        out[path] = Hit(
+            path=row["path"],
+            title=row["title"],
+            snippet=_semantic_snippet(row["path"]),
+            note_type=row["type"],
+            status=row["status"],
+            created=row["created"],
+            tags=row["tags"] or "",
+            theme=row["theme"] or "",
+            conflicts_with=row["conflicts_with"],
+            bm25=0.0,                                # UNUSED for fused hits (§4.1 override)
+        )
+    return out
+
+
+def _rrf_fuse(
+    lexical: list["Hit"],
+    semantic_hits: list,
+    conn: sqlite3.Connection,
+    q: RecallQuery,
+) -> "FusionResult":
+    """Reciprocal Rank Fusion of the lexical and semantic candidate lists (spec 04 §3, 00 §3).
+
+    Computes per-list 1-based ranks, unions the candidate paths, sums ``1/(RRF_K+rank)``
+    contributions, sets each path's ``origin`` (lexical | semantic | both), synthesizes a Hit for
+    any semantic-only path (§5), and returns a RankedHit list ordered by DESCENDING RRF score —
+    PRE-demotion (the freshness/retention/conflict passes run AFTER, §4) with a deterministic
+    path tiebreak. ``semantic_used = bool(semantic_hits)``.
+    """
+    contrib: dict[str, float] = {}
+    origins: dict[str, Origin] = {}
+
+    for rank, h in enumerate(lexical, start=1):                 # list order == relevance order
+        contrib[h.path] = contrib.get(h.path, 0.0) + 1.0 / (RRF_K + rank)
+        origins[h.path] = "lexical"
+
+    for rank, sh in enumerate(semantic_hits, start=1):
+        contrib[sh.path] = contrib.get(sh.path, 0.0) + 1.0 / (RRF_K + rank)
+        origins[sh.path] = "both" if sh.path in origins else "semantic"
+
+    lexical_by_path = {h.path: h for h in lexical}
+    semantic_only_paths = [p for p in contrib if p not in lexical_by_path]
+    synthesized = _synthesize_semantic_hits(conn, semantic_only_paths, q)
+
+    hits: list[RankedHit] = []
+    for path, rrf in contrib.items():
+        hit = lexical_by_path.get(path) or synthesized.get(path)
+        if hit is None:                              # manifest row vanished/secret-guarded -> skip
+            origins.pop(path, None)
+            continue
+        hits.append(RankedHit(hit=hit, score=rrf, markers=()))
+
+    hits.sort(key=lambda r: r.hit.path)                         # deterministic tiebreak
+    hits.sort(key=lambda r: r.score, reverse=True)              # fused RRF order, descending
+
+    return FusionResult(hits=hits, origins=origins, semantic_used=bool(semantic_hits))
 
 
 def _recall_with_meta(
@@ -990,17 +1141,19 @@ def _recall_with_meta(
             include_aged=include_aged,
         )
 
-        lexical = _fts_search(conn, q)
-        semantic_hits, semantic_used = _semantic_search(conn, q)
+        lexical = _fts_search(conn, q)                          # list[Hit]   (unchanged)
+        semantic_hits, semantic_used = _semantic_search(conn, q)  # list[SemanticHit] (§7)
 
-        # Item 006: no real fusion yet — rank the lexical Hits directly (relevance_by_path=None
-        # == byte-for-byte Phase-1), then project. Item 007 inserts _rrf_fuse here and passes
-        # relevance_by_path so the fused RRF value drives relevance.
-        ranked = _rank_hits(lexical, q)
+        fusion = _rrf_fuse(lexical, semantic_hits, conn, q)     # FusionResult (§3)
+        # Post-fusion quality preservation — the subtle correctness point (§4): the fused RRF
+        # value is the relevance term; status weight / seed-age penalty / markers apply on top.
+        relevance_by_path = {rh.hit.path: rh.score for rh in fusion.hits}
+        ranked = _rank_hits(
+            [rh.hit for rh in fusion.hits], q, relevance_by_path=relevance_by_path
+        )
         ranked = _detect_conflicts(ranked)
 
-        origins: dict[str, Origin] = {h.path: "lexical" for h in lexical}
-        results = _to_recall_results(ranked, origins)
+        results = _to_recall_results(ranked, fusion.origins)    # 9-key projection (§6)
         return results, stats, semantic_used
     finally:
         conn.close()

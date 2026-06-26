@@ -4,12 +4,18 @@
   "updatedAt": "2026-06-26T00:00:00Z",
   "branch": "forge/paios-daily-driver",
   "stages": {
-    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
+    "forge-0-epic": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-25T22:15:03Z"
+    },
     "forge-1-prd": {
       "status": "complete",
       "version": 1,
       "completedAt": "2026-06-26T00:03:42Z",
-      "artifacts": ["specs/paios-daily-driver/semantic-recall/PRD.md"],
+      "artifacts": [
+        "specs/paios-daily-driver/semantic-recall/PRD.md"
+      ],
       "basedOnVersions": {}
     },
     "forge-verify-prd": {
@@ -24,8 +30,12 @@
       "version": 1,
       "completedAt": "2026-06-26T00:30:00Z",
       "commit": "70fabaf",
-      "artifacts": ["specs/paios-daily-driver/semantic-recall/tech-spec.md"],
-      "basedOnVersions": { "forge-1-prd": 1 }
+      "artifacts": [
+        "specs/paios-daily-driver/semantic-recall/tech-spec.md"
+      ],
+      "basedOnVersions": {
+        "forge-1-prd": 1
+      }
     },
     "forge-verify-tech": {
       "status": "findings-applied",
@@ -53,7 +63,10 @@
         "specs/paios-daily-driver/semantic-recall/06-testing-strategy.md",
         "specs/paios-daily-driver/semantic-recall/TRACEABILITY.md"
       ],
-      "basedOnVersions": { "forge-1-prd": 1, "forge-2-tech": 1 }
+      "basedOnVersions": {
+        "forge-1-prd": 1,
+        "forge-2-tech": 1
+      }
     },
     "forge-verify-specs": {
       "status": "findings-applied",
@@ -70,8 +83,14 @@
       "version": 1,
       "completedAt": "2026-06-26T00:00:00Z",
       "commit": "727d3c9",
-      "artifacts": ["specs/paios-daily-driver/semantic-recall/backlog.json"],
-      "basedOnVersions": { "forge-1-prd": 1, "forge-2-tech": 1, "forge-3-specs": 1 },
+      "artifacts": [
+        "specs/paios-daily-driver/semantic-recall/backlog.json"
+      ],
+      "basedOnVersions": {
+        "forge-1-prd": 1,
+        "forge-2-tech": 1,
+        "forge-3-specs": 1
+      },
       "itemCount": 11,
       "validated": true,
       "notes": "11-item backlog validated by `rauf backlog validate` (exit 0). Volatile pins / operator-gated work: item 002 (tools/requirements-semantic.txt) must pip-freeze exact fastembed/numpy/onnxruntime/tokenizers versions on the host — do NOT invent version strings; item 011 (8/8 eval ship gate) requires the embedding lane (fastembed installed + BAAI/bge-small-en-v1.5 pre-fetched into .cache/fts5/models/, local_files_only=True). Both emit RAUF_NEEDS_HUMAN if the embedding runtime is unavailable on the loop host — the 8/8 gate cannot pass lexical-only by design (degraded run is 7/8 exit 1). EMBED_MAX_TOKENS=512 and the _models_dir() helper are confirmed-at-impl-time details carried from forge-3-specs."
@@ -82,6 +101,10 @@
       "findingsCount": 5,
       "verifiedAt": "2026-06-26T00:00:00Z",
       "fixedAt": "2026-06-26T00:00:00Z"
+    },
+    "forge-5-loop": {
+      "status": "in-progress",
+      "startedAt": "2026-06-26T00:00:00Z"
     }
   }
 }

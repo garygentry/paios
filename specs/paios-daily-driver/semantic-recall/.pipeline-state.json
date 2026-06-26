@@ -1,6 +1,7 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-3-specs",
+  "currentStage": "forge-4-backlog",
+  "updatedAt": "2026-06-25T00:00:00Z",
   "branch": "forge/paios-daily-driver",
   "stages": {
     "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
@@ -35,6 +36,21 @@
       "fixCommit": "ec2d7b3",
       "priorFindingsFile": ".verification/VERIFY-tech-2026-06-25.md",
       "priorFindingsCount": 5
+    },
+    "forge-3-specs": {
+      "status": "in-progress",
+      "version": 1,
+      "artifacts": [
+        "specs/paios-daily-driver/semantic-recall/00-core-definitions.md",
+        "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md",
+        "specs/paios-daily-driver/semantic-recall/02-embedding-runtime.md",
+        "specs/paios-daily-driver/semantic-recall/03-index-and-storage.md",
+        "specs/paios-daily-driver/semantic-recall/04-fusion-and-recall.md",
+        "specs/paios-daily-driver/semantic-recall/05-eval-and-seed-corpus.md",
+        "specs/paios-daily-driver/semantic-recall/06-testing-strategy.md",
+        "specs/paios-daily-driver/semantic-recall/TRACEABILITY.md"
+      ],
+      "basedOnVersions": { "forge-1-prd": 1, "forge-2-tech": 1 }
     }
   }
 }

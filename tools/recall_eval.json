@@ -146,6 +146,42 @@
           ]
         }
       ]
+    },
+
+    "semantic": {
+      "expected": [
+        {
+          "query": "how do we pick which model runs a task?",
+          "expect_contains": [
+            "knowledge/notes/model-routing-policy.md"
+          ],
+          "expect_top": "knowledge/notes/model-routing-policy.md"
+        },
+        {
+          "query": "stop the assistant from leaking private notes to the cloud",
+          "expect_contains": [
+            "knowledge/notes/on-host-embeddings-keep-recall-private.md"
+          ]
+        },
+        {
+          "query": "why keep everything in plain files instead of a database",
+          "expect_contains": [
+            "knowledge/notes/markdown-vault-is-portable-memory.md"
+          ]
+        }
+      ],
+      "failure": [
+        {
+          "query": "how do we pick which model runs a task?",
+          "must_not_contain": [
+            "knowledge/inbox/vault-sync-automation-credentials.md"
+          ]
+        },
+        {
+          "query": "stop the assistant from leaking private notes to the cloud",
+          "must_not_top": "knowledge/notes/microvm-sandboxing-isolates-tool-execution.md"
+        }
+      ]
     }
   }
 }

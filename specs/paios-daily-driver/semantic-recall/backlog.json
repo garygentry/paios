@@ -214,8 +214,8 @@
         "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py and python3 -m unittest discover -s tools -p 'test_*.py' pass",
         "EvalVersionDecouplingTest (06 §7) exists in tools/test_recall.py and asserts that with SCHEMA_VERSION==2 and EVAL_SCHEMA_VERSION==1, _run_eval over a schema_version-1 eight-criteria dataset returns len(EVAL_CRITERIA) results without raising"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T14:58:38.479Z",
       "dependsOn": [
         "001",
         "008"

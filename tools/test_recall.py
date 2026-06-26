@@ -706,7 +706,7 @@ class PerfAndNetworkTest(RecallTestCase):
 
 
 def _valid_eval_dataset():
-    """A schema-valid dataset: all 7 criteria present, each with a real assertion."""
+    """A schema-valid dataset: all EVAL_CRITERIA criteria present, each with a real assertion."""
     criteria = {}
     for crit in memory.EVAL_CRITERIA:
         criteria[crit] = {
@@ -714,7 +714,7 @@ def _valid_eval_dataset():
             "failure": [],
         }
     return {
-        "schema_version": memory.SCHEMA_VERSION,
+        "schema_version": memory.EVAL_SCHEMA_VERSION,
         "corpus_scope": list(memory.INDEX_SCOPE_DEFAULT),
         "criteria": criteria,
     }
@@ -764,7 +764,7 @@ class EvalDatasetErrorTest(RecallTestCase):
 class BrokenEvalGateTest(RecallTestCase):
     def test_valid_dataset_with_failing_criterion_does_not_pass(self):
         # A schema-VALID dataset whose one criterion cannot match → the gate must
-        # report < 7/7 (exit 1 at the cmd boundary). Driven via _run_eval on an
+        # report < n/n (exit 1 at the cmd boundary). Driven via _run_eval on an
         # in-memory dict — never overwriting tools/recall_eval.json.
         self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar"))
         ds = _valid_eval_dataset()
@@ -778,6 +778,26 @@ class BrokenEvalGateTest(RecallTestCase):
         self.assertLess(passed, len(results))  # the gate actually gates
         precision = next(r for r in results if r.criterion == "precision")
         self.assertFalse(precision.passed)
+
+
+class EvalVersionDecouplingTest(RecallTestCase):
+    """Regression guard for the atomic eval edit (06 §7, 05 §4b).
+
+    The DB SCHEMA_VERSION bumped to 2 (embeddings table) while the eval-dataset
+    contract stays at EVAL_SCHEMA_VERSION == 1. A schema_version-1, eight-criteria
+    dataset must validate and run through _run_eval without raising — proving the
+    validator compares against EVAL_SCHEMA_VERSION, not the bumped SCHEMA_VERSION.
+    """
+
+    def test_v1_dataset_validates_after_schema_bump(self):
+        self.assertEqual(memory.SCHEMA_VERSION, 2)
+        self.assertEqual(memory.EVAL_SCHEMA_VERSION, 1)
+        ds = _valid_eval_dataset()
+        self.assertEqual(ds["schema_version"], 1)
+        self.assertEqual(set(ds["criteria"]), set(memory.EVAL_CRITERIA))
+        # Validates and runs without raising; one result per criterion.
+        results = memory._run_eval(ds)
+        self.assertEqual(len(results), len(memory.EVAL_CRITERIA))
 
 
 # --- No regression: capture -> verify through the extended CLI --------------

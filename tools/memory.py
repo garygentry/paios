@@ -91,7 +91,10 @@ RECALL_FOLDERS: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps
 
 # === fts5-recall: constants (00 §6 — volatility marked) =========
 
-SCHEMA_VERSION = 1                 # bump -> full rebuild on mismatch (REQ-SCALE-01). VOLATILE.
+SCHEMA_VERSION = 2                 # WAS 1; bumped for the embeddings table (00 §4). DB-only.
+EVAL_SCHEMA_VERSION = 1            # recall_eval.json dataset-shape version, decoupled from the
+                                   # DB SCHEMA_VERSION (00 §6). STABLE at 1 — adding the
+                                   # `semantic` criterion block does NOT bump it (spec 05 §3).
 TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
 
 # Reciprocal Rank Fusion constant for semantic+lexical fusion (00 §6, spec 04 §2).
@@ -138,10 +141,13 @@ MARKER_POSSIBLE_CONFLICT = "possible-conflict"   # heuristic (spec 04 §3)
 AUDIT_MAX_BYTES = 1_000_000        # rotate when audit.log exceeds ~1 MB
 AUDIT_KEEP_LINES = 5000            # keep most-recent N lines on rotation
 
-# The seven recall-eval criteria (REQ-EVAL-01, memory pillar). STABLE (criteria), names fixed.
+# The recall-eval criteria (REQ-EVAL-01, memory pillar). STABLE (criteria), names fixed.
+# fts5-recall shipped exactly seven; semantic-recall ADDS "semantic" as the eighth — an
+# independently-scored paraphrase/meaning set (REQ-EVAL-01/02; spec 05 §3).
 EVAL_CRITERIA: tuple[str, ...] = (
     "usefulness", "precision", "provenance", "freshness",
     "conflict", "retention", "negative-memory",
+    "semantic",                     # NEW (REQ-EVAL-01): paraphrase, meaning-not-wording queries
 )
 
 
@@ -219,7 +225,7 @@ class EvalDatasetError(Exception):
 
     Standalone — NOT an index-store failure (no index is involved). Raised for three modes:
     (1) a bad/unsupported ``schema_version``; (2) a ``criteria`` object that does not contain
-    exactly the seven ``EVAL_CRITERIA`` keys; (3) an eval case with no assertion field.
+    exactly the ``EVAL_CRITERIA`` keys (now eight); (3) an eval case with no assertion field.
     """
 
 
@@ -471,7 +477,7 @@ class CriterionResult:
     case was avoided.
     """
 
-    criterion: str          # one of the seven (00 §6 EVAL_CRITERIA)
+    criterion: str          # one of the EVAL_CRITERIA (now eight; 00 §6)
     passed: bool
     detail: str             # human summary of which case(s) failed, if any
 
@@ -2676,17 +2682,17 @@ def _validate_eval_dataset(dataset: dict) -> None:
     """Raise EvalDatasetError for a malformed dataset (00 §7; 05 §2.2/§3.3).
 
     Three modes: (i) unsupported schema_version, (ii) a criteria key set that is
-    not exactly the seven EVAL_CRITERIA, (iii) a case with no assertion field.
+    not exactly the EVAL_CRITERIA set, (iii) a case with no assertion field.
     """
-    if dataset.get("schema_version") != SCHEMA_VERSION:
+    if dataset.get("schema_version") != EVAL_SCHEMA_VERSION:
         raise EvalDatasetError(
-            f"unsupported schema_version: {dataset.get('schema_version')!r} "
-            f"(expected {SCHEMA_VERSION})"
+            f"unsupported eval dataset schema_version: {dataset.get('schema_version')!r} "
+            f"(expected {EVAL_SCHEMA_VERSION})"
         )
     criteria = dataset.get("criteria")
     if not isinstance(criteria, dict) or set(criteria) != set(EVAL_CRITERIA):
         raise EvalDatasetError(
-            "criteria must be exactly the seven EVAL_CRITERIA keys; got "
+            "criteria must be exactly the EVAL_CRITERIA keys (eight); got "
             f"{sorted(criteria) if isinstance(criteria, dict) else type(criteria).__name__}"
         )
     for crit in EVAL_CRITERIA:
@@ -2710,12 +2716,12 @@ def _run_eval(dataset: dict) -> list["CriterionResult"]:
 
     Validates the dataset (EvalDatasetError on the three malformed modes), opens
     the shared index path, refreshes against ``corpus_scope``, then runs every
-    expected/failure case for each of the seven EVAL_CRITERIA (in fixed order)
+    expected/failure case for each of the EVAL_CRITERIA (in fixed order)
     through the same pipeline cmd_recall uses. A criterion PASSES iff every
     expected case matched AND every failure case was avoided (REQ-EVAL-02).
 
     Returns:
-        list[CriterionResult] of length 7, in EVAL_CRITERIA order.
+        list[CriterionResult] of length len(EVAL_CRITERIA), in EVAL_CRITERIA order.
     """
     _validate_eval_dataset(dataset)
     criteria = dataset["criteria"]
@@ -2770,10 +2776,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
     """Run the recall-quality eval set and report the Phase-2 gate (SC-2, 05 §3.1).
 
     Loads ``tools/recall_eval.json``, runs every case through the shipped recall
-    pipeline, and prints per-criterion PASS/FAIL + ``GATE: n/7`` (or a --json
+    pipeline, and prints per-criterion PASS/FAIL + ``GATE: n/8`` (or a --json
     summary). EvalDatasetError -> ``eval dataset error: {detail}`` on stderr +
     exit 1; IndexError_/IndexUnavailableError -> error + exit 1. Returns 0 iff
-    all seven criteria pass.
+    all EVAL_CRITERIA pass (eight).
     """
     path = _eval_dataset_path()
     try:
@@ -2817,7 +2823,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     """Validate one note against the convention contract (SC-3, 00 §1.3).
 
     Exempt-folder notes (under ``sources/`` or ``maps/``) print ``exempt`` and
-    exit 0. Otherwise runs the seven §1.3 checks, prints a ``✓``/``✗`` line per
+    exit 0. Otherwise runs the §1.3 convention checks, prints a ``✓``/``✗`` line per
     check (each ``✗`` tagged with its ViolationCode), and exits 1 if any
     violation was found, 0 if clean (SC-3 PASS).
 

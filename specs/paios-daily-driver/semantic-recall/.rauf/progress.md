@@ -86,3 +86,19 @@
 - Body terms (routing/escalate/frontier; on-host/embed/egress) are disjoint from the paraphrase
   queries' salient wording — only the unavoidable topic anchors (model/task, private/notes) overlap,
   matching the 05 §3.2 term-overlap analysis.
+
+## Item 009 (atomic eval edit) — learnings
+
+- Landed all four sub-edits together: SCHEMA_VERSION 1→2, new EVAL_SCHEMA_VERSION=1,
+  EVAL_CRITERIA gains "semantic" (eight keys), validator now compares
+  EVAL_SCHEMA_VERSION (not SCHEMA_VERSION), recall_eval.json gets the semantic block
+  (schema_version stays 1), and test_recall._valid_eval_dataset builds with
+  memory.EVAL_SCHEMA_VERSION. Suite stays green at 86 tests in lexical-only lane.
+- The "seven" sweep: one intentional "seven" survives at memory.py:145 — the spec's
+  own AFTER comment ("fts5-recall shipped exactly seven; semantic-recall ADDS ..."),
+  accurate history, not stale. Also reworded cmd_verify's unrelated "seven §1.3 checks"
+  → "§1.3 convention checks" to keep grep clean.
+- EvalVersionDecouplingTest is the regression guard: asserts SCHEMA_VERSION==2,
+  EVAL_SCHEMA_VERSION==1, and that a v1 eight-criteria dataset runs through _run_eval
+  returning len(EVAL_CRITERIA) results without raising. The full 8/8 gate still needs
+  the embedding lane (item 011) — semantic paraphrase cases fail lexical-only by design.

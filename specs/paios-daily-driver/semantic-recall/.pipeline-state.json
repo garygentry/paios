@@ -38,8 +38,10 @@
       "priorFindingsCount": 5
     },
     "forge-3-specs": {
-      "status": "in-progress",
+      "status": "complete",
       "version": 1,
+      "completedAt": "2026-06-25T00:00:00Z",
+      "commit": "bb74aae",
       "artifacts": [
         "specs/paios-daily-driver/semantic-recall/00-core-definitions.md",
         "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md",

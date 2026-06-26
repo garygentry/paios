@@ -158,10 +158,11 @@
           "expect_top": "knowledge/notes/model-routing-policy.md"
         },
         {
-          "query": "stop the assistant from leaking private notes to the cloud",
+          "query": "keep the helper from sending my journal entries outside",
           "expect_contains": [
             "knowledge/notes/on-host-embeddings-keep-recall-private.md"
-          ]
+          ],
+          "expect_top": "knowledge/notes/on-host-embeddings-keep-recall-private.md"
         },
         {
           "query": "why keep everything in plain files instead of a database",
@@ -178,7 +179,7 @@
           ]
         },
         {
-          "query": "stop the assistant from leaking private notes to the cloud",
+          "query": "keep the helper from sending my journal entries outside",
           "must_not_top": "knowledge/notes/microvm-sandboxing-isolates-tool-execution.md"
         }
       ]

@@ -1091,7 +1091,12 @@ def _rrf_fuse(
     contrib: dict[str, float] = {}
     origins: dict[str, Origin] = {}
 
-    for rank, h in enumerate(lexical, start=1):                 # list order == relevance order
+    # _fts_search returns rows UNRANKED (it is the candidate set, not a ranking) — establish the
+    # lexical relevance order here, by bm25 (more-negative == more relevant), before assigning RRF
+    # ranks. Deterministic path tiebreak for equal bm25. Without this the lexical leg fuses in the
+    # SQL's arbitrary row order, mis-ranking it against the (already-ordered) semantic leg.
+    lexical_ranked = sorted(lexical, key=lambda h: (h.bm25, h.path))
+    for rank, h in enumerate(lexical_ranked, start=1):
         contrib[h.path] = contrib.get(h.path, 0.0) + 1.0 / (RRF_K + rank)
         origins[h.path] = "lexical"
 
@@ -2585,9 +2590,10 @@ def _recall_for_case(conn: sqlite3.Connection, case: dict) -> list["RankedHit"]:
     """Run one eval case through the SAME recall pipeline as cmd_recall (05 §3.2).
 
     Builds a RecallQuery from ``case["query"]`` + ``case.get("filters")`` (with
-    --status normalized via the reused _normalize_status), then runs
-    _fts_search -> _rank_hits -> _detect_conflicts — i.e. the shipped behavior,
-    never a re-implementation. ``include_sources`` is always False (the eval
+    --status normalized via the reused _normalize_status), then runs the SAME
+    fused pipeline cmd_recall uses: _fts_search + _semantic_search -> _rrf_fuse
+    -> _rank_hits (RRF relevance) -> _detect_conflicts — never a re-implementation.
+    ``include_sources`` is always False (the eval
     asserts default scope); ``include_aged`` honors an optional per-case flag
     (the retention recoverable-variant, 05 §4.7).
     """
@@ -2602,8 +2608,16 @@ def _recall_for_case(conn: sqlite3.Connection, case: dict) -> list["RankedHit"]:
         include_sources=False,
         include_aged=bool(case.get("include_aged", False)),
     )
-    hits = _fts_search(conn, q)
-    ranked = _rank_hits(hits, q)
+    lexical = _fts_search(conn, q)
+    semantic_hits, _ = _semantic_search(conn, q)            # ([], False) when degraded (04 §7)
+    fusion = _rrf_fuse(lexical, semantic_hits, conn, q)     # FusionResult (04 §3)
+    # Run the SAME fused pipeline cmd_recall uses (05 §6a): RRF score is the relevance term,
+    # status weight / seed-age penalty / markers apply on top. Lexical-only (degraded) preserves
+    # the Phase-1 bm25 order because RRF is monotonic in lexical rank.
+    relevance_by_path = {rh.hit.path: rh.score for rh in fusion.hits}
+    ranked = _rank_hits(
+        [rh.hit for rh in fusion.hits], q, relevance_by_path=relevance_by_path
+    )
     return _detect_conflicts(ranked)
 
 

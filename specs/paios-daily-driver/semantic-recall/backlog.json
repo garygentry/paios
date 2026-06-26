@@ -268,9 +268,8 @@
         "Both lanes make zero network calls during index + eval",
         "No RRF_K/cosine-floor constant is added beyond RRF_K = 60 unless a specific semantic failure case required it (and any such change is documented and justified)"
       ],
-      "status": "pending",
-      "completedAt": null,
-      "needsHuman": false,
+      "status": "done",
+      "completedAt": "2026-06-26T15:28:32.877Z",
       "dependsOn": [
         "002",
         "007",

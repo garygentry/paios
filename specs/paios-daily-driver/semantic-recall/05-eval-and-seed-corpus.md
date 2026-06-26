@@ -52,6 +52,7 @@
 | `tools/memory.py` — `EVAL_SCHEMA_VERSION` constant | NEW — decouple from `SCHEMA_VERSION` (§4b, `00` §6) | this doc |
 | `tools/memory.py` — `_validate_eval_dataset` (line ~2132) | EDIT — compare `EVAL_SCHEMA_VERSION`; reword "seven"→"eight" (§4b, §4a) | this doc |
 | `tools/memory.py` — every other "seven" reference (lines ~115, 183, 382, docstrings) | EDIT — reword to the amended set (§4a) | this doc |
+| `tools/test_recall.py` — `_valid_eval_dataset()` helper (line ~707) | EDIT — build fixtures with `schema_version: memory.EVAL_SCHEMA_VERSION` (NOT `SCHEMA_VERSION`); reword its `:699` docstring "all 7 criteria" → "all `EVAL_CRITERIA` criteria" (§4b) | this doc + `06` §4 |
 | `knowledge/notes/*.md`, `knowledge/maps/*.md` (semantic seed notes) | NEW — conformant seed corpus (§5) | this doc |
 
 > The harness functions themselves (`cmd_eval`, `_run_eval`, `_match_expected`,
@@ -294,9 +295,37 @@ closed-set guard passes. `schema_version` stays `1` (matches `EVAL_SCHEMA_VERSIO
 stays `["inbox", "notes", "archive"]` — the semantic seed notes live in `notes/` (in-scope by
 default; §5).
 
-> **The three edits are atomic.** Land 4a+4b+4c in one change. Any one alone fails:
+### 4d. `tools/test_recall.py`: realign the `_valid_eval_dataset()` fixture helper to `EVAL_SCHEMA_VERSION`
+
+The shipped **test helper** `_valid_eval_dataset()` (`test_recall.py` ~line 707 — *not* the
+`memory.py` validator) builds eval-dataset fixtures with `{"schema_version": memory.SCHEMA_VERSION, …}`.
+Once 4b lands, `SCHEMA_VERSION` is `2` while the validator expects `EVAL_SCHEMA_VERSION` (`1`),
+so **every fixture this helper produces would be rejected** with `EvalDatasetError` — regressing
+`BrokenEvalGateTest.test_valid_dataset_with_failing_criterion_does_not_pass` (it would raise
+instead of returning `CriterionResult`s) and making `EvalDatasetErrorTest` pass for the wrong
+reason (the version guard firing before the criteria/assertion guard it targets). That is a
+Phase-1 regression — it violates SC-2. Required edit, landed atomically with 4a–4c:
+
+```python
+# tools/test_recall.py  _valid_eval_dataset()  (~line 707)
+def _valid_eval_dataset(...):
+    return {
+        "schema_version": memory.EVAL_SCHEMA_VERSION,   # WAS memory.SCHEMA_VERSION — decoupled (4b)
+        "criteria": { ... },                            # already iterates EVAL_CRITERIA
+        ...
+    }
+```
+
+Also reword its docstring at `test_recall.py:699` "all 7 criteria present" → "all `EVAL_CRITERIA`
+criteria present" (the stale "seven" sweep extends into `test_recall.py`, not only `memory.py` —
+see `06` §4). The `BrokenEvalGateTest:757` "report < 7/7" comment is cosmetic (the assertion uses
+`len(EVAL_CRITERIA)`) but reword it too for consistency.
+
+> **The four edits are atomic.** Land 4a+4b+4c+4d in one change. Any one alone fails:
 > 4a without 4c → `set(criteria) != set(EVAL_CRITERIA)` (eight vs. seven keys) → exit 1;
-> 4c without 4a → same, reversed; 4b missing → the DB bump rejects the dataset on version → exit 1.
+> 4c without 4a → same, reversed; 4b missing → the DB bump rejects the dataset on version → exit 1;
+> **4d missing → the existing `test_recall.py` eval-helper fixtures carry `schema_version: 2`, which
+> the 4b-decoupled validator rejects → `BrokenEvalGateTest`/`EvalDatasetErrorTest` regress (SC-2).**
 
 ---
 

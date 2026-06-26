@@ -32,6 +32,8 @@
 | REQ-MAINT-01 | Pin guard: stored `model_id`/`dim` mismatch forces rebuild | 5.7 (`PinGuardTest`) |
 | REQ-IDX-03 | Staleness: edited note re-embeds only that note; warm steady-state does zero embed work | 5.8 (`StalenessTest`) |
 | REQ-DEGRADE-01/02 | Lexical-only fallback + the degraded stderr footer notice | 5.3 (`DegradationTest`) |
+| SC-5 / REQ-PERF-01 | Warm semantic recall under a loose CI latency ceiling | 5.9 (`PerfTest`) |
+| SC-8 / REQ-OBS-01 | Positive "semantic used" footer + hashed-query/rebuild audit entry | 5.10 (`AuditAndFooterTest`) |
 | REQ-SEC-01 (module floor) | `ImportHygieneTest` positively constrains `semantic.py` to `{fastembed, numpy, memory}` | 4 |
 | (embedding API) | `is_available`, vector shape/dim/L2-norm, `cosine_topk` ordering | 5.1 (`EmbeddingPathTest`) |
 
@@ -227,13 +229,24 @@ replaces `socket.socket` **and** `socket.create_connection` with a function that
 `test_semantic.py` **reuses it unchanged** (`test_recall._NoSocketGuard`) — it is the
 authoritative no-egress mechanism (§5.4), already proven on the recall + eval paths.
 
-## 4. EDITED `tools/test_recall.py` — the `ImportHygieneTest` amendment (SC-2, REQ-SEC-01)
+## 4. EDITED `tools/test_recall.py` (SC-2, REQ-SEC-01)
 
-This is the **only** change to `test_recall.py`. It is **additive**: `semantic.py` is **added to
-the scanned file set** with its own per-file allowed set, and `test_recall.py`'s own allowed set
-gains `semantic`. It is a **positive constraint, not a subtractive exemption** — a stray
-`import requests` in `semantic.py` makes the suite **fail** (the no-egress floor, REQ-SEC-01,
-becomes test-enforced for the new module).
+`test_recall.py` takes **three** edits in this feature, all preserving Phase-1 green (SC-2):
+
+1. **The `ImportHygieneTest` amendment** (§4.1–§4.2 below) — the main change.
+2. **The `_valid_eval_dataset()` fixture helper** (`~line 707`): build fixtures with
+   `schema_version: memory.EVAL_SCHEMA_VERSION` (not `memory.SCHEMA_VERSION`), landed atomically
+   with the eval decoupling — see `05` §4d. Without it, `BrokenEvalGateTest`/`EvalDatasetErrorTest`
+   regress once `SCHEMA_VERSION`→2 (the validator now expects `EVAL_SCHEMA_VERSION`=1).
+3. **The stale "seven" sweep into this file**: reword the `_valid_eval_dataset` docstring
+   `:699` "all 7 criteria" → "all `EVAL_CRITERIA` criteria", and the cosmetic
+   `BrokenEvalGateTest:757` "report < 7/7" comment.
+
+The `ImportHygieneTest` amendment is **additive**: `semantic.py` is **added to the scanned file
+set** with its own per-file allowed set, and `test_recall.py`'s own allowed set gains `semantic`.
+It is a **positive constraint, not a subtractive exemption** — a stray `import requests` in
+`semantic.py` makes the suite **fail** (the no-egress floor, REQ-SEC-01, becomes test-enforced for
+the new module).
 
 ### 4.1 BEFORE (current, `tools/test_recall.py:101–122`)
 
@@ -640,16 +653,21 @@ class SecretFloorTest(SemanticTestCase):
         conn = self._open_index()
         try:
             memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
-            # Hand-insert a plausible vector for the secret note (defense-in-depth probe).
-            vec = np.zeros(semantic.EMBED_DIM if semantic else 384, dtype=np.float32); vec[0] = 1.0
-            conn.execute(
-                "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?)",
-                ("knowledge/inbox/vault-secret.md", memory.MODEL_ID, 384,
-                 memory.vector_to_blob(vec)))               # 00 §4 round-trip
-            conn.commit()
-            # The query-time matrix load (03 §5) joins manifest with the secret guard -> excluded.
-            matrix, paths = memory._load_embedding_matrix(conn)
-            self.assertNotIn("knowledge/inbox/vault-secret.md", paths)   # read-time floor (03 §5)
+            # Hand-insert a plausible vector for the secret note (defense-in-depth probe). The
+            # blob round-trip + pin constants live in semantic.py (00 §4/§5), so this probe is
+            # only meaningful when semantic is importable (it also drives _load_embedding_matrix's
+            # numpy path). Skip the hand-insert leg in the lexical-only lane; the end-to-end recall
+            # assertions below still run in BOTH lanes.
+            if semantic is not None:
+                vec = np.zeros(semantic.EMBED_DIM, dtype=np.float32); vec[0] = 1.0
+                conn.execute(
+                    "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?)",
+                    ("knowledge/inbox/vault-secret.md", semantic.MODEL_ID, semantic.EMBED_DIM,
+                     semantic.vector_to_blob(vec)))         # 00 §4 round-trip (semantic.py)
+                conn.commit()
+                # Query-time matrix load (03 §5) joins manifest with the secret guard -> excluded.
+                matrix, paths = memory._load_embedding_matrix(conn, memory.INDEX_SCOPE_DEFAULT)
+                self.assertNotIn("knowledge/inbox/vault-secret.md", paths)  # read-time floor (03 §5)
         finally:
             conn.close()
         # End-to-end: the secret token never appears in any recall output, human or --json.
@@ -661,10 +679,11 @@ class SecretFloorTest(SemanticTestCase):
             self.assertNotIn(SECRET_TOKEN, out)
 ```
 
-> `memory.MODEL_ID` / `memory.vector_to_blob` are imported into `memory.py` from `semantic`/`00`
-> §4 (`01` §2.1 edit map). If `semantic` is None in the lexical-only lane, `memory.MODEL_ID` is
-> still defined (it is a `memory.py` constant the pin-guard uses), so this hand-insert test runs
-> in both lanes.
+> `MODEL_ID` / `EMBED_DIM` / `vector_to_blob` live in `semantic.py` (`00` §4/§5), reached as
+> `semantic.*` only when `semantic is not None` — exactly how `memory.py`'s pin-guard (`03` §4)
+> and matrix writer reach them. The hand-insert leg is therefore gated on `semantic is not None`
+> (skipped in the lexical-only lane); the end-to-end recall assertions run in **both** lanes, so
+> the secret floor is still exercised dep-free.
 
 ### 5.6 `RebuildTest` — derived-cache rebuildability (SC-6)
 
@@ -707,8 +726,11 @@ class RebuildTest(SemanticTestCase):
 ### 5.7 `PinGuardTest` — model/dim mismatch forces rebuild (REQ-MAINT-01)
 
 A stored `model_id`/`dim` that no longer matches the pinned `MODEL_ID`/`EMBED_DIM` makes the
-table stale → cleared and back-filled on the next refresh (`03` §4). Dep-free (asserts the
-bookkeeping, not model output).
+table stale → cleared and back-filled on the next refresh (`03` §4). The pin constants and the
+blob round-trip live in `semantic.py` (`00` §4/§5), and the purge runs only inside the embedding
+refresh, so this class uses `_install_fake_embedder` (§3.2) to drive the refresh — meaningful on
+any `semantic`-importable host (no real model needed), `skipUnless`-skipped on the no-numpy
+lexical-only lane like the other fake-embedder classes.
 
 ```python
 class PinGuardTest(SemanticTestCase):
@@ -717,15 +739,17 @@ class PinGuardTest(SemanticTestCase):
         # _open_index / refresh detects the pin mismatch and DROPs the stale vectors, so swapping
         # models can never silently mix vector spaces.
         import numpy as np                                  # lazy
+        _install_fake_embedder(self, ranking={"knowledge/notes/alpha.md": 1})
         self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar"))
         conn = self._open_index()
         try:
             memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
-            vec = np.zeros(semantic.EMBED_DIM if semantic else 384, dtype=np.float32); vec[0] = 1.0
+            vec = np.zeros(semantic.EMBED_DIM, dtype=np.float32); vec[0] = 1.0
             conn.execute(
                 "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?) "
                 "ON CONFLICT(path) DO UPDATE SET model_id=excluded.model_id, vector=excluded.vector",
-                ("knowledge/notes/alpha.md", "WRONG/old-model", 384, memory.vector_to_blob(vec)))
+                ("knowledge/notes/alpha.md", "WRONG/old-model", semantic.EMBED_DIM,
+                 semantic.vector_to_blob(vec)))             # 00 §4/§5 round-trip (semantic.py)
             conn.commit()
         finally:
             conn.close()
@@ -742,6 +766,7 @@ class PinGuardTest(SemanticTestCase):
     def test_stored_dim_mismatch_clears_embeddings(self):
         # REQ-MAINT-01: a stored dim != EMBED_DIM is equally a stale-rebuild trigger (03 §4).
         import numpy as np
+        _install_fake_embedder(self, ranking={"knowledge/notes/alpha.md": 1})
         self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar"))
         conn = self._open_index()
         try:
@@ -749,7 +774,7 @@ class PinGuardTest(SemanticTestCase):
             conn.execute(
                 "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?) "
                 "ON CONFLICT(path) DO UPDATE SET dim=excluded.dim, vector=excluded.vector",
-                ("knowledge/notes/alpha.md", memory.MODEL_ID, 128,           # WRONG dim
+                ("knowledge/notes/alpha.md", semantic.MODEL_ID, 128,         # WRONG dim
                  np.zeros(128, dtype=np.float32).tobytes()))
             conn.commit()
         finally:
@@ -758,7 +783,7 @@ class PinGuardTest(SemanticTestCase):
         try:
             memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
             bad = conn.execute("SELECT COUNT(*) FROM embeddings WHERE dim != ?",
-                               (memory.EMBED_DIM,)).fetchone()[0]
+                               (semantic.EMBED_DIM,)).fetchone()[0]
             self.assertEqual(bad, 0)
         finally:
             conn.close()
@@ -815,6 +840,92 @@ class StalenessTest(SemanticTestCase):
 > `IndexRefreshTest.test_content_hash_detects_body_change` (`test_recall.py:173`) — this class
 > adds the **embedding-side** assertion that the same changed-set drives `_refresh_embeddings`.
 
+### 5.9 `PerfTest` — warm semantic recall under a loose CI ceiling (SC-5, REQ-PERF-01)
+
+SC-5's ~1s warm target is a personal-host figure; CI hosts vary, so the test asserts a **loose**
+ceiling (a regression tripwire, not the literal 1s — mirrors the shipped
+`PerfAndNetworkTest.test_recall_under_ci_ceiling`, `test_recall.py:676`, which times *lexical*
+recall only). This class times the **fused** (query-embed + cosine scan + RRF) warm path with the
+**real** model, so it is `skipUnless(SEMANTIC_AVAILABLE)`-gated (a fake embedder would not measure
+the real embedding cost).
+
+```python
+@unittest.skipUnless(SEMANTIC_AVAILABLE, "fastembed + pinned model not available")
+class PerfTest(SemanticTestCase):
+    WARM_CEILING_S = 2.5    # generous CI tripwire (SC-5 personal target is ~1s); VOLATILE
+
+    def test_warm_fused_recall_under_ci_ceiling(self):
+        # SC-5 / REQ-PERF-01: a warm fused recall (index already built, nothing edited -> zero
+        # re-embed, 03 §3) completes well under a loose ceiling. Catches a gross perf regression
+        # (e.g. accidental full re-embed per query, or an ANN build creeping in).
+        import time
+        for i in range(8):
+            self.write_note("notes", f"n{i}.md",
+                            self._note(title=f"N{i}", body=f"body about topic {i} and routing"))
+        self.run_cli(["index"])                              # warm build (one-time embed cost)
+        self.run_cli(["recall", "which model handles a task"])  # prime the model singleton (02 §3)
+        t0 = time.monotonic()
+        code, _out, _err = self.run_cli(["recall", "how is a task routed to a model"])
+        elapsed = time.monotonic() - t0
+        self.assertEqual(code, 0)
+        self.assertLess(elapsed, self.WARM_CEILING_S,
+                        f"warm fused recall took {elapsed:.2f}s (ceiling {self.WARM_CEILING_S}s)")
+```
+
+> If the embedding lane is unavailable in a given CI environment, SC-5 is exercised only by the
+> manual operator-host check; this class makes the **automated** tripwire explicit so a perf
+> regression in the warm path is caught wherever the model is installed.
+
+### 5.10 `AuditAndFooterTest` — positive "semantic used" footer + audit entry (SC-8, REQ-OBS-01)
+
+`DegradationTest` (§5.3) covers the *degraded* footer; this class covers the **positive** side:
+a successful fused recall (a) emits the "semantic recall used" footer on stderr and (b) writes an
+audit entry that records the query **as a hash only** (no plaintext, no note content) plus the
+index/embed rebuild — extending the shipped `AuditTest` (`test_recall.py:585`) inspection to the
+embedding path. Uses `_install_fake_embedder` so it runs on any `semantic`-importable host.
+
+```python
+class AuditAndFooterTest(SemanticTestCase):
+    def test_index_rebuild_is_audited(self):
+        # SC-8 / REQ-OBS-01: an `index` run (which builds embeddings, 03 §6) writes an "index"
+        # audit line — the embed-rebuild half of the observability requirement.
+        import json
+        _install_fake_embedder(self, ranking={"knowledge/notes/routing.md": 1})
+        self.write_note("notes", "routing.md", self._note(title="Routing", body="assign a model"))
+        self.run_cli(["index"])
+        lines = [json.loads(l) for l in
+                 memory._audit_path().read_text(encoding="utf-8").splitlines() if l.strip()]
+        self.assertTrue(any(r.get("op") == "index" for r in lines))   # rebuild logged (REQ-OBS-01)
+
+    def test_semantic_used_footer_and_hashed_query_audit(self):
+        # SC-8 / REQ-OBS-01 (04 §8): a successful fused recall reports semantic-USED (not degraded)
+        # and the recall audit line records the query as a SHA-256 hash only, never the plaintext.
+        import hashlib, json
+        _install_fake_embedder(self, ranking={"knowledge/notes/routing.md": 1})
+        self.write_note("notes", "routing.md",
+                        self._note(title="Model Routing policy", body="how a task is assigned a model"))
+        query = "which model runs a task"
+        code, _out, err = self.run_cli(["recall", query])
+        self.assertEqual(code, 0)
+        # (a) positive footer — the counterpart to §5.3's degraded notice (04 §8 literal):
+        self.assertIn("semantic recall on", err.lower())
+        self.assertNotIn("unavailable", err.lower())
+        self.assertNotIn("lexical-only", err.lower())
+        # (b) recall audit line: query stored as SHA-256 hash only; plaintext never present.
+        audit = memory._audit_path().read_text(encoding="utf-8")
+        self.assertNotIn(query, audit)                       # no plaintext query (REQ-OBS-01/SEC-02)
+        qhash = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        lines = [json.loads(l) for l in audit.splitlines() if l.strip()]
+        self.assertTrue(any(r.get("op") == "recall" and r.get("q_sha256") == qhash
+                            for r in lines))                 # hashed-query recall line present
+```
+
+> The footer literals are owned by `04` §8 — positive: `"recall: semantic recall on (fused with
+> lexical)"`; degraded (§5.3): `"recall: semantic recall unavailable — lexical-only results"`.
+> These assertions match whatever final wording `04` §8 fixes; the substrings above are stable
+> across that wording. The audit log is read via the shipped `memory._audit_path()` (the same
+> accessor the Phase-1 `AuditTest` uses, `test_recall.py:591`), `PAIOS_REPO_ROOT`-isolated.
+
 ## 6. Coverage targets & test-file locations
 
 No line-% is enforced — stdlib-only suite, **no coverage tooling** (`coverage.py` is third-party,
@@ -841,7 +952,7 @@ disallowed). The bar is **structural** (mirroring `fts5-recall` `06` §1), asser
 | File | Status | Content |
 |------|--------|---------|
 | `tools/test_semantic.py` | **NEW** | all classes in §5 (embedding-path, fusion, degradation, no-egress, secret floor, rebuild, pin guard, staleness) |
-| `tools/test_recall.py` | **EDIT** | the `ImportHygieneTest` amendment only (§4); all other classes unchanged |
+| `tools/test_recall.py` | **EDIT** | three edits (§4): `ImportHygieneTest` amendment; `_valid_eval_dataset()` → `schema_version: EVAL_SCHEMA_VERSION` (`05` §4d); the `:699`/`:757` "seven" docstring/comment sweep. All other classes unchanged |
 | `tools/test_memory.py` | unchanged | bootstrap `VaultTestCase` base (reused transitively) |
 
 ## 7. The eval gate as a test (REQ-EVAL-01/02, SC-2)
@@ -855,11 +966,14 @@ the gate is exercised in the suite:
 
 - **Gate-fail test (proves the gate gates):** the shipped `BrokenEvalGateTest` (`test_recall.py:
   754`) drives `_run_eval` on an in-memory dict with one criterion pointed at a non-existent path
-  and asserts `< len(EVAL_CRITERIA)` pass. Because `EVAL_CRITERIA` now has **eight** keys, the
-  shipped `_valid_eval_dataset()` helper (`test_recall.py:698`) iterates `memory.EVAL_CRITERIA`
-  and so **automatically** builds the eighth (`semantic`) block — **no edit needed** to that
-  helper as long as it keeps iterating the tuple (it does). The gate-fail assertion
-  `passed < len(memory.EVAL_CRITERIA)` continues to hold for eight criteria.
+  and asserts `< len(EVAL_CRITERIA)` pass. The `_valid_eval_dataset()` helper (`test_recall.py:698`)
+  iterates `memory.EVAL_CRITERIA`, so it **automatically** builds the eighth (`semantic`) block for
+  the *criteria* set. **One edit IS required**, though (`05` §4d): the helper hardcodes
+  `schema_version: memory.SCHEMA_VERSION`, which becomes `2` after the DB bump and would be
+  **rejected** by the `EVAL_SCHEMA_VERSION`-decoupled validator — so the fixtures must switch to
+  `schema_version: memory.EVAL_SCHEMA_VERSION`. Without that edit, `BrokenEvalGateTest` raises
+  `EvalDatasetError` instead of returning results (a Phase-1 regression, SC-2). With it, the
+  gate-fail assertion `passed < len(memory.EVAL_CRITERIA)` holds for eight criteria.
 - **Dataset-error tests unchanged:** `EvalDatasetErrorTest` (`test_recall.py:713`) drives the
   three malformed-dataset modes through `_run_eval`. The **closed-set guard** now compares against
   the eight-key `EVAL_CRITERIA`, and the **schema-version guard compares against
@@ -928,4 +1042,3 @@ Any net-new seed notes the `semantic` criterion needs are real, conformant, and 
       zero (REQ-IDX-03).
 - [ ] `EvalVersionDecouplingTest`: `recall_eval.json` (schema_version 1) validates after the DB
       `SCHEMA_VERSION` bump to 2; `_run_eval` scores **eight** criteria; `memory.py eval` is the 8/8 gate (SC-2).
-```

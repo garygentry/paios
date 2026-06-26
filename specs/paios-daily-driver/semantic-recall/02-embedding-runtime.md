@@ -55,6 +55,8 @@ signatures in `00` §5, reproduced here with full bodies) is exactly:
 | `embed_texts(texts) -> np.ndarray` | batch note embedding `(N, EMBED_DIM)` float32 L2-normalized | 5 |
 | `embed_query(text) -> np.ndarray` | single-query embedding `(EMBED_DIM,)` float32 L2-normalized | 6 |
 | `cosine_topk(query_vec, matrix, paths, k) -> list[SemanticHit]` | brute-force cosine top-k | 8 |
+| `matrix_from_blobs(blobs) -> tuple[np.ndarray, list[int]]` | BLOB list → matrix (keeps `memory.py` numpy-free) | 8.1 |
+| `EMBED_DTYPE`, `vector_to_blob`, `blob_to_vector` | the BLOB round-trip (`00` §4), reached as `semantic.*` | 9 / `00` §4 |
 
 Module-private helpers owned here:
 
@@ -65,7 +67,7 @@ Module-private helpers owned here:
 | `_truncate(text)` | defensive whole-note truncation to the model token window | 5 |
 
 `semantic.py` **never** touches SQLite — the query-time matrix is assembled in `memory.py`
-(spec `03` §4) from the secret-filtered `embeddings ⋈ manifest` join and passed into
+(spec `03` §5) from the secret-filtered `embeddings ⋈ manifest` join and passed into
 `cosine_topk`. This keeps `semantic.py` a pure embedding/vector module (`00` §5).
 
 ## 1. Module header & imports (`00` §1.2, `01` §6.3)
@@ -91,6 +93,7 @@ All model/runtime choices here are VOLATILE (C-7, REQ-MAINT-01) — a mid-2026 s
 from __future__ import annotations
 
 import os                       # offline env hardening (§10); cache_dir path coercion
+import sys                      # warn-to-stderr on a corrupt blob (§8.1)
 from typing import TYPE_CHECKING
 
 import numpy as np              # vector math + storage dtype (allowed root, 01 §6.3)
@@ -454,7 +457,7 @@ def cosine_topk(
     sub-5ms path at REQ-SCALE-01 scale (REQ-PERF-01). ``paths[i]`` labels ``matrix[i]``; the
     returned ``SemanticHit`` (00 §3) carries ``path`` + raw cosine ``score`` in ``[-1, 1]``,
     consumed by the RRF fusion pass (spec 04 §2). ``semantic.py`` never touches SQLite — the
-    secret-filtered ``matrix``/``paths`` are assembled by ``memory.py`` (spec 03 §4) and passed in.
+    secret-filtered ``matrix``/``paths`` are assembled by ``memory.py`` (spec 03 §5) and passed in.
 
     Preconditions:
         ``len(paths) == matrix.shape[0]`` and (when ``matrix`` is non-empty)
@@ -463,7 +466,7 @@ def cosine_topk(
     Args:
         query_vec: The L2-normalized query vector, shape ``(EMBED_DIM,)`` (from ``embed_query``).
         matrix: The L2-normalized note-vector matrix, shape ``(N, EMBED_DIM)``; row ``i`` is the
-            vector for ``paths[i]`` (assembled by spec 03 §4 from the embeddings⋈manifest join).
+            vector for ``paths[i]`` (assembled by spec 03 §5 from the embeddings⋈manifest join).
         paths: Repo-relative note paths, ``len == N``, labeling ``matrix`` rows.
         k: Maximum number of hits to return (the caller passes ``RRF_SEMANTIC_TOPK``, §9). ``k <= 0``
             returns ``[]``; ``k`` larger than ``N`` returns all ``N`` hits.
@@ -500,11 +503,58 @@ def cosine_topk(
 > user-facing order is the post-fusion `_rank_hits` result (tech-spec §3.3). If strict
 > determinism is later required, sort by `(-score, path)`.
 
+### 8.1 `matrix_from_blobs(blobs)` — BLOB list → matrix (keeps `memory.py` stdlib-pure)
+
+`memory.py` reads the secret-filtered embedding BLOBs from SQLite (stdlib) but **must not touch
+numpy** (`00` §1.1, `ImportHygieneTest`). So the float32 reconstruction + stacking is delegated
+here — `memory.py`'s `_load_embedding_matrix` (spec `03` §5) passes the raw BLOB bytes and gets
+back the matrix plus the indices that survived (corrupt/wrong-length blobs dropped), then
+re-aligns its `paths` list by those indices without ever importing numpy.
+
+```python
+def matrix_from_blobs(blobs: list[bytes]) -> tuple["npt.NDArray[np.float32]", list[int]]:
+    """Reconstruct an (M, EMBED_DIM) float32 matrix from stored embedding BLOBs (spec 03 §5).
+
+    Each element of ``blobs`` is one ``embeddings.vector`` BLOB (``vector_to_blob`` output, §4).
+    Calls ``blob_to_vector`` (00 §4) per blob; a corrupt/wrong-length blob raises ``ValueError``
+    and is **skipped-with-warning** (00 §7) rather than aborting recall. Returns the stacked
+    matrix of the kept vectors and ``kept`` — the indices into ``blobs`` that were valid — so the
+    caller can re-align its parallel ``paths`` list. An empty input (or all-corrupt) yields a
+    ``(0, EMBED_DIM)`` matrix and ``[]`` (REQ-DEGRADE-01: ``cosine_topk`` then returns ``[]``).
+
+    Args:
+        blobs: Stored vector BLOBs, in the caller's row order.
+
+    Returns:
+        ``(matrix, kept)`` — ``matrix`` is ``(len(kept), EMBED_DIM)`` float32; ``kept[j]`` is the
+        index in ``blobs`` of ``matrix[j]``.
+    """
+    vecs: list["npt.NDArray[np.float32]"] = []
+    kept: list[int] = []
+    for i, blob in enumerate(blobs):
+        try:
+            vecs.append(blob_to_vector(blob))           # 00 §4 — raises ValueError on bad length
+        except ValueError as exc:
+            print(f"warning: skipping corrupt embedding at row {i}: {exc}", file=sys.stderr)
+            continue
+        kept.append(i)
+    if not vecs:
+        return np.empty((0, EMBED_DIM), dtype=EMBED_DTYPE), []
+    return np.vstack(vecs).astype(EMBED_DTYPE, copy=False), kept
+```
+
+> This is the single place numpy assembles the query-time matrix. `memory.py` stays free of any
+> `import numpy` statement (the static `ImportHygieneTest` floor, spec `06` §4); it manipulates
+> only the numpy array *object* this returns, which is fine — no import of its own.
+
 ## 9. Pinned constants (re-exported, VOLATILE — `00` §6, REQ-MAINT-01, C-7)
 
 These are the canonical values from `00` §6 — **referenced, not re-decided**. They live in
-`semantic.py` (the model pins) and are imported by `memory.py` where it stores/guards them
-(`embeddings.model_id`/`dim` pin guard, spec `03` §5; RRF candidate count, spec `04` §2).
+`semantic.py` (the model pins); `memory.py` reaches them **qualified** as `semantic.MODEL_ID` /
+`semantic.EMBED_DIM` inside its `semantic is not None` branch when it stores/guards them
+(`embeddings.model_id`/`dim` pin guard, spec `03` §4; RRF candidate count, spec `04` §2) —
+never via a top-level `from semantic import …`, which would break the guarded optional seam
+(`00` §1.1).
 
 ```python
 # --- pinned model/runtime constants (00 §6) — VOLATILE (C-7): mid-2026 snapshot ---
@@ -517,8 +567,10 @@ RRF_SEMANTIC_TOPK: int = 50                 # # semantic candidates fed to RRF (
 > These MUST equal the `00` §6 values byte-for-byte — `MODEL_ID`/`EMBED_DIM` are also the
 > `embeddings` table pin-guard values (`00` §4): a stored row whose `model_id`/`dim` differ from
 > these forces a rebuild (spec `03` §5), so a divergence here would silently churn the index.
-> `EMBED_DTYPE` (`np.float32`) and the `vector_to_blob`/`blob_to_vector` round-trip are defined
-> in `00` §4 and used by `memory.py` (spec `03`), **not** redefined here.
+> `EMBED_DTYPE` (`np.float32`) and the `vector_to_blob`/`blob_to_vector` round-trip **live in this
+> module** (`semantic.py`, defined per `00` §4); `memory.py` reaches them qualified as
+> `semantic.EMBED_DTYPE` / `semantic.vector_to_blob` / `semantic.blob_to_vector` inside its
+> `semantic is not None` branch (spec `03`), keeping `memory.py` stdlib-pure.
 
 ## 10. No-egress hardening (REQ-SEC-01, SC-4)
 
@@ -607,14 +659,14 @@ if semantic is not None and semantic.is_available():        # both degradation g
                 "INSERT INTO embeddings(path, model_id, dim, vector) VALUES(?,?,?,?) "
                 "ON CONFLICT(path) DO UPDATE SET model_id=excluded.model_id, "
                 "dim=excluded.dim, vector=excluded.vector",
-                (row.path, semantic.MODEL_ID, semantic.EMBED_DIM, vector_to_blob(vec)),  # 00 §4
+                (row.path, semantic.MODEL_ID, semantic.EMBED_DIM, semantic.vector_to_blob(vec)),  # 00 §4
             )
 
 # In memory.py's recall path (spec 04 §2):
 if semantic is not None and semantic.is_available():
     try:
         q = semantic.embed_query(query)                     # (384,) normalized (§6)
-        matrix, paths = _load_embedding_matrix(conn)        # secret-filtered join (spec 03 §4)
+        matrix, paths = _load_embedding_matrix(conn, scope) # secret-filtered join (spec 03 §5)
         sem_hits = semantic.cosine_topk(q, matrix, paths, semantic.RRF_SEMANTIC_TOPK)  # §8
         semantic_used = True
     except semantic.SemanticUnavailableError:
@@ -624,7 +676,7 @@ else:
 ```
 
 > `_load_embedding_matrix` (the `embeddings ⋈ manifest` secret-filtered join → `(matrix, paths)`)
-> is owned by spec `03` §4, **not** this module — `semantic.py` receives the matrix, never the DB.
+> is owned by spec `03` §5, **not** this module — `semantic.py` receives the matrix, never the DB.
 
 ## 13. Dependencies
 

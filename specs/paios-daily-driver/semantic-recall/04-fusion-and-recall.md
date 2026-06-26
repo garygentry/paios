@@ -37,7 +37,7 @@
 | `recall()` importable pipeline (§2) — the refactor of `cmd_recall` | `_open_index_or_rebuild`/`_refresh_index` → existing `memory.py` |
 | `_rrf_fuse` RRF fusion (§3) | `RRF_K` → `00` §6; `SemanticHit`/`FusionResult`/`Origin` → `00` §3 |
 | Post-fusion ordering with `_rank_hits`/`_detect_conflicts` (§4) | `_rank_hits`/`_detect_conflicts` bodies → existing `memory.py` (unchanged) |
-| Semantic-only `Hit` synthesis + metadata join (§5) | `embeddings`⋈`manifest` matrix load → `03-index-and-storage.md` §4 |
+| Semantic-only `Hit` synthesis + metadata join (§5) | `embeddings`⋈`manifest` matrix load → `03-index-and-storage.md` §5 |
 | `origin` threading + 9-key `--json` projection (§6) | `RecallResult` TypedDict → `00` §2 |
 | Degradation seam (§7), footer/audit (§8) | `embed_query`/`cosine_topk` → `02-embedding-runtime.md`; `semantic.is_available()` → `02` |
 | Filter/output parity (§9), performance (§10) | `_fts_search` MATCH+filter SQL → existing `memory.py` (unchanged) |
@@ -141,8 +141,10 @@ def _recall_with_meta(
     """Internal: run the pipeline and ALSO return IndexStats + semantic_used for the footer/audit.
 
     cmd_recall (§2.3) calls THIS; the public recall() (§2.2) discards the extra two values.
-    Raises IndexUnavailableError / IndexError_ ONLY from the index-open step — every other
-    failure degrades (REQ-DEGRADE-01). The caller (cmd_recall) maps the open errors to exit 1.
+    Raises IndexUnavailableError / IndexError_ from the index-open step, AND IndexError_ from a
+    SQL-layer fault inside _refresh_index (memory.py:1310, which _open_index_or_rebuild does NOT
+    auto-rebuild around). Both land on the same exit-1 mapping in cmd_recall (§2.3), identical to
+    Phase 1; every OTHER failure (embedding/fusion) degrades to lexical-only (REQ-DEGRADE-01).
     """
     conn = _open_index_or_rebuild()
     try:
@@ -581,7 +583,7 @@ def _semantic_search(
     Returns ([], False) — recall continues lexical-only — when ANY of:
       - `semantic is None`            (lib absent / failed import, 00 §1.1)
       - not semantic.is_available()   (model not loadable, 02 §2)
-      - the embeddings matrix is empty (no vectors built yet, 03 §4)
+      - the embeddings matrix is empty (no vectors built yet, 03 §5)
       - any SemanticUnavailableError / unexpected error from embed/scan (00 §7) — caught here.
 
     Filter-only mode (q.query is None/empty): there is no query to embed, so semantic recall is
@@ -599,10 +601,10 @@ def _semantic_search(
     try:
         if not semantic.is_available():
             return [], False
-        # matrix assembly: secret-filtered embeddings ⋈ manifest (spec 03 §4). Scope matches
+        # matrix assembly: secret-filtered embeddings ⋈ manifest (spec 03 §5). Scope matches
         # the lexical query (REQ-IDX-04 parity) so the semantic set mirrors the FTS5 visible set.
         scope = INDEX_SCOPE_SOURCES if q.include_sources else INDEX_SCOPE_DEFAULT
-        matrix, paths = _load_embedding_matrix(conn, scope)     # 03 §4 -> (np.ndarray, list[str])
+        matrix, paths = _load_embedding_matrix(conn, scope)     # 03 §5 -> (np.ndarray, list[str])
         if matrix is None or len(paths) == 0:
             return [], False
         qvec = semantic.embed_query(q.query)                    # 02 §2 — on-host only
@@ -617,7 +619,7 @@ def _semantic_search(
 
 > `_load_embedding_matrix(conn, scope)` (the secret-filtered `embeddings`⋈`manifest` join, returning an
 > `(N, EMBED_DIM)` numpy matrix + the parallel `paths` list) is specified in
-> `03-index-and-storage.md` §4 — this doc **consumes** it. The secret guard there is the read-side
+> `03-index-and-storage.md` §5 — this doc **consumes** it. The secret guard there is the read-side
 > half of the defense-in-depth pair (`00` §4); `_synthesize_semantic_hits` (§5) re-applies the
 > same guard, so a secret note is excluded at **write, matrix-load, and metadata-join** — three
 > layers (SC-4).
@@ -742,7 +744,7 @@ adds cost). Where the cost goes, warm (nothing edited → zero re-embedding, tec
 |------|------|------|
 | `_refresh_index` (warm) | ~ms | mtime/size fast-path, zero re-embedding (`03` §3) |
 | `_fts_search` | sub-ms | unchanged FTS5 MATCH |
-| `_load_embedding_matrix` | ~ms | one BLOB scan → numpy matrix (`03` §4); cached-shape load |
+| `_load_embedding_matrix` | ~ms | one BLOB scan → numpy matrix (`03` §5); cached-shape load |
 | `semantic.embed_query` | **~tens of ms** | the dominant new cost — one forward pass of the ONNX model (`02` §2) |
 | `cosine_topk` | sub-5ms | single `matrix @ qvec` dot product at REQ-SCALE-01 (`00` §5) |
 | `_rrf_fuse` + `_rank_hits` + `_detect_conflicts` | sub-ms | small in-Python passes over the fused top-k |

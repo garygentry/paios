@@ -181,12 +181,15 @@ Two changes to the existing loop body, both purely additive:
 ### 3.2 The embed text (REQ-PERF-02 input shape)
 
 One whole-note vector from `title + "\n" + body`, truncated to `EMBED_MAX_TOKENS` (`00` §6,
-tech-spec §3.4). Truncation is **character-bounded as a cheap pre-filter** before the model's
-own tokenizer truncation — the model still enforces its real token window; this only avoids
-feeding pathologically large bodies through the tokenizer:
+tech-spec §3.4). This `memory.py`-side cut is a **coarse outer guard only** — it is deliberately
+**looser** than `semantic._truncate` (spec `02` §3, `EMBED_MAX_TOKENS * _CHARS_PER_TOKEN` with
+`_CHARS_PER_TOKEN = 6`), which is the **single binding character cap**, itself ahead of the
+model's own tokenizer truncation. The looser `×8` here only avoids streaming a pathologically
+large body into `semantic.embed_texts`; it never over-truncates relative to the binding cap
+(`8 ≥ 6` is intentional), so the two layers never disagree on which text reaches the model:
 
 ```python
-_EMBED_CHAR_BUDGET = EMBED_MAX_TOKENS * 8           # ~8 chars/token upper bound; pre-trim only
+_EMBED_CHAR_BUDGET = EMBED_MAX_TOKENS * 8           # COARSE outer guard (> the 02 §3 binding cap)
 
 def _embed_text(title: str | None, body: str) -> str:
     """Build the whole-note embedding input ``title + "\\n" + body`` (tech-spec §3.4, OQ-C).
@@ -264,7 +267,7 @@ def _refresh_embeddings(
             return
         for rel, vec in zip(paths, vectors):
             try:
-                blob = vector_to_blob(vec)          # 00 §4 — validates float32/contiguous
+                blob = semantic.vector_to_blob(vec) # 00 §4/§5 — validates float32/contiguous
             except (ValueError, TypeError) as exc:
                 print(f"warning: skipping embedding for {rel}: {exc}", file=sys.stderr)
                 continue                            # per-note skip; still lexically recallable
@@ -360,6 +363,26 @@ while genuinely-unchanged-and-already-embedded notes still do zero work (REQ-PER
 > decision and `manifest.title` for an unchanged note — the secret check reuses
 > `_note_sensitivity(note) == "secret"` (the same predicate `_build_index_row` uses for
 > `excluded`), so the secret chokepoint holds on this branch too (REQ-SEC-02).
+>
+> **`prior_title` returns `manifest.title` as-is, including `None`** — never coerced to `""`.
+> This matters for byte-identical vectors: the §3.1 changed-content path embeds
+> `_embed_text(row.title, body)` where `row.title = extract_h1(body)`, and this back-fill path
+> embeds `_embed_text(prior_title(conn, rel), body)` where `manifest.title` was itself written
+> from the same `extract_h1`. So the two title sources are equal for the same note, and a note
+> with no H1 takes `_embed_text`'s `title is None` branch (§3.2 — body alone) on **both** paths.
+> Coercing a NULL title to `""` here would embed `"\n<body>"` on the back-fill path vs. `<body>`
+> on the original — different vectors for the same note. Returning `None` keeps them identical.
+
+```python
+def prior_title(conn: sqlite3.Connection, rel: str) -> str | None:
+    """Return manifest.title for an unchanged note AS-IS, including None (never '').
+
+    Equals extract_h1(body) — the same value the §3.1 path passes — so the back-filled vector
+    is byte-identical to the original embed for the same body (see note above).
+    """
+    row = conn.execute("SELECT title FROM manifest WHERE path = ?", (rel,)).fetchone()
+    return row["title"] if row is not None else None
+```
 
 ## 5. Query-time matrix assembly (REQ-SEC-02 / SC-4, consumed by spec `04`)
 
@@ -399,8 +422,9 @@ def _load_embedding_matrix(
         labels ``matrix[i]``. ``N == 0`` is valid and explicitly supported.
     """
     if semantic is None:                            # no numpy/EMBED_DIM available → empty
-        # EMBED_DIM lives in semantic (00 §5); with no semantic there is no matrix to build.
-        return _empty_matrix(), []
+        # _load_embedding_matrix is only CALLED when semantic is available (spec 04 §2.2 gates
+        # on it), but guard defensively: with no semantic there is no matrix to build.
+        return None, []
 
     placeholders = ",".join("?" for _ in scope)
     rows = conn.execute(
@@ -413,32 +437,26 @@ def _load_embedding_matrix(
         tuple(scope),
     ).fetchall()
 
-    vecs: list["np.ndarray"] = []
-    paths: list[str] = []
-    for r in rows:
-        try:
-            vecs.append(blob_to_vector(r["vector"]))    # 00 §4 — raises ValueError on bad length
-        except ValueError as exc:
-            print(f"warning: skipping corrupt embedding for {r['path']}: {exc}", file=sys.stderr)
-            continue
-        paths.append(r["path"])
-
-    if not vecs:
-        return _empty_matrix(), []
-    return np.vstack(vecs).astype(EMBED_DTYPE, copy=False), paths
-
-
-def _empty_matrix() -> "np.ndarray":
-    """An empty (0, EMBED_DIM) float32 matrix — the explicit no-vectors case (REQ-DEGRADE-01)."""
-    return np.empty((0, semantic.EMBED_DIM), dtype=EMBED_DTYPE)
+    # memory.py reads the BLOBs (stdlib) but does NOT touch numpy — the float32 reconstruction
+    # + stacking is delegated to semantic.py (the only numpy-bearing module, 00 §1/§5), keeping
+    # memory.py stdlib-pure (ImportHygieneTest, spec 06 §4). semantic.matrix_from_blobs returns
+    # the (M, EMBED_DIM) matrix and the indices it kept (corrupt/wrong-length blobs dropped with
+    # a warning, 00 §7), so memory.py re-aligns paths without ever importing numpy.
+    blobs = [r["vector"] for r in rows]
+    row_paths = [r["path"] for r in rows]
+    matrix, kept = semantic.matrix_from_blobs(blobs)        # 00 §5 — numpy lives in semantic.py
+    paths = [row_paths[i] for i in kept]
+    return matrix, paths                                    # matrix is (0, EMBED_DIM) when kept == []
 ```
 
-> `np`/`EMBED_DTYPE` are reached through the `semantic`-guarded seam: when `semantic is None`
-> the function short-circuits to `([], [])` **before** touching numpy, preserving the
-> stdlib-only `memory.py` floor — the matrix builder only runs numpy code on the path where
-> `semantic` (hence numpy) is importable. `EMBED_DTYPE`/`vector_to_blob`/`blob_to_vector` are
-> the `00` §4 helpers; per `00` §1.2 their numpy use is permitted only in the
-> semantic-available branch.
+> **Stdlib-floor seam.** `memory.py` reads SQLite rows (stdlib `sqlite3`) and hands the raw BLOB
+> bytes to `semantic.matrix_from_blobs` (spec `02` §8.1) — it **never** imports numpy, calls
+> `np.*`, or names `EMBED_DTYPE`/`blob_to_vector` itself. All numpy work (per-blob
+> `blob_to_vector`, the empty/`vstack`, the dtype) lives in `semantic.py`, the single
+> numpy-bearing module (`00` §1.2). The `semantic is None` early-return uses `None` (not an
+> empty matrix, which would itself need numpy); the caller (`04` §2.2) already treats a `None`
+> matrix as "no semantic candidates" and degrades to lexical (REQ-DEGRADE-01). This is the real
+> resolution of the `memory.py`-must-stay-stdlib constraint for the read path.
 
 ## 6. `index` subcommand extension (REQ-IDX-05, REQ-IDX-04)
 

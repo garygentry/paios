@@ -38,8 +38,10 @@ degradation boundary — no degradation logic is scattered elsewhere (tech-spec 
 ## 2. File layout
 
 Single-project Python, flat `tools/` directory, **no packages** (the established single-file
-convention from `specs/bootstrap/02-memory-cli.md` §0.2, preserved). Two **new** files,
-additive edits to **three** existing files. Nothing under `knowledge/` changes (read path only,
+convention from `specs/bootstrap/02-memory-cli.md` §0.2, preserved). Three **new** files
+(`semantic.py`, `test_semantic.py`, `requirements-semantic.txt`), additive edits to **four**
+existing files (`memory.py`, `test_recall.py`, `recall_eval.json`, and `forge.config.json` — the
+`typeCheckCommand`, §7). Nothing under `knowledge/` changes (read path only,
 PRD §6).
 
 ```
@@ -73,6 +75,7 @@ paios/
 | Edit | What | Trace |
 |------|------|-------|
 | Guarded import | `try: import semantic / except Exception: semantic = None` | REQ-DEGRADE-01, `00` §1.1 |
+| Cache path | Add **NEW** helper `_models_dir()` → `_cache_dir()/"models"` (does **not** exist today; sibling of the shipped `_index_path`/`_audit_path`) | REQ-SEC-03, §3 |
 | Schema | Add `embeddings` table DDL to the index-create path; **bump `SCHEMA_VERSION` 1→2** | REQ-IDX-02, `00` §4 |
 | Constants | Add `EVAL_SCHEMA_VERSION=1`, `RRF_K=60`; amend `EVAL_CRITERIA` (+`semantic`) | `00` §6, spec `05` |
 | Refresh | Hook incremental embedding refresh into `_refresh_index` (same staleness loop) | REQ-IDX-03, spec `03` |
@@ -95,7 +98,8 @@ honoring the `PAIOS_REPO_ROOT` test override). No new top-level cache dir, **no 
 | `.cache/fts5/audit.log` | `memory.py` | existing audit log, now also recording semantic ops |
 
 The models directory path is resolved from `_cache_dir()` so it follows the same test
-isolation. A helper in `memory.py` (or passed into `semantic`) yields it:
+isolation. This is a **NEW** `memory.py` helper (it does not exist today — it is a sibling of the
+shipped `_index_path()`/`_audit_path()`; see the §2.1 edit-map row), added by this feature:
 
 ```python
 def _models_dir() -> "Path":
@@ -205,11 +209,17 @@ def recall(
     scope: tuple[str, ...] = INDEX_SCOPE_DEFAULT,
     include_aged: bool = False,
 ) -> list[RecallResult]:
-    """The factored recall pipeline cmd_recall calls (spec 04 §3). Returns the public
-    RecallResult contract (00 §2). This is the charter `recall` function downstream consumes."""
+    """The factored recall pipeline cmd_recall calls (spec 04 §2). Returns the public
+    RecallResult contract (00 §2). This is the charter `recall` function downstream consumes.
+
+    Scope is passed RESOLVED (no `include_sources` flag here): `cmd_recall` maps the CLI
+    `--include-sources` flag to `scope=INDEX_SCOPE_SOURCES` (else `INDEX_SCOPE_DEFAULT`)
+    BEFORE calling `recall()`, so the importable contract stays scope-explicit for
+    `mcp-vault-server` (spec 04 §2.3). `include_sources` is therefore a CLI-only concern."""
 
 # tools/semantic.py — consumed by memory.py ONLY (00 §5):
-#   is_available, embed_texts, embed_query, cosine_topk, MODEL_ID, EMBED_DIM
+#   is_available, embed_texts, embed_query, cosine_topk, matrix_from_blobs,
+#   vector_to_blob, blob_to_vector, MODEL_ID, EMBED_DIM, EMBED_DTYPE
 ```
 
 `RankedHit`/`Hit`/`SemanticHit`/`FusionResult` stay **internal** (`00` §2/§3). The only stable
@@ -247,6 +257,13 @@ python3 -m py_compile tools/semantic.py tools/test_semantic.py        # NEW file
 # Full suite (the configured testCommand) — must pass with AND without the embedding dep:
 python3 -m unittest discover -s tools -p 'test_*.py'
 ```
+
+> **Extend `forge.config.json` `typeCheckCommand`.** The shipped `typeCheckCommand` is a fixed
+> string listing only `tools/memory.py tools/test_memory.py tools/test_recall.py` — it will **not**
+> pick up the new modules, so the configured verify command would silently never type-check
+> `semantic.py`/`test_semantic.py`. **Append `tools/semantic.py tools/test_semantic.py`** to the
+> `typeCheckCommand` in `forge.config.json` (this is the fourth edited file, §2). The `testCommand`
+> uses `discover`, so it auto-picks up `test_semantic.py` — that lane needs no change.
 
 **Degradation must be CI-safe:** the suite MUST pass on a host **without** `fastembed`
 installed (the `semantic = None` path) — the no-dep CI lane exercises lexical-only behavior;

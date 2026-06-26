@@ -61,6 +61,7 @@ the amended `ImportHygieneTest` (spec `06` §3, REQ-SEC-01):
 from __future__ import annotations
 
 import os                           # cache-dir paths, local_files_only env hardening
+import sys                          # warn-to-stderr on a corrupt blob (matrix_from_blobs, §4)
 from typing import TYPE_CHECKING
 
 import numpy as np                  # vector math (allowed root)
@@ -98,7 +99,7 @@ class RecallResult(TypedDict):
     """One cited, ranked recall hit — the stable contract consumed by mcp-vault-server.
 
     This is the EXACT JSON object emitted per hit by ``recall --json`` and the element type
-    of the importable ``recall()`` return (spec 04 §3). The first eight keys are the
+    of the importable ``recall()`` return (spec 04 §2). The first eight keys are the
     already-shipped fts5-recall projection (unchanged, byte-for-byte); ``origin`` is the
     one additive field this feature introduces. Consumers that ignore unknown keys are
     unaffected by the addition (REQ-RECALL-04).
@@ -149,7 +150,7 @@ from dataclasses import dataclass
 class SemanticHit:
     """One semantic-recall candidate: a note path and its cosine similarity to the query.
 
-    Produced by ``semantic.cosine_topk`` (§5) and the query-time embedding load (spec 03 §4).
+    Produced by ``semantic.cosine_topk`` (§5) and the query-time embedding load (spec 03 §5).
     ``score`` is raw cosine in [-1, 1] (vectors are L2-normalized, so dot == cosine). It is
     used ONLY to rank the semantic list for RRF (spec 04 §2); it never reaches RecallResult
     (the public ``score`` is the fused RRF value). Lower-level than ``Hit`` — carries no
@@ -210,7 +211,7 @@ CREATE TABLE IF NOT EXISTS embeddings(
   changed note's row is overwritten; a vanished note's row is deleted (spec `03` §3).
 - **Secret exclusion (REQ-SEC-02, defense-in-depth).** A row is written at the **same
   chokepoint** as `notes_fts` (mirroring `_index_one`): a note with `manifest.excluded = 1`
-  (sensitivity `secret`) gets **no `embeddings` row**. The query-time load (spec `03` §4)
+  (sensitivity `secret`) gets **no `embeddings` row**. The query-time load (spec `03` §5)
   **also** joins `manifest` with the same guard
   `m.excluded = 0 AND (m.sensitivity IS NULL OR m.sensitivity != 'secret')` — excluded at
   write **and** filtered at read (SC-4).
@@ -222,9 +223,17 @@ CREATE TABLE IF NOT EXISTS embeddings(
   `MODEL_ID`/`EMBED_DIM` (§6), the table is treated as **stale and rebuilt** — swapping models
   can never silently mix vector spaces (spec `03` §5).
 
-**BLOB encoding (the numpy round-trip — normative):**
+**BLOB encoding (the numpy round-trip — normative).** `EMBED_DTYPE`, `vector_to_blob`, and
+`blob_to_vector` are **defined in `tools/semantic.py`** (§5), NOT in `memory.py` — they touch
+numpy, and `memory.py` must stay stdlib-pure (§1.1, enforced by `ImportHygieneTest`). Every
+caller in `memory.py` therefore reaches them **qualified** as `semantic.vector_to_blob` /
+`semantic.blob_to_vector` / `semantic.EMBED_DTYPE`, **only inside the `semantic is not None`
+guarded branch** (exactly like `semantic.MODEL_ID` / `semantic.EMBED_DIM`). In the lexical-only
+lane (`semantic is None`) `memory.py` short-circuits before any vector read/write, so these names
+are never needed there.
 
 ```python
+# in tools/semantic.py (numpy is an allowed root there, §1.2)
 import numpy as np
 
 EMBED_DTYPE = np.float32            # storage dtype; matches fastembed output
@@ -232,8 +241,8 @@ EMBED_DTYPE = np.float32            # storage dtype; matches fastembed output
 def vector_to_blob(vec: "np.ndarray") -> bytes:
     """Serialize one (EMBED_DIM,) float32 L2-normalized vector to bytes for the BLOB column.
 
-    The vector MUST already be float32 and L2-normalized (semantic.embed_* guarantees this,
-    §5). C-contiguous .tobytes() is the on-disk form; ``blob_to_vector`` is its exact inverse.
+    The vector MUST already be float32 and L2-normalized (embed_* guarantees this, §5).
+    C-contiguous .tobytes() is the on-disk form; ``blob_to_vector`` is its exact inverse.
     """
     return np.ascontiguousarray(vec, dtype=EMBED_DTYPE).tobytes()
 
@@ -267,6 +276,13 @@ if TYPE_CHECKING:
 
 MODEL_ID: str = "BAAI/bge-small-en-v1.5"   # pinned model (§6); also stored in embeddings.model_id
 EMBED_DIM: int = 384                        # pinned dim (§6); also stored in embeddings.dim
+EMBED_DTYPE = np.float32                     # storage dtype (§4 BLOB round-trip)
+
+# BLOB round-trip + matrix assembly helpers (§4) also live here — memory.py reaches them as
+# semantic.* inside the semantic-available branch (keeps memory.py numpy-free, §1.1):
+#   vector_to_blob(vec: np.ndarray) -> bytes
+#   blob_to_vector(blob: bytes) -> np.ndarray
+#   matrix_from_blobs(blobs: list[bytes]) -> tuple[np.ndarray, list[int]]   # spec 02 §8.1, 03 §5
 
 
 def is_available() -> bool:
@@ -318,7 +334,7 @@ def cosine_topk(
 ```
 
 > The query-time matrix is assembled by `memory.py` from the secret-filtered `embeddings`⋈`manifest`
-> join (spec `03` §4) and passed in — `semantic.py` never touches SQLite. This keeps `semantic.py`
+> join (spec `03` §5) and passed in — `semantic.py` never touches SQLite. This keeps `semantic.py`
 > a pure embedding/vector module and the DB story entirely in `memory.py`.
 
 ## 6. Constants (volatility marked — REQ-MAINT-01, C-7)

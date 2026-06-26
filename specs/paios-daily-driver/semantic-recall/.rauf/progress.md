@@ -11,3 +11,17 @@
   `semantic = None` via the `except Exception` branch — verified.
 - Carrier types placed right after `RankedHit` so `FusionResult.hits: list["RankedHit"]`
   resolves (string annotation; `from __future__ import annotations` is already active).
+
+## Item 003 (semantic.py runtime) — learnings
+
+- fastembed 0.8.0 is installed on this host (`pip freeze` had it from item 002), but the
+  bge model is NOT pre-fetched, so `is_available()` returns False — that is the correct
+  degraded state and exercises the no-network `local_files_only=True` path. fastembed emits
+  a loguru ERROR line to stderr on the failed local load; this is NOT a network call, just
+  its logging. The model load failing is caught and converted to False as specified.
+- Spec 02 provides near-complete function bodies; semantic.py was assembled almost verbatim.
+  Definition order matters: constants → `SemanticUnavailableError` → `SemanticHit` → BLOB
+  round-trip → model singleton → embed → cosine_topk, so forward references resolve.
+- `numpy` IS imported at module top (allowed root); only `fastembed` is lazy (inside
+  `_model()`). `import memory` is also lazy (inside `_models_dir()`) to avoid the cycle with
+  the 001 seam.

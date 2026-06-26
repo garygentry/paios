@@ -62,8 +62,8 @@
         "vector_to_blob/blob_to_vector round-trip exactly and blob_to_vector raises ValueError on a wrong-length blob",
         "python3 -m unittest discover -s tools -p 'test_*.py' still passes (no regression)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T14:39:11.512Z",
       "dependsOn": [
         "001"
       ],

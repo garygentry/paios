@@ -1,0 +1,35 @@
+# tools/requirements-semantic.txt
+# Local-only embedding runtime for semantic-recall (C-LOCAL, REQ-SEC-01).
+#
+# Pinned (REQ-MAINT-01, C-7). These versions are FROZEN from `pip freeze` of an
+# actual working install on the operator's Linux host (mid-2026 snapshot) — not
+# invented. Re-freeze against the current official fastembed release if upgrading.
+#
+# OFFLINE-INSTALLABLE and NEVER auto-installed by memory.py. memory.py stays
+# stdlib-pure and degrades to lexical-only recall when this runtime is absent;
+# all fastembed/numpy code is isolated in tools/semantic.py. Installing this file
+# is an explicit, documented, operator-run action (see "Operator setup" below).
+#
+# ── Operator setup (two one-time steps; both produce only gitignored derived state) ──
+#
+#   1. Install the pinned embedding runtime (offline-installable):
+#
+#        python3 -m pip install -r tools/requirements-semantic.txt
+#
+#   2. Pre-fetch the pinned model ONCE into the gitignored cache, so all later
+#      index/query runs use local_files_only=True and make NO network call
+#      (REQ-SEC-01, SC-4). This step is the ONLY point that touches the network:
+#
+#        python3 - <<'PY'
+#        from fastembed import TextEmbedding
+#        # cache_dir == <repo>/.cache/fts5/models/  (gitignored; the fastembed cache)
+#        TextEmbedding(model_name="BAAI/bge-small-en-v1.5", cache_dir=".cache/fts5/models")
+#        PY
+#
+#   After step 2, recall/index run fully offline against the local model cache.
+#
+fastembed==0.8.0           # ONNX-backed embeddings; pulls onnxruntime, numpy, tokenizers
+numpy==2.2.6               # brute-force cosine matrix math (also pulled by fastembed)
+# Transitive deps (pinned from the same frozen working install):
+onnxruntime==1.23.2        # ONNX inference engine for the embedding model
+tokenizers==0.23.1         # text tokenization for the embedding model

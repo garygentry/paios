@@ -39,9 +39,8 @@
         "No pyproject.toml or setup.py is introduced; .gitignore is unchanged",
         "The file documents that it is offline-installable and never auto-installed, and the offline model pre-fetch step is documented"
       ],
-      "status": "pending",
-      "completedAt": null,
-      "needsHuman": false,
+      "status": "done",
+      "completedAt": "2026-06-26T14:36:41.378Z",
       "dependsOn": [],
       "notes": "Volatile pins (C-7): freeze versions on the operator's Linux host; do not guess. If fastembed/numpy cannot be installed or frozen on this loop host (no network / restricted env), emit RAUF_NEEDS_HUMAN:<reason> rather than inventing versions. The embedding-enabled CI lane and the item-011 ship gate depend on this file.",
       "estimatedIterations": 1,

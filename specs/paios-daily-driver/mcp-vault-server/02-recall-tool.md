@@ -70,7 +70,7 @@ def handle_recall(
     envelope → audit. Returns the `RecallEnvelope` (00 §5).
 
     This is the core handler body. It is registered with FastMCP **wrapped by the shared
-    handler-isolation decorator** (04-security-boundary.md §5), so any exception it raises is
+    handler-isolation decorator** (04-security-boundary.md §7), so any exception it raises is
     converted to a structured MCP error result and NEVER crashes the process (REQ-MCP-03). The
     body therefore raises the typed errors of 00 §7 freely; it does not catch-all itself.
 
@@ -297,7 +297,7 @@ call in the existing audit log via the shared `_audit` (`memory.py:1569`):
 
 Every error path either raises a typed `00` §7 error (which the shared wrapper converts to a
 structured MCP result) or is a non-error (degradation). The handler body itself does **not**
-catch-all — the shared handler-isolation wrapper (`04-security-boundary.md` §5) is the single
+catch-all — the shared handler-isolation wrapper (`04-security-boundary.md` §7) is the single
 catch-all guaranteeing REQ-MCP-03.
 
 | Condition | Where | Outcome | REQ |
@@ -307,7 +307,7 @@ catch-all guaranteeing REQ-MCP-03.
 | `scope` names exempt/out-of-range folder | §2.2 (`04` §3) | raise `ScopeRejectedError` (`SCOPE_REJECTED`) | REQ-SEC-01/02 |
 | Index cannot be built/opened (`IndexUnavailableError` / `IndexError_` from the recall layer) | §3 | map to `ToolUnavailableError` (`RECALL_UNAVAILABLE`) with an actionable message | REQ-ERR-02 |
 | Embedding runtime / vector index missing | §5 | **NOT an error** — lexical-only result, `degraded=true` | REQ-DEGRADE-01 |
-| Any other exception escaping the handler | wrapper (`04` §5) | converted to a generic `VAULT_SERVER_ERROR` result; process stays up | REQ-MCP-03 |
+| Any other exception escaping the handler | wrapper (`04` §7) | converted to a generic `VAULT_SERVER_ERROR` result; process stays up | REQ-MCP-03 |
 
 The `IndexUnavailableError`/`IndexError_` → `ToolUnavailableError` mapping (the only mapping
 the handler performs) follows `00` §7's mapping rule. A missing embedding runtime is
@@ -324,15 +324,16 @@ explicitly **not** an error (REQ-DEGRADE-01); it surfaces only through the `degr
         ) from exc
 ```
 
-> `IndexUnavailableError` / `IndexError_` are imported from `memory.py` alongside the symbols
-> in `00` §1. They are raised by the index-open/refresh step inside `_recall_with_meta`
-> (`memory.py:1143`, documented at `memory.py:1138`) — the same exit-1 conditions the CLI maps.
+> `IndexUnavailableError` is imported in `00` §1; `IndexError_` (its base class) is
+> import-guarded at the central mapping site in `04-security-boundary.md` §7. They are raised
+> by the index-open/refresh step inside `_recall_with_meta` (`memory.py:1143`, documented at
+> `memory.py:1138`) — the same exit-1 conditions the CLI maps.
 
 ## 10. Data-flow summary
 
 ```
 harness (MCP stdio)
-  → handle_recall(**args)                                  [wrapped by 04 §5 handler-isolation]
+  → handle_recall(**args)                                  [wrapped by 04 §7 handler-isolation]
     → _validate_recall_input(...)                          §2.1  (REQ-ERR-01)
     → validate_scope(scope) -> scope_tuple                  §2.2  (04 §3; may raise ScopeRejectedError)
     → recall_with_meta(query, tag, type, status, scope=scope_tuple)
@@ -361,7 +362,7 @@ Must be implemented / available before this document:
 - **`01-architecture-layout.md`** — the `memory.recall_with_meta` public seam (`01` §3.1) and
   the module layout / export surface.
 - **`04-security-boundary.md`** — `validate_scope` (§3), `filter_hits_to_scope` (§4), and the shared
-  handler-isolation wrapper (§5). This document **references** all three; it does not redefine
+  handler-isolation wrapper (§7). This document **references** all three; it does not redefine
   them.
 - **Upstream `memory.py` (semantic-recall, complete):**
   `recall_with_meta(query, *, tag, type, status, scope, include_aged)` (the new public wrapper,
@@ -393,6 +394,6 @@ An implementation matches this spec when:
 - [ ] `results` keys are byte-for-byte the 9-key `RecallResult` projection — the handler adds,
       drops, or rewrites no key (REQ-TOOL-03), and the served list equals the CLI's for the same
       query+filters (REQ-TOOL-05, SC-1).
-- [ ] The handler raises typed errors and relies on the shared wrapper (`04` §5) for
+- [ ] The handler raises typed errors and relies on the shared wrapper (`04` §7) for
       isolation — a handler that raises yields a structured error, not a process crash
       (REQ-MCP-03).

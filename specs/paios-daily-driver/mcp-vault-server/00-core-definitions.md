@@ -54,11 +54,15 @@ from typing import Any, Literal, TypedDict
 from memory import (
     EXEMPT_FOLDERS,
     INDEX_SCOPE_DEFAULT,
+    IndexUnavailableError,  # raised by the recall layer; mapped to ToolUnavailableError (§7)
+    Origin,                 # Literal["lexical","semantic","both"] — RecallResult.origin (memory.py:373)
     RecallResult,
     _audit,
     index_status,           # NEW read-only seam — 01-architecture-layout.md §3
     recall_with_meta,       # NEW public wrapper — 01-architecture-layout.md §3
 )
+# NOTE: `IndexError_` (base of IndexUnavailableError) is import-guarded separately in
+# `04-security-boundary.md` §7 — it is the central error-mapping site, not imported here.
 import semantic              # for is_available() degraded probe (vault_status only, §3.10 tech-spec)
 
 # MCP SDK import seam — present at runtime, optional at test time.
@@ -106,6 +110,10 @@ class RecallResult(TypedDict):
     origin: Origin          # "lexical" | "semantic" | "both"
 ```
 
+> **`Origin`** is `memory.Origin = Literal["lexical", "semantic", "both"]` (`memory.py:373`),
+> imported in §1 alongside `RecallResult`. It is listed in the consumed-symbols table below;
+> the server never constructs it — it flows through unchanged from the recall layer.
+
 ### `IndexStats` (frozen dataclass — `memory.py:443`)
 
 Read (never constructed) by the server. `vault_status` derives `fresh` from it via the
@@ -127,6 +135,8 @@ class IndexStats:
 
 | Symbol | Kind | Used for |
 |--------|------|----------|
+| `Origin` | `Literal["lexical","semantic","both"]` (`memory.py:373`) | `RecallResult.origin` annotation |
+| `IndexUnavailableError` | exception (`memory.py:221`) | mapped to `ToolUnavailableError` (§7) |
 | `INDEX_SCOPE_DEFAULT` | `("inbox","notes","archive")` | the allowed scope universe (§6) |
 | `EXEMPT_FOLDERS` | `frozenset({"sources","maps"})` | scope-guard rejection set (`04`) |
 | `_audit(op, query, hits, scope)` | function | MCP-sourced audit marker (`02`) |
@@ -258,7 +268,7 @@ class RecallToolInput(TypedDict, total=False):
 ## 7. Error model (REQ-ERR-01, REQ-ERR-02, REQ-MCP-03)
 
 The server defines a small exception hierarchy. **No exception ever propagates out of a
-tool handler** — the shared handler-isolation wrapper (`04-security-boundary.md` §5) catches
+tool handler** — the shared handler-isolation wrapper (`04-security-boundary.md` §7) catches
 **every** exception and converts it into a **structured MCP error result**, so a single bad
 call never crashes the process (REQ-MCP-03, SC — `05` handler-isolation test). Structured
 errors carry a stable `code` and an actionable, **leak-free** `message` (no stack trace, no
@@ -322,6 +332,17 @@ def _canonical_descriptor_bytes() -> bytes:
                       ensure_ascii=True).encode("utf-8")
 
 DESCRIPTOR_HASH: str = hashlib.sha256(_canonical_descriptor_bytes()).hexdigest()
+
+
+def _recompute_descriptor_hash() -> str:
+    """Re-derive the canonical descriptor hash from the live builder functions.
+
+    Identical computation to the module-level `DESCRIPTOR_HASH` constant, but callable on
+    demand so tests can assert stability across calls and re-check after mutating a builder
+    (`05-testing-strategy.md` §3.1, `DescriptorPinTest`). `DESCRIPTOR_HASH` captures this value
+    once at import; this function recomputes it from the current `build_*_descriptor()` output.
+    """
+    return hashlib.sha256(_canonical_descriptor_bytes()).hexdigest()
 
 
 class DescriptorDriftError(VaultServerError):

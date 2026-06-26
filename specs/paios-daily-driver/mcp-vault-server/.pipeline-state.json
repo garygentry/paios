@@ -64,6 +64,13 @@
         "forge-1-prd": 1,
         "forge-2-tech": 1
       }
+    },
+    "forge-verify-specs": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-specs-2026-06-26.md",
+      "findingsCount": 9,
+      "verifiedAt": "2026-06-26T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z"
     }
   },
   "updatedAt": "2026-06-26T00:00:00Z"

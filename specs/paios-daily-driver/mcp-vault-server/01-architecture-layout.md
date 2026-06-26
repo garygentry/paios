@@ -17,7 +17,7 @@
 | C-1 | Official MCP Python SDK, isolated | 4 (deps), 5 (stdio entry) |
 | REQ-MCP-01 | Local MCP server exposing recall | 5 (`serve()` entry point) |
 | REQ-MCP-02 | Local stdio transport, no network listener | 5 (stdio runner) |
-| REQ-TOOL-01 / REQ-TOOL-04 | Recall tool reads `semantic_used` | 3 (`recall_with_meta` seam) |
+| REQ-TOOL-04 | Recall tool reads `semantic_used` via the seam (REQ-TOOL-01 tool itself owned by `00` §3 / `02`) | 3 (`recall_with_meta` seam) |
 | REQ-STAT-01 / REQ-STAT-02 | Read-only status seam, no side effects | 3 (`index_status` seam) |
 | REQ-SEC-04 | On-host only, read-only, no writes | 1 (trust boundary), 3 (seams are read-only) |
 | REQ-SEC-03 | Pinned descriptor file checked into VCS | 2 (`mcp_descriptors.lock`) |
@@ -136,17 +136,30 @@ def index_status() -> "IndexStats | None":
     Used only by vault_status (03-status-tool.md). MUST stay side-effect-free — a status ping
     must not do query work or mutate the index.
     """
-    # Open the cache db read-only if present; return _read_stats(conn, INDEX_SCOPE_DEFAULT)
-    # for the default scope, else None. Implementation reuses the existing read-only stats
-    # path; see memory.py:2479 (_read_stats) and the index-db location helper.
-    ...
+    db_path = _index_path()                      # memory.py:537 — the cache db location
+    if not db_path.exists():
+        return None                              # no index built yet → index_available=False
+    # NON-CREATING, read-only open. _open_index()/_open_index_or_rebuild() are FORBIDDEN here:
+    # both create the db file and run CREATE ... IF NOT EXISTS (memory.py:1313/2456), which is a
+    # write side effect and would make a never-built vault report index_available=True.
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        return _read_stats(conn, INDEX_SCOPE_DEFAULT)   # memory.py:2479 — pure read, no refresh
+    finally:
+        conn.close()
 ```
 
-> **Implementation note:** `index_status()` must use the **non-building** open path. The
-> existing `_open_index_or_rebuild()` (`memory.py:2456`) rebuilds when the db is missing — that
-> is the wrong path here. `index_status()` opens the db read-only if it exists and calls the
-> already-present `_read_stats()` (`memory.py:2479`); if the db file is absent it returns
-> `None`. A `memory.py` unit test asserts `index_status()` does not create or refresh the index
+> **Implementation note (the net-new piece — V-009):** `_read_stats()` (`memory.py:2479`) is
+> reusable as-is, but there is **no** existing read-only/non-creating *open* helper to reuse —
+> both `_open_index()` (`memory.py:1313`) and `_open_index_or_rebuild()` (`memory.py:2456`)
+> create the db file and apply the schema (`CREATE ... IF NOT EXISTS`), and the CLI
+> `index --status` itself goes through `_open_index_or_rebuild()` (`memory.py:2545`). So
+> `index_status()` introduces a genuinely new open: an `_index_path().exists()` guard returning
+> `None` when absent, plus a non-creating `sqlite3.connect("file:...?mode=ro", uri=True)` for
+> the present case. It MUST NOT call `_open_index()` / `_open_index_or_rebuild()`. A unit test
+> asserts that calling `index_status()` on a tree with no index returns `None` **and does not
+> create the db file**, and that it neither refreshes nor builds the index
 > (`05-testing-strategy.md`).
 
 ## 4. Dependencies
@@ -201,7 +214,7 @@ def serve() -> None:
 
     Order (tech-spec §3.4 #1): assert_descriptors_pinned() FIRST — a descriptor drift refuses
     to start the server (REQ-SEC-03, SC-4) — THEN register vault_recall / vault_status (each
-    wrapped by the shared handler-isolation decorator, 04 §5) using metadata from the pinned
+    wrapped by the shared handler-isolation decorator, 04 §7) using metadata from the pinned
     builders (00 §3/§4), THEN run the stdio transport. NO network listener is ever opened
     (REQ-MCP-02). Fails hard if the MCP SDK is absent (MCP_AVAILABLE is False) — serve() is an
     entry point, not a library path.
@@ -210,7 +223,7 @@ def serve() -> None:
         raise RuntimeError("MCP SDK not installed; see tools/requirements-mcp.txt")
     assert_descriptors_pinned()                      # 04 §2 — drift refuses startup
     server = FastMCP("paios-vault")                  # exact constructor pending OQ-T3
-    # register vault_recall (02) and vault_status (03), each via the shared wrapper (04 §5),
+    # register vault_recall (02) and vault_status (03), each via the shared wrapper (04 §7),
     # sourcing name/description/schema from build_*_descriptor() so the pinned hash governs.
     ...
     server.run()                                     # stdio transport — exact call pending OQ-T3

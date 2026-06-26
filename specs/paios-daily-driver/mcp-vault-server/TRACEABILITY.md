@@ -56,5 +56,6 @@
   timestamp representation.
 - **OQ-T4 (audit count semantics):** the audit records the **post-slice served** count
   (`02` §8, tech-spec §3.6).
-- **`IndexError_` export:** `04` §7 import-guards `memory.IndexError_` with a fallback to
-  `IndexUnavailableError`; confirm the recall-layer error export set at implementation.
+- **`IndexError_` export (resolved):** confirmed exported at `memory.py:214`, the base class
+  of `IndexUnavailableError` (`memory.py:221`); `04` §7 imports both directly. Catching the
+  base `IndexError_` alone already covers `IndexUnavailableError`.

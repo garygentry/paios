@@ -367,13 +367,10 @@ from typing import Callable, TypeVar
 _F = TypeVar("_F", bound="Callable[..., dict[str, Any]]")
 
 # Recall-layer error types caught and mapped to the structured RECALL_UNAVAILABLE error.
-# IndexUnavailableError / IndexError_ are raised by the index-open/refresh step inside
-# recall_with_meta (01 §3.1, memory.py:221). This is the CENTRAL mapping point (00 §7).
-from memory import IndexUnavailableError       # memory.py — recall layer
-try:
-    from memory import IndexError_             # alias if present in the recall layer
-except ImportError:                            # name may not be exported; map only the known one
-    IndexError_ = IndexUnavailableError        # type: ignore[assignment,misc]
+# IndexUnavailableError (memory.py:221) subclasses IndexError_ (memory.py:214); both are raised
+# by the index-open/refresh step inside recall_with_meta (01 §3.1). This is the CENTRAL mapping
+# point (00 §7). NOTE: catching the base IndexError_ alone already covers IndexUnavailableError.
+from memory import IndexError_, IndexUnavailableError   # both confirmed exported (memory.py:214,221)
 
 
 def isolated_handler(fn: _F) -> _F:
@@ -441,6 +438,31 @@ def isolated_handler(fn: _F) -> _F:
 > pinned SDK whether FastMCP error results are a dict with `isError`/`content`, an exception
 > type the SDK serializes, etc. The contract this document fixes is: **stable `code`,
 > leak-free `message`, no exception ever escapes the handler.**
+
+The **read side** of that same error-result contract — used by the core-lane tests
+(`05-testing-strategy.md` §3.1) to assert a handler returned a structured error rather than
+raising — is exposed by two companion inspectors. They share `_error_result`'s
+SDK-dependent shape (OQ-T3); pin all three together:
+
+```python
+def _is_error_result(result: "dict[str, Any]") -> bool:
+    """True iff ``result`` is a structured error result (not a success envelope).
+
+    The inverse predicate to `_error_result` — inspects the same SDK-dependent shape
+    (OQ-T3). Used by tests and by callers that must distinguish an error result from a
+    RecallEnvelope / StatusEnvelope (00 §5) without re-raising.
+    """
+    ...
+
+def _error_code(result: "dict[str, Any]") -> str:
+    """Return the stable machine-readable ``code`` carried by an error result.
+
+    Precondition: ``_is_error_result(result)`` is True. Returns the same ``code`` string
+    `_error_result` embedded (e.g. "SCOPE_REJECTED", "RECALL_UNAVAILABLE",
+    "VAULT_SERVER_ERROR" — 00 §7), letting a test assert the *kind* of failure.
+    """
+    ...
+```
 
 > **Why catch `Exception` and not `BaseException`:** `KeyboardInterrupt`/`SystemExit`
 > (process-lifecycle signals) must still terminate the process; REQ-MCP-03 concerns *tool-

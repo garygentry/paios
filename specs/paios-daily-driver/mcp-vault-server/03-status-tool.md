@@ -8,7 +8,7 @@
 > any index build or refresh side effect** (tech-spec §3.10, REQ-STAT-02). It binds to the
 > `StatusEnvelope` and error model in `00-core-definitions.md`, the read-only
 > `memory.index_status()` seam in `01-architecture-layout.md` §3.2, and the shared
-> handler-isolation wrapper in `04-security-boundary.md` §5. It defines **no** types of its
+> handler-isolation wrapper in `04-security-boundary.md` §7. It defines **no** types of its
 > own and does **no** query work.
 
 ## Requirement Coverage
@@ -17,7 +17,7 @@
 |--------|-------------|---------|
 | REQ-STAT-01 | Read-only status tool: index freshness/availability + degraded mode | 2, 3 |
 | REQ-STAT-02 | Status returns operational metadata ONLY — no contents/bodies/paths/recalled material | 1, 3, 6 |
-| REQ-MCP-03 | A tool-call error never crashes the process (status handler isolation) | 5 (refs `04` §5) |
+| REQ-MCP-03 | A tool-call error never crashes the process (status handler isolation) | 5 (refs `04` §7) |
 | OQ-T2 (tech-spec §3.10) | `fresh` boolean vs last-build timestamp — chosen rule | 3.2 |
 
 ## 1. Purpose & scope
@@ -41,7 +41,7 @@ Two hard constraints govern everything below:
    read-only seam instead (§3, §4).
 
 This document does **not** redefine `StatusEnvelope` (see `00` §5), the error hierarchy
-(`00` §7), or the handler-isolation wrapper (`04` §5). It specifies only the `vault_status`
+(`00` §7), or the handler-isolation wrapper (`04` §7). It specifies only the `vault_status`
 handler body and its data seam.
 
 ## 2. The `vault_status` handler
@@ -49,7 +49,7 @@ handler body and its data seam.
 The tool takes **no inputs** — its descriptor's input schema is an empty object
 (`build_status_descriptor()`, `00` §4). The handler builds and returns a `StatusEnvelope`
 (`00` §5). Like every tool body it is registered through the shared handler-isolation
-wrapper in `serve()` (`01` §5, `04` §5), so it never needs its own `try/except` for process
+wrapper in `serve()` (`01` §5, `04` §7), so it never needs its own `try/except` for process
 robustness (§5).
 
 ```python
@@ -69,7 +69,7 @@ def handle_status() -> StatusEnvelope:
     Errors:
         Does not raise for the "no index" case — that is reported as index_available=False
         (§3.1, §5). Any unexpected failure (e.g. an unreadable index db) propagates to the
-        shared handler-isolation wrapper (04 §5), which converts it to a structured MCP error
+        shared handler-isolation wrapper (04 §7), which converts it to a structured MCP error
         result — it never crashes the process (REQ-MCP-03).
     """
     stats: "IndexStats | None" = index_status()      # read-only, no build/refresh (01 §3.2)
@@ -199,7 +199,7 @@ index build/refresh.
 - **`semantic.is_available()` never raises** (`semantic.py:165` contract); a probe failure is
   already returned as `False`, surfacing as `degraded=True`. No mapping is needed.
 - **Any unexpected failure** (e.g. an index db that exists but cannot be opened read-only) is
-  caught by the **shared handler-isolation wrapper** (`04-security-boundary.md` §5), which
+  caught by the **shared handler-isolation wrapper** (`04-security-boundary.md` §7), which
   converts it to a structured MCP error result with a stable `code` and a leak-free `message`
   — it **never crashes the process** (REQ-MCP-03). `vault_status` does **not** define or
   duplicate that wrapper; it relies on the same one `vault_recall` uses (registered in
@@ -237,8 +237,8 @@ Must be implemented first (by filename):
   `VaultServerError` base used by the shared wrapper, and the consumed `IndexStats` shape
   (§2). This doc does NOT redefine any of these.
 - `01-architecture-layout.md` — the **read-only `memory.index_status()` seam** (§3.2) that
-  this tool depends on, and the `serve()` registration that applies the shared wrapper (§5).
-- `04-security-boundary.md` — the **shared handler-isolation wrapper** (§5) that converts any
+  this tool depends on, and the `serve()` registration that applies the shared wrapper (§7).
+- `04-security-boundary.md` — the **shared handler-isolation wrapper** (§7) that converts any
   status-handler exception into a structured MCP error (REQ-MCP-03). Referenced, not redefined.
 
 Upstream symbols (semantic-recall, **complete** — except the NEW `index_status` seam added by
@@ -263,4 +263,4 @@ Upstream symbols (semantic-recall, **complete** — except the NEW `index_status
 - [ ] `degraded` mirrors `semantic.is_available()` — `True` exactly when the probe returns
       `False` (lexical-only), `False` when semantic is available (§3.3).
 - [ ] An unexpected failure inside the handler yields a structured MCP error via the shared
-      wrapper (`04` §5) and does **not** crash the process (REQ-MCP-03).
+      wrapper (`04` §7) and does **not** crash the process (REQ-MCP-03).

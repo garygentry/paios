@@ -282,6 +282,23 @@
       "specReferences": [
         "specs/paios-daily-driver/semantic-recall/05-eval-and-seed-corpus.md"
       ]
+    },
+    {
+      "id": "012",
+      "type": "test",
+      "priority": 2,
+      "title": "Fix: 3 Phase-1 tests fail on the embedding lane (origin/no-match assertions not gated on SEMANTIC_AVAILABLE)",
+      "description": "With fastembed installed and the BAAI/bge-small-en-v1.5 model pre-fetched into .cache/fts5/models/ (semantic.is_available() == True on this host), the standard testCommand `python3 -m unittest discover -s tools -p 'test_*.py'` FAILS 3/119, violating item 010's acceptance criterion that the suite pass in BOTH the embedding and lexical-only lanes with no code change. The failures: (1) test_recall.RankingTest.test_json_projection_keys hardcodes payload[0]['origin'] == 'lexical' but fused recall yields 'both'; (2) test_recall.IndexRefreshTest.test_content_hash_detects_body_change asserts a note no longer surfaces after its lexical term is removed, but semantic recall still surfaces it by meaning (assertNotIn('alpha.md', out) fails); (3) test_memory.RecallTests.test_recall_no_match_exit_zero asserts a nonsense query prints 'no results' and empty stdout, but semantic.cosine_topk returns its top-K candidates with no similarity floor, so results are always returned. The item-011 progress note explicitly identified this as an 'item-010 test-gating limitation' and punted. Fix by making these three assertions lane-aware (e.g. gate the origin/no-match assertions behind `@unittest.skipUnless(not SEMANTIC_AVAILABLE)` or assert `origin in {'lexical','both'}` and branch the no-match/stale-term expectations on whether semantic recall is active), so the suite is green in both lanes. Do not weaken coverage in the lexical-only lane. Verify by running the full suite once with the model present and once with .cache/fts5/models/ stashed; both must be green (skips allowed, failures not).",
+      "acceptanceCriteria": [
+        "With the bge model present (semantic.is_available() True), `python3 -m unittest discover -s tools -p 'test_*.py'` passes with zero failures",
+        "With .cache/fts5/models/ absent (lexical-only lane), the same command passes with zero failures and the lexical-only assertions still run (not skipped)",
+        "test_json_projection_keys, test_content_hash_detects_body_change, and test_recall_no_match_exit_zero each account for the fused-recall origin/results behavior rather than assuming lexical-only output",
+        "No production code in memory.py/semantic.py is weakened to make tests pass; the change is confined to the test suite's lane-gating"
+      ],
+      "status": "done",
+      "completedAt": "2026-06-26T15:34:47.768Z",
+      "source": "review",
+      "reviewBatch": "2026-06-26T15:31:40.458Z"
     }
   ]
 }

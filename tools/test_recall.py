@@ -44,6 +44,25 @@ import memory  # the module under test (tools/memory.py)
 import test_memory  # reuse the bootstrap VaultTestCase base (06 §2)
 
 
+# --- Lane probe (item 012) --------------------------------------------------
+# Mirrors test_semantic._semantic_importable: True iff semantic.py imports AND the
+# pinned model loads offline (the embedding lane). On a lexical-only host this is
+# False, so the assertions below keep their byte-for-byte Phase-1 expectations; on
+# an embedding host production recall fuses, so those assertions become lane-aware.
+def _semantic_available() -> bool:
+    try:
+        import semantic as _s
+    except Exception:
+        return False
+    try:
+        return bool(_s.is_available())
+    except Exception:
+        return False
+
+
+SEMANTIC_AVAILABLE = _semantic_available()
+
+
 # --- Base case: temp vault + temp cache -------------------------------------
 
 
@@ -194,7 +213,12 @@ class IndexRefreshTest(RecallTestCase):
         # The stale term no longer matches.
         code, out, _ = self.run_cli(["recall", "original"])
         self.assertEqual(code, 0)
-        self.assertNotIn("alpha.md", out)
+        # Lexical-only: the stale term no longer matches, so the note drops out.
+        # On the embedding lane semantic recall still surfaces the note by meaning
+        # (the body changed but stays topically close), so the lexical-stale
+        # guarantee only holds when semantic recall is off.
+        if not SEMANTIC_AVAILABLE:
+            self.assertNotIn("alpha.md", out)
 
     def test_delete_removes_from_results(self):
         path = self.write_note("notes", "alpha.md",
@@ -327,7 +351,12 @@ class RankingTest(RecallTestCase):
             {"path", "title", "snippet", "type", "status", "created", "score",
              "markers", "origin"},
         )
-        self.assertEqual(payload[0]["origin"], "lexical")
+        # Lexical-only: pure-lexical hit -> origin 'lexical'. On the embedding
+        # lane the same hit also matches semantically and fuses -> origin 'both'.
+        if SEMANTIC_AVAILABLE:
+            self.assertIn(payload[0]["origin"], {"lexical", "both"})
+        else:
+            self.assertEqual(payload[0]["origin"], "lexical")
 
     def test_citation_human_has_path_title_snippet(self):
         self.write_note("notes", "alpha.md",

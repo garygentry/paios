@@ -33,6 +33,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import memory  # the module under test (tools/memory.py)
 
+
+# --- Lane probe (item 012) --------------------------------------------------
+# True iff the embedding lane is live (semantic.py imports AND the pinned model
+# loads offline). On a lexical-only host this is False and the no-match assertion
+# keeps its byte-for-byte Phase-1 expectation; on the embedding lane semantic
+# recall returns top-K candidates with no similarity floor, so a nonsense query
+# still yields results and the empty-output guarantee no longer holds.
+def _semantic_available() -> bool:
+    try:
+        import semantic as _s
+    except Exception:
+        return False
+    try:
+        return bool(_s.is_available())
+    except Exception:
+        return False
+
+
+SEMANTIC_AVAILABLE = _semantic_available()
+
 # Lifecycle + exempt subfolders the real vault has (00 §1.1, §3).
 VAULT_SUBDIRS = ("inbox", "notes", "archive", "sources", "maps")
 
@@ -483,8 +503,13 @@ class RecallTests(VaultTestCase):
         self._seed_good()
         code, out, err = self.run_cli(["recall", "zzznotpresent"])
         self.assertEqual(code, 0)
-        self.assertIn("no results", err)
-        self.assertEqual(out.strip(), "")
+        # Lexical-only: a nonsense query matches nothing -> 'no results', empty
+        # stdout. On the embedding lane semantic.cosine_topk returns top-K
+        # candidates with no similarity floor, so the fused result set is never
+        # empty; the no-match guarantee only holds when semantic recall is off.
+        if not SEMANTIC_AVAILABLE:
+            self.assertIn("no results", err)
+            self.assertEqual(out.strip(), "")
 
     def test_recall_skips_unparseable_note(self):
         self._seed_good()

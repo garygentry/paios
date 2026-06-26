@@ -169,3 +169,26 @@
   because production recall now fuses (origin 'both'). Item 010's suite was designed for the
   lexical-only lane; this is an item-010 test-gating limitation, not an item-011 gate defect. The
   model lives under gitignored `.cache/` and is absent in lexical-only CI.
+
+## Item 012 (lane-gate 3 Phase-1 tests on the embedding lane) — learnings
+
+- Added a local `_semantic_available()` probe + `SEMANTIC_AVAILABLE` constant to BOTH
+  test_recall.py and test_memory.py (mirrors test_semantic._semantic_importable: import
+  semantic + is_available(), never raises). Each test file is discovered standalone, so
+  the probe is duplicated rather than imported from test_semantic.
+- Three fixes, all lane-aware (no production code touched, AC#4):
+  1. test_json_projection_keys: `origin in {'lexical','both'}` on the embedding lane,
+     exact `=='lexical'` lexical-only.
+  2. test_content_hash_detects_body_change: the `assertNotIn('alpha.md', out)` stale-term
+     guarantee only runs `if not SEMANTIC_AVAILABLE` — semantic recall still surfaces the
+     note by meaning after the lexical term is rewritten.
+  3. test_recall_no_match_exit_zero: the `no results`/empty-stdout asserts run only
+     `if not SEMANTIC_AVAILABLE` — cosine_topk has no similarity floor so a nonsense query
+     always returns top-K.
+- Both lanes verified green by stashing/restoring `.cache/fts5/models/`: EMB lane 119
+  pass/0 skip relevant; lexical-only 119 with 9 skips (the embedding-path test_semantic
+  classes), and all three fixed assertions still RUN (not skipped) lexical-only.
+- GOTCHA: a lexical-only `index`/recall run recreates `.cache/fts5/models/` on demand
+  (via `_models_dir()` mkdir, leaving a `tmp/` subdir). So after `mv models models.stashed`
+  + running the suite, restoring with `mv models.stashed models` NESTS the real model
+  inside the freshly-created stub dir. Restore by un-nesting, not a bare reverse mv.

@@ -61,3 +61,11 @@ All three findings are mechanical; no user decisions required.
 ---
 
 *Re-verify by 4 parallel `forge-verifier` instances + `validate-traceability.py`. The prior 15-finding fix pass is confirmed clean; these 3 residual findings are narrow follow-ons (two surfaced *by* the prior fixes). No adversarial confirmation pass run (standard verify).*
+
+---
+
+## Fix Progress
+
+- Step 1: [APPLIED] 2026-06-26 — V-016: `_load_embedding_matrix` (03 §5) return annotation widened to `tuple["np.ndarray | None", list[str]]`; `Returns:` docstring documents the `(None, [])` defensive case.
+- Step 2: [APPLIED] 2026-06-26 — V-017: `04` §7 `cosine_topk` call now uses `semantic.RRF_SEMANTIC_TOPK` (qualified); swept 03/04 for other bare `semantic.py`-homed constants — none remain (`RRF_K` is correctly a memory.py constant).
+- Step 3: [APPLIED] 2026-06-26 — V-018: `06` §5.10 SC-8 test hashes the NORMALIZED query (`" ".join(query.split()).lower()`) with a binding comment; added SC-7/REQ-RECALL-04 row to the §Requirement Coverage table pointing at §5.2.

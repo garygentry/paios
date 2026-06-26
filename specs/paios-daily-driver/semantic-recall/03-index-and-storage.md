@@ -397,7 +397,7 @@ hand-inserted row for a secret note can never surface (REQ-SEC-02, SC-4 — the 
 def _load_embedding_matrix(
     conn: sqlite3.Connection,
     scope: tuple[str, ...],
-) -> tuple["np.ndarray", list[str]]:
+) -> tuple["np.ndarray | None", list[str]]:
     """Assemble the secret-filtered, in-scope embedding matrix for the cosine scan (spec 04 §2).
 
     Joins ``embeddings`` against ``manifest`` with the SAME two-layer secret guard as the
@@ -419,7 +419,10 @@ def _load_embedding_matrix(
 
     Returns:
         ``(matrix, paths)`` where ``matrix`` is ``(N, EMBED_DIM)`` float32 and ``paths[i]``
-        labels ``matrix[i]``. ``N == 0`` is valid and explicitly supported.
+        labels ``matrix[i]``. ``N == 0`` is valid and explicitly supported. Returns
+        ``(None, [])`` when ``semantic is None`` (defensive — this function is only called when
+        semantic is available, 04 §2.2; the caller treats a ``None`` matrix as "no semantic
+        candidates" and degrades to lexical, REQ-DEGRADE-01).
     """
     if semantic is None:                            # no numpy/EMBED_DIM available → empty
         # _load_embedding_matrix is only CALLED when semantic is available (spec 04 §2.2 gates

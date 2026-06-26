@@ -56,10 +56,11 @@
       "basedOnVersions": { "forge-1-prd": 1, "forge-2-tech": 1 }
     },
     "forge-verify-specs": {
-      "status": "findings-reported",
+      "status": "findings-applied",
       "findingsFile": ".verification/VERIFY-specs-2026-06-25-reverify.md",
       "findingsCount": 3,
       "verifiedAt": "2026-06-25T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z",
       "priorFindingsFile": ".verification/VERIFY-specs-2026-06-25.md",
       "priorFindingsCount": 15,
       "priorFixedAt": "2026-06-25T00:00:00Z"

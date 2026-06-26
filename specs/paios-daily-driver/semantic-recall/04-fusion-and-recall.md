@@ -608,7 +608,7 @@ def _semantic_search(
         if matrix is None or len(paths) == 0:
             return [], False
         qvec = semantic.embed_query(q.query)                    # 02 §2 — on-host only
-        hits = semantic.cosine_topk(qvec, matrix, paths, RRF_SEMANTIC_TOPK)  # 00 §5/§6
+        hits = semantic.cosine_topk(qvec, matrix, paths, semantic.RRF_SEMANTIC_TOPK)  # 00 §5/§6
         return hits, True
     except SemanticUnavailableError:
         return [], False

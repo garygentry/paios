@@ -23,6 +23,7 @@
 | REQ ID / SC | Verified by | Section |
 |---|---|---|
 | SC-1 | RRF surfaces a no-shared-terms paraphrase note above an unrelated lexical match | 5.2 (`FusionTest`) |
+| SC-7 / REQ-RECALL-04 | `--json` `RecallResult` projection has the 8 inherited keys + `origin` (9-key contract) | 5.2 (`test_json_projection_has_nine_keys_including_origin`) |
 | SC-2 | No Phase-1 regression (existing suites green) + the `semantic` eval criterion gates | 4, 8 (`ImportHygieneTest` + eval gate) |
 | SC-3 | Degradation: `semantic=None` / unavailable → cited lexical hits + footer, exit 0, **both lanes** | 5.3 (`DegradationTest`) |
 | SC-4 / REQ-SEC-01 | No-egress: socket monkeypatch over index + recall embedding paths → zero network | 5.4 (`NoEgressTest`) |
@@ -914,7 +915,10 @@ class AuditAndFooterTest(SemanticTestCase):
         # (b) recall audit line: query stored as SHA-256 hash only; plaintext never present.
         audit = memory._audit_path().read_text(encoding="utf-8")
         self.assertNotIn(query, audit)                       # no plaintext query (REQ-OBS-01/SEC-02)
-        qhash = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        # _audit hashes the NORMALIZED query (memory.py query-hash helper: " ".join(split).lower()),
+        # so hash the same normalized form here — not the raw query — to stay correct if the query
+        # literal ever gains capitals/punctuation/edge whitespace.
+        qhash = hashlib.sha256(" ".join(query.split()).lower().encode("utf-8")).hexdigest()
         lines = [json.loads(l) for l in audit.splitlines() if l.strip()]
         self.assertTrue(any(r.get("op") == "recall" and r.get("q_sha256") == qhash
                             for r in lines))                 # hashed-query recall line present

@@ -45,7 +45,8 @@ tools/
                    #       updates); add EVAL_SCHEMA_VERSION constant, decouple from SCHEMA_VERSION
   semantic.py      # NEW: all fastembed + numpy code. The ONLY place third-party imports live.
   test_memory.py   # unchanged
-  test_recall.py   # EDIT: ImportHygieneTest scoped to exempt semantic.py
+  test_recall.py   # EDIT: ImportHygieneTest — ADD semantic.py to the scanned set with allowed
+                   #       roots {fastembed, numpy, memory} (positive constraint, not an exemption)
   test_semantic.py # NEW: embedding-path, fusion, degradation, no-egress tests
   recall_eval.json # EDIT: add a new 'semantic' criterion block (must match the amended EVAL_CRITERIA)
 ```
@@ -127,10 +128,14 @@ module import in practice). A missing `fastembed`/`numpy`, or a model that won't
 results** and emits a transparency notice (REQ-DEGRADE-02). The import boundary IS the
 degradation boundary — no special-casing scattered through the query code.
 
-`ImportHygieneTest` (test_recall.py:102) is **amended to keep enforcing stdlib-only on
-`memory.py`** while exempting `semantic.py`, whose allowed non-stdlib import roots are
-explicitly `{"fastembed", "numpy"}`. This preserves the stdlib guarantee where it matters and
-documents the pinned deps in the test itself.
+`ImportHygieneTest` (test_recall.py) today AST-walks **only** `("memory.py", "test_recall.py")`
+against a stdlib-only allowed set — `semantic.py` is **not scanned at all**. The amendment is
+therefore **additive, not a subtractive exemption**: `semantic.py` is **added to the scanned
+file set** with its own per-file allowed set `stdlib | {"fastembed", "numpy", "memory"}`, so its
+third-party imports are **positively constrained** to the two pinned deps (a stray
+`import requests` in `semantic.py` fails the suite), while `memory.py` keeps the strict
+stdlib-only set. This preserves the stdlib guarantee where it matters, extends the no-egress
+floor (REQ-SEC-01) to the new module, and documents the pinned deps in the test itself.
 
 ### 3.6 Build trigger + freshness coupling (REQ-IDX-03/05, REQ-PERF-01/02)
 
@@ -295,9 +300,12 @@ Follows the existing layered, warn-and-skip posture:
 - **Rebuild (SC-6):** delete the embeddings table / DB, rebuild from files, identical results.
 - **Pin guard:** stored `model_id`/`dim` mismatch forces rebuild.
 
-**Edited `tools/test_recall.py`:** `ImportHygieneTest` scoped to keep `memory.py` stdlib-pure,
-exempt `semantic.py` with allowed roots `{fastembed, numpy}`. Existing Phase-1 suites must
-stay green (no-regression, SC-2).
+**Edited `tools/test_recall.py`:** `ImportHygieneTest` keeps `memory.py` stdlib-pure **and adds
+`semantic.py` to its scanned file set** with a per-file allowed set `stdlib | {fastembed, numpy,
+memory}` — positively constraining `semantic.py`'s imports to the two pinned deps (a stray
+non-allowed import fails the suite), so the test documents the pinned deps in itself and extends
+the no-egress floor to the new module. Existing Phase-1 suites must stay green (no-regression,
+SC-2).
 
 **Eval gate (REQ-EVAL-01/02, the REQ-MEM-05 gate):** the semantic eval set is a **new,
 distinct `semantic` criterion** (decided in tech review), not cases folded into existing

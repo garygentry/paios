@@ -28,10 +28,12 @@
     },
     "forge-verify-tech": {
       "status": "findings-applied",
-      "findingsFile": ".verification/VERIFY-tech-2026-06-25.md",
-      "findingsCount": 5,
-      "verifiedAt": "2026-06-26T00:45:00Z",
-      "fixedAt": "2026-06-26T00:50:00Z"
+      "findingsFile": ".verification/VERIFY-tech-2026-06-25-reverify.md",
+      "findingsCount": 1,
+      "verifiedAt": "2026-06-25T00:00:00Z",
+      "fixedAt": "2026-06-25T00:00:00Z",
+      "priorFindingsFile": ".verification/VERIFY-tech-2026-06-25.md",
+      "priorFindingsCount": 5
     }
   }
 }

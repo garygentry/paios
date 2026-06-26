@@ -69,7 +69,7 @@
       "status": "complete",
       "version": 1,
       "completedAt": "2026-06-26T00:00:00Z",
-      "commit": "7b6c06b",
+      "commit": "727d3c9",
       "artifacts": ["specs/paios-daily-driver/semantic-recall/backlog.json"],
       "basedOnVersions": { "forge-1-prd": 1, "forge-2-tech": 1, "forge-3-specs": 1 },
       "itemCount": 11,

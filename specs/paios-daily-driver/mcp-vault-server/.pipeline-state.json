@@ -17,6 +17,14 @@
       ],
       "basedOnVersions": {},
       "commit": "19e494375fd0465d1a2991ce17a71da971c38438"
+    },
+    "forge-verify-prd": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-prd-2026-06-26.md",
+      "findingsCount": 5,
+      "verifiedAt": "2026-06-26T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z",
+      "commit": "af2d433"
     }
   },
   "updatedAt": "2026-06-26T00:00:00Z"

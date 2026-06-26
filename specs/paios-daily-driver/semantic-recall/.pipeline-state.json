@@ -42,6 +42,7 @@
       "version": 1,
       "completedAt": "2026-06-25T00:00:00Z",
       "commit": "bb74aae",
+      "notes": "Volatile pins to resolve at implementation time (C-7): exact fastembed/onnxruntime/tokenizers versions in tools/requirements-semantic.txt (pip-freeze the working set on the Linux host), EMBED_MAX_TOKENS=512 (confirm against bge-small-en-v1.5 context window), and the _models_dir() helper must be added to memory.py (referenced by 02/03 but not yet present). Do not invent version strings into the shipped file. See 00 §6, 01 §4, 02 §3/§9.",
       "artifacts": [
         "specs/paios-daily-driver/semantic-recall/00-core-definitions.md",
         "specs/paios-daily-driver/semantic-recall/01-architecture-layout.md",

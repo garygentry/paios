@@ -37,6 +37,14 @@
         "forge-1-prd": 1
       },
       "commit": "03b732f"
+    },
+    "forge-verify-tech": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-tech-2026-06-26.md",
+      "findingsCount": 4,
+      "verifiedAt": "2026-06-26T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z",
+      "commit": "902800a"
     }
   },
   "updatedAt": "2026-06-26T00:00:00Z"

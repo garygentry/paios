@@ -42,7 +42,8 @@ tools/
 Modified file:
 
 ```
-tools/memory.py            # + public recall_with_meta() wrapper (no behavioral change)
+tools/memory.py            # + public recall_with_meta() wrapper and index_status() helper
+                           #   (no behavioral change to existing functions)
 ```
 
 **Public API surface (module `mcp_vault_server`):**
@@ -53,11 +54,15 @@ tools/memory.py            # + public recall_with_meta() wrapper (no behavioral 
 - `serve()` — constructs the FastMCP server, registers tools, runs stdio transport.
 - `MCP_AVAILABLE: bool` — set by the SDK import seam; gates the protocol test lane.
 
+(`vault_status` reads its signals via the new read-only `memory.index_status()` helper +
+a `semantic.is_available()` probe — see §3.10 — never via a recall.)
+
 The MCP-SDK import seam is acceptable to fail **hard** at server start (the server is an
 entry point, not a library), but `MCP_AVAILABLE` lets tests import the module without the
 SDK present.
 
-`memory.py` addition (the only edit to the stdlib-pure module):
+`memory.py` additions (the only edits to the stdlib-pure module — both are thin, additive
+wrappers with no behavioral change to existing functions):
 
 ```python
 def recall_with_meta(
@@ -74,9 +79,19 @@ def recall_with_meta(
         query, tag=tag, type=type, status=status,
         scope=scope, include_aged=include_aged,
     )
+
+
+def index_status() -> "IndexStats | None":
+    """Read-only index status WITHOUT building, refreshing, or running a query.
+
+    Returns current IndexStats if an index exists, else None (no index built).
+    Does not call _refresh_index() — vault_status must not cause side effects.
+    """
+    ...  # open existing index read-only and read IndexStats; see §3.10
 ```
 
-`recall()` is unchanged and remains the CLI/back-compat entry point.
+`recall()` is unchanged and remains the CLI/back-compat entry point. `index_status()`
+backs the read-only `vault_status` tool (§3.10).
 
 ## 3. Technical Decisions
 
@@ -167,6 +182,43 @@ hashed descriptor is the single source of truth even though FastMCP is high-leve
 **Alternatives considered:** low-level `Server` API — rejected, more boilerplate; the pin
 mechanism removes FastMCP's only real downside (descriptor visibility).
 
+### 3.9 Performance / wrapper-overhead bound (REQ-PERF-01, SC-6)
+
+The PRD delegates the quantified "negligible" bound to this spec. **The MCP wrapper MUST
+add ≤ 50 ms (p50) over a direct `memory.recall_with_meta()` call for the same
+query+filters**, measured as `(MCP-path time − direct-call time)` and **excluding** any
+index build/refresh time (that cost belongs to the recall layer and to the cold-start
+auto-build, not the wrapper). The absolute end-to-end latency budget is inherited from
+semantic-recall REQ-PERF-01; this 50 ms is the *additional* overhead the protocol adapter
+is allowed to introduce (stdio framing + JSON marshalling + the scope guard / path
+re-check / limit slice). A core-lane test (§8) measures both paths against the same warm
+index and asserts the delta, satisfying SC-6. **Alternatives considered:** a relative
+bound (≤ 10% of recall time) — rejected, flaky to assert on sub-millisecond fast queries.
+
+### 3.10 Status-tool data seam (REQ-STAT-01, REQ-STAT-02, OQ-T2)
+
+`vault_status` MUST report `index_available`/`fresh`/`degraded` **without running a
+recall query** — a status ping must not do query work, must not return recalled material
+(REQ-STAT-02), and must not trigger the auto-build/refresh side effect that
+`recall_with_meta()` performs. The server obtains the signals through a dedicated
+read-only seam rather than `recall_with_meta()`:
+
+- A small **public helper `memory.index_status() -> IndexStats | None`** is added (a thin
+  wrapper that opens the existing index read-only and reads current `IndexStats` without
+  calling `_refresh_index()`), returning `None` when no index exists yet
+  (`index_available=False`). This avoids the recall side effects and the query path.
+- `degraded` is derived from a **semantic-availability probe** (`semantic.is_available()`
+  via the same import seam, with no query), so it reflects current degraded state without
+  retrieval.
+- `vault_status` is **report-only**: it does NOT build or refresh the index (unlike the
+  recall path) — it reflects current state, leaving (re)build to the recall auto-build or
+  the explicit CLI `index` command.
+
+`fresh` representation (boolean vs. last-build timestamp) remains OQ-T2; the REQ-STAT-02
+floor (no contents/paths) holds either way. **Alternatives considered:** populate status
+by running a real recall — rejected, does query work and risks the build side effect on a
+status ping.
+
 ## 4. Data Model
 
 No new persistent storage. Types involved:
@@ -194,8 +246,10 @@ No new persistent storage. Types involved:
 ```
 
 The status tool returns **no** note contents, bodies, paths, or recalled material
-(REQ-STAT-02). Exact freshness representation (boolean vs last-build timestamp) is
-deferred to implementation per PRD OQ-B; the REQ-STAT-02 floor holds either way.
+(REQ-STAT-02). It is populated from the read-only `memory.index_status()` seam +
+`semantic.is_available()` probe and runs **no recall and no index build/refresh** (§3.10).
+Exact freshness representation (boolean vs last-build timestamp) is deferred to
+implementation per PRD OQ-B/OQ-T2; the REQ-STAT-02 floor holds either way.
 
 ## 5. API Design
 
@@ -219,7 +273,9 @@ Output: the response envelope (§4). Every hit is cited via its `path` (REQ-TOOL
 
 ### Tool `vault_status` (REQ-STAT-01/02)
 
-No inputs. Returns the operational status object (§4).
+No inputs. Returns the operational status object (§4), sourced from the read-only
+`memory.index_status()` helper + `semantic.is_available()` probe — it executes no recall
+and triggers no index build/refresh (§3.10).
 
 ### Transport (REQ-MCP-02, REQ-MCP-03)
 
@@ -234,6 +290,7 @@ available for subsequent calls.
 | Symbol | Kind | Import | Verified at |
 |--------|------|--------|-------------|
 | `recall_with_meta(...)` | function (NEW public wrapper) | `from memory import recall_with_meta` | added by this feature (wraps `_recall_with_meta`, `memory.py:1127`) |
+| `index_status()` | function (NEW read-only helper) | `from memory import index_status` | added by this feature (reads `IndexStats@443` w/o `_refresh_index@1793`; §3.10) |
 | `RecallResult` | TypedDict | `from memory import RecallResult` | `memory.py:377` |
 | `INDEX_SCOPE_DEFAULT` | constant `("inbox","notes","archive")` | `from memory import INDEX_SCOPE_DEFAULT` | `memory.py:118` |
 | `EXEMPT_FOLDERS` | frozenset `{"sources","maps"}` | `from memory import EXEMPT_FOLDERS` | `memory.py:86` |
@@ -262,8 +319,17 @@ version when `requirements-mcp.txt` is first resolved.
   MCP error with an actionable message (REQ-ERR-02).
 - **Embedding runtime unavailable** → NOT an error; degraded lexical-only result with
   `degraded=true` (REQ-DEGRADE-01).
-- **Per-call isolation** → any unexpected exception in a tool handler is caught, converted
-  to a structured error, and the server process keeps serving (REQ-MCP-03).
+- **Per-call isolation (mechanism)** → REQ-MCP-03 (P0) is guaranteed by a **shared
+  handler wrapper**: each FastMCP tool body (`vault_recall`, `vault_status`) is wrapped by
+  one common helper/decorator whose `try/except` catches **any** exception, converts it to
+  a structured MCP error result, and returns — so no exception can propagate out of a
+  handler to FastMCP and on to process exit. The wrapper is applied identically to both
+  tools (and any future tool), so robustness is not per-handler boilerplate that can be
+  forgotten. **This must be validated against FastMCP's actual error-propagation semantics
+  (tie to OQ-T3)** — if FastMCP already converts handler exceptions to error results
+  without crashing, the wrapper is belt-and-suspenders; if it propagates, the wrapper is
+  load-bearing. A core-lane test (§8) asserts a handler that raises yields a structured
+  error rather than propagating.
 - **Audit best-effort** → `_audit()` already swallows `OSError`; an audit failure never
   fails the recall call.
 
@@ -281,6 +347,14 @@ Framework: stdlib `unittest`, discovered by the existing
   - degraded flag mirrors `semantic_used` (inject a fake `recall_with_meta`).
   - empty/malformed input → structured error (REQ-ERR-01).
   - `_audit` invoked with op `"mcp-recall"` (spy/monkeypatch).
+  - **handler isolation** → a tool body that raises returns a structured MCP error rather
+    than propagating, via the shared wrapper (REQ-MCP-03, §7).
+  - **wrapper-overhead bound** → measure the `vault_recall` path vs. a direct
+    `recall_with_meta()` call against the same warm index and assert the delta ≤ 50 ms p50
+    (SC-6, §3.9). Excludes index build; uses an injected fast recall to keep the
+    measurement about wrapper overhead, not retrieval cost.
+  - **`vault_status` is side-effect-free** → calling it does not trigger an index
+    build/refresh (assert `index_status()` is used, not `recall_with_meta()`) (§3.10).
 - **Protocol lane (`@unittest.skipUnless(MCP_AVAILABLE, …)`):**
   - server constructs, tools register, `vault_recall` over an in-process stdio session
     returns the cited envelope matching the CLI for the same query+filters (SC-1).
@@ -288,19 +362,26 @@ Framework: stdlib `unittest`, discovered by the existing
   - embedding-runtime-removed path returns lexical-only with `degraded=true` (SC-3).
 
 Plus a `memory.py` unit test that `recall_with_meta()` returns the same results list as
-`recall()` for identical args (parity, REQ-TOOL-05).
+`recall()` for identical args (parity, REQ-TOOL-05), and that `index_status()` reads
+current state without refreshing/building the index (§3.10).
 
-`forge.config.json` `typeCheckCommand` and `testCommand` are extended to include
-`tools/mcp_vault_server.py` and `tools/test_mcp_vault_server.py`.
+**`forge.config.json` command updates:**
+- `testCommand` already auto-discovers `test_*.py` via `unittest discover` — **no change
+  needed**; `tools/test_mcp_vault_server.py` is picked up automatically.
+- `typeCheckCommand` is an explicit `py_compile` file list and **MUST be extended** to
+  append `tools/mcp_vault_server.py tools/test_mcp_vault_server.py`. `py_compile` *compiles*
+  (does not *import*) the module, so the absent `mcp` SDK at type-check time does not break
+  it — provided all SDK import side-effects stay behind the `MCP_AVAILABLE` seam (§2).
 
 ## 9. Dependencies
 
 - **External (new, isolated):** official MCP Python SDK (`mcp`), pinned in
   `tools/requirements-mcp.txt` (exact version pinned at implementation, mirroring
   `requirements-semantic.txt`). Not added to the stdlib-only test baseline.
-- **Internal:** `tools/memory.py` (`recall_with_meta`, `RecallResult`,
+- **Internal:** `tools/memory.py` (`recall_with_meta`, `index_status`, `RecallResult`,
   `INDEX_SCOPE_DEFAULT`, `EXEMPT_FOLDERS`, `_audit`). Transitively the semantic stack via
-  the recall layer, but the server never imports `semantic` directly.
+  the recall layer; the server imports `semantic` only for the `is_available()` degraded
+  probe used by `vault_status` (§3.10).
 - **Stdlib:** `json`, `hashlib` (descriptor hashing), `sys` (stdio).
 
 ## 10. Open Technical Questions

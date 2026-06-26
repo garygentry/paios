@@ -24,6 +24,16 @@ import time             # built_at timestamps, audit ts (00 §1)
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
+from typing import Literal, TypedDict
+
+# --- semantic-recall import seam (00 §1.1, 01 §2): the import boundary IS the
+#     degradation boundary. `except Exception` (not just ImportError) so a
+#     present-but-broken native dep (bad onnxruntime/fastembed wheel) also
+#     degrades to lexical-only recall instead of aborting (REQ-DEGRADE-01, SC-3).
+try:
+    import semantic                 # flat single-dir import (tools/ is the run dir)
+except Exception:                   # ImportError (lib absent) OR any load-time failure
+    semantic = None                 # -> recall degrades to lexical-only (REQ-DEGRADE-01)
 
 # --- Data types & constants: see 00 §6 (reproduced here, the
 #     single file having no internal package). NoteType, SensitivityTier, STATUS_TAGS,
@@ -83,6 +93,10 @@ RECALL_FOLDERS: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps
 
 SCHEMA_VERSION = 1                 # bump -> full rebuild on mismatch (REQ-SCALE-01). VOLATILE.
 TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
+
+# Reciprocal Rank Fusion constant for semantic+lexical fusion (00 §6, spec 04 §2).
+# VOLATILE — tuned ONLY if the REQ-EVAL-02 gate demands it (OQ-B); 60 is the canonical default.
+RRF_K = 60
 
 INDEX_SCOPE_DEFAULT: tuple[str, ...] = ("inbox", "notes", "archive")   # lifecycle (OQ-1)
 INDEX_SCOPE_SOURCES: tuple[str, ...] = ("inbox", "notes", "archive", "sources", "maps")
@@ -157,8 +171,21 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
 );
 """
 
-# Full schema (meta + manifest + notes_fts), applied verbatim on a fresh DB (00 §4).
-SCHEMA_DDL = DDL_META + DDL_MANIFEST + DDL_NOTES_FTS
+# embeddings: one L2-normalized vector per indexed (non-secret, in-scope) note (00 §4).
+# Derived cache ONLY (REQ-IDX-02): dropped+rebuilt on schema/model/dim mismatch. The numpy
+# BLOB round-trip lives in semantic.py (memory.py stays stdlib-pure); model_id/dim are the
+# pin-guard columns (REQ-MAINT-01).
+DDL_EMBEDDINGS = """\
+CREATE TABLE IF NOT EXISTS embeddings(
+  path     TEXT PRIMARY KEY,
+  model_id TEXT NOT NULL,
+  dim      INTEGER NOT NULL,
+  vector   BLOB NOT NULL
+);
+"""
+
+# Full schema (meta + manifest + notes_fts + embeddings), applied verbatim on a fresh DB (00 §4).
+SCHEMA_DDL = DDL_META + DDL_MANIFEST + DDL_NOTES_FTS + DDL_EMBEDDINGS
 
 
 # === fts5-recall: error model (00 §7) ==========================
@@ -321,6 +348,59 @@ class RankedHit:
     #   {path, title, snippet, type, status, created, score, markers}
 
 
+# === semantic-recall: public contract + internal carrier types (00 §2/§3) ======
+
+Origin = Literal["lexical", "semantic", "both"]
+"""Which retriever(s) surfaced a hit. ``both`` == returned by FTS5 AND semantic recall."""
+
+
+class RecallResult(TypedDict):
+    """One cited, ranked recall hit — the stable contract consumed by mcp-vault-server (00 §2).
+
+    The EXACT JSON object emitted per hit by ``recall --json`` and the element type of the
+    importable ``recall()`` return (spec 04 §2). The first eight keys are the already-shipped
+    fts5-recall projection (unchanged, byte-for-byte); ``origin`` is the one additive field this
+    feature introduces (REQ-RECALL-04, SC-7).
+
+    Keys:
+        path: Repo-relative source-note path; the citation target — never absent.
+        title: The note's H1, or None.
+        snippet: The displayed excerpt (fts5 snippet output; leading body text for a
+            semantic-only hit with no lexical match).
+        type: Frontmatter ``type``, or None.
+        status: First ``status/*`` tag, or None.
+        created: Frontmatter ``created`` (YYYY-MM-DD), or None.
+        score: The FUSED RRF score (spec 04 §2), descending sort key — ordering, not magnitude,
+            is meaningful.
+        markers: Zero or more raw ``MARKER_*`` strings, unchanged from fts5-recall.
+        origin: NEW. Which retriever surfaced the hit — "lexical" | "semantic" | "both".
+    """
+
+    path: str
+    title: str | None
+    snippet: str
+    type: str | None
+    status: str | None
+    created: str | None
+    score: float
+    markers: list[str]
+    origin: Origin
+
+
+@dataclass(frozen=True)
+class FusionResult:
+    """The output of the RRF fusion pass (spec 04 §2) before post-fusion rank/conflict (00 §3).
+
+    Carries the merged candidate set plus the recall-time degradation fact so the footer
+    (REQ-OBS-01, SC-8) and audit can report semantic-used vs. lexical-only WITHOUT smuggling a
+    query-time condition onto ``IndexStats`` (which is an index-time counter).
+    """
+
+    hits: list["RankedHit"]         # merged candidate set, RRF-ordered, pre-demotion
+    origins: dict[str, "Origin"]    # path -> "lexical" | "semantic" | "both"
+    semantic_used: bool             # True iff the semantic list contributed
+
+
 @dataclass(frozen=True)
 class RecallQuery:
     """Parsed recall request (spec 03 §2). Mirrors today's cmd_recall args plus new flags.
@@ -442,6 +522,18 @@ def _index_path() -> Path:
 def _audit_path() -> Path:
     """Return the audit-log path ``<repo>/.cache/fts5/audit.log`` (00 §5)."""
     return _cache_dir() / "audit.log"
+
+
+def _models_dir() -> Path:
+    """Return ``<repo>/.cache/fts5/models/``, creating it on demand. fastembed's cache_dir (01 §3).
+
+    Co-located with the index DB under the gitignored cache (REQ-SEC-03); honors
+    ``PAIOS_REPO_ROOT`` via the reused ``_cache_dir()`` (fts5-recall 00 §5). A sibling of the
+    shipped ``_index_path()``/``_audit_path()``.
+    """
+    d = _cache_dir() / "models"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 # --- slug() (REQ-MEM-02, SC-3 — implements 00 §4.1 exactly) ---
@@ -963,8 +1055,9 @@ def _create_schema(conn: sqlite3.Connection) -> None:
 
 
 def _drop_schema(conn: sqlite3.Connection) -> None:
-    """DROP meta, manifest, notes_fts (used on schema_version mismatch / --rebuild) (02 §2.2)."""
+    """DROP embeddings, notes_fts, manifest, meta (schema_version mismatch / --rebuild) (02 §2.2, 03 §2.2)."""
     conn.executescript(
+        "DROP TABLE IF EXISTS embeddings; "        # NEW (00 §4) — drop before the others
         "DROP TABLE IF EXISTS notes_fts; "
         "DROP TABLE IF EXISTS manifest; "
         "DROP TABLE IF EXISTS meta;"

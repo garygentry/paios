@@ -1,6 +1,6 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-3-specs",
+  "currentStage": "forge-4-backlog",
   "branch": "forge/paios-daily-driver",
   "stages": {
     "forge-0-epic": {
@@ -45,6 +45,25 @@
       "verifiedAt": "2026-06-26T00:00:00Z",
       "fixedAt": "2026-06-26T00:00:00Z",
       "commit": "902800a"
+    },
+    "forge-3-specs": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-26T00:00:00Z",
+      "commit": "55914d7",
+      "artifacts": [
+        "specs/paios-daily-driver/mcp-vault-server/00-core-definitions.md",
+        "specs/paios-daily-driver/mcp-vault-server/01-architecture-layout.md",
+        "specs/paios-daily-driver/mcp-vault-server/02-recall-tool.md",
+        "specs/paios-daily-driver/mcp-vault-server/03-status-tool.md",
+        "specs/paios-daily-driver/mcp-vault-server/04-security-boundary.md",
+        "specs/paios-daily-driver/mcp-vault-server/05-testing-strategy.md",
+        "specs/paios-daily-driver/mcp-vault-server/TRACEABILITY.md"
+      ],
+      "basedOnVersions": {
+        "forge-1-prd": 1,
+        "forge-2-tech": 1
+      }
     }
   },
   "updatedAt": "2026-06-26T00:00:00Z"

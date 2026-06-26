@@ -32,6 +32,7 @@
       "findingsCount": 1,
       "verifiedAt": "2026-06-25T00:00:00Z",
       "fixedAt": "2026-06-25T00:00:00Z",
+      "fixCommit": "ec2d7b3",
       "priorFindingsFile": ".verification/VERIFY-tech-2026-06-25.md",
       "priorFindingsCount": 5
     }

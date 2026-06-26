@@ -36,9 +36,9 @@ single pipeline-sized forge feature carried end-to-end through `forge-1-prd → 
 
 Add semantic/vector recall over the knowledge vault on top of the shipped FTS5 text index
 (roadmap Phase 2 / memory-pillar build-plan item 3). It builds a local embedding index over
-the vault (local embedding model preferred; a hosted embedding model may be used only for
-OPEN-tier data, with the choice recorded against C-1) and answers recall queries
-semantically, fused with or fronting the FTS5 results and returning cited hits. It must meet
+the vault (local-only embeddings in v1, generated entirely on-host with no egress; any
+hosted-embedding path is deferred) and answers recall queries semantically, fused with or
+fronting the FTS5 results and returning cited hits. It must meet
 or beat the Phase-1 REQ-MEM-05 eval baseline — extended with paraphrase/semantic queries that
 text recall misses — on usefulness and precision/noise, without regressing provenance,
 freshness, or conflict handling. Secret-tier data is never embedded or indexed, and the

@@ -5,11 +5,11 @@
   "status": "active",
   "narrativeDoc": "EPIC.md",
   "createdAt": "2026-06-25T22:15:03Z",
-  "updatedAt": "2026-06-25T22:15:03Z",
+  "updatedAt": "2026-06-26T00:03:26Z",
   "features": [
     {
       "name": "semantic-recall",
-      "charter": "Add semantic/vector recall over the knowledge vault on top of the shipped FTS5 text index (roadmap Phase 2 / memory-pillar build-plan item 3). Builds a local embedding index over the vault (local embedding model preferred; a hosted embedding model may be used only for OPEN-tier data and the choice is recorded against C-1) and answers recall queries semantically, fused with or fronting the FTS5 results, returning cited hits. Must meet or beat the Phase-1 REQ-MEM-05 eval baseline (extended with paraphrase/semantic queries that text recall misses) on usefulness and precision/noise without regressing provenance, freshness, or conflict handling. Secret-tier data is never embedded or indexed and the vector store stays on-host (meta/security-posture.md section 2). Charter only - forge-1-prd captures detailed requirements.",
+      "charter": "Add semantic/vector recall over the knowledge vault on top of the shipped FTS5 text index (roadmap Phase 2 / memory-pillar build-plan item 3). Builds a local embedding index over the vault (local-only embeddings in v1, generated entirely on-host with no egress; any hosted-embedding path is deferred) and answers recall queries semantically, fused with or fronting the FTS5 results, returning cited hits. Must meet or beat the Phase-1 REQ-MEM-05 eval baseline (extended with paraphrase/semantic queries that text recall misses) on usefulness and precision/noise without regressing provenance, freshness, or conflict handling. Secret-tier data is never embedded or indexed and the vector store stays on-host (meta/security-posture.md section 2). Charter only - forge-1-prd captures detailed requirements.",
       "dependsOn": [],
       "exposes": [
         {
@@ -28,7 +28,9 @@
     {
       "name": "mcp-vault-server",
       "charter": "A local MCP server that exposes the vault's recall capability as a harness-callable tool returning cited results (roadmap Phase 3 / memory-pillar build-plan item 4), runnable from Claude Code and other harnesses. Recall-only in v1 (no write/capture tool). The server honors the exempt-folder rule and never serves secret-tier data over MCP; tool descriptors are pinned/reviewed so there is no silent descriptor change (tool-poisoning mitigation, meta/security-posture.md section 3 items 2 and 5). Charter only - forge-1-prd captures detailed requirements.",
-      "dependsOn": ["semantic-recall"],
+      "dependsOn": [
+        "semantic-recall"
+      ],
       "exposes": [
         {
           "name": "recall-tool",
@@ -47,7 +49,9 @@
     {
       "name": "model-routing",
       "charter": "A sensitivity-aware model router that, given a task and its sensitivity tier, selects which model handles it per the policy dimensions in architecture/pillars/4-model-routing.md (sensitivity, task complexity, latency/cost, locality), honoring the cloud-first frontier default (C-1). It is the enforcement point for the negative-memory floor on model calls - secret-tier tasks are never routed to a hosted model - and records each routing choice auditably (meta/security-posture.md section 3 items 4 and 6). Charter only - forge-1-prd captures detailed requirements.",
-      "dependsOn": ["mcp-vault-server"],
+      "dependsOn": [
+        "mcp-vault-server"
+      ],
       "exposes": [
         {
           "name": "route",
@@ -71,7 +75,10 @@
     {
       "name": "deployment-interface",
       "charter": "The operator UX and deployment across the Linux host, Windows desktop, and phone (C-2), satisfying the REQ-UX-01 Given/When/Then operator criteria in architecture/pillars/5-deployment-interface.md. Reachable from the supported surfaces; drives real model-backed work through the router with memory recall, within the interface approval boundaries (meta/security-posture.md section 3 items 3, 4, and 6). Charter only - forge-1-prd captures detailed requirements.",
-      "dependsOn": ["model-routing", "mcp-vault-server"],
+      "dependsOn": [
+        "model-routing",
+        "mcp-vault-server"
+      ],
       "exposes": [
         {
           "name": "operator-interface",

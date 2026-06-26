@@ -73,3 +73,16 @@
   (`_to_recall_results`) guarantees SC-7. Stub `_semantic_search` returns ([], False) so
   the footer prints the degraded notice and item 007 can drop in real fusion by replacing
   the stub + passing `relevance_by_path` to `_rank_hits`.
+
+## Item 008 (semantic seed corpus notes) — learnings
+
+- Authored S1 `model-routing-policy.md` and S2 `on-host-embeddings-keep-recall-private.md`
+  verbatim from the 05 §5.2 normative sketches; both pass `verify` (9/9 checks).
+- `verify` does NOT enforce `up:` wikilink resolution, but for vault hygiene the spec wants
+  the targets to exist. `[[Memory]]` was NOT actually present in `knowledge/maps/` (spec
+  assumed it from Phase-1 — only `Sources.md` shipped), so I added BOTH `knowledge/maps/Routing.md`
+  and `knowledge/maps/Memory.md` as minimal maps. Maps are exempt (no frontmatter required) —
+  `verify` prints `exempt` and they're excluded from index/eval scope.
+- Body terms (routing/escalate/frontier; on-host/embed/egress) are disjoint from the paraphrase
+  queries' salient wording — only the unavoidable topic anchors (model/task, private/notes) overlap,
+  matching the 05 §3.2 term-overlap analysis.

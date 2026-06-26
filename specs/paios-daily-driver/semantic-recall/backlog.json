@@ -190,8 +190,8 @@
         "Each note body is lexically disjoint from its paraphrase query (shares meaning, not salient terms)",
         "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-26T14:55:09.240Z",
       "dependsOn": [],
       "notes": "Reused Phase-1 notes (markdown-vault-is-portable-memory.md, microvm-sandboxing-isolates-tool-execution.md, the planted secret vault-sync-automation-credentials.md) already ship — do not re-author them. created is not load-bearing for the semantic criterion. These notes are referenced by recall_eval.json in item 009, so they must exist first.",
       "estimatedIterations": 1,

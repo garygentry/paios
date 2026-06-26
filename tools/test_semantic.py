@@ -725,6 +725,36 @@ class SymbolCoverageTest(SemanticTestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0].path, "a.md")
 
+    def test_rank_hits_and_detect_conflicts_by_name(self):
+        # _rank_hits + _detect_conflicts by name (06 §6(a); spec 03 §5, 04 conflict layer).
+        # An archived hit carries [stale]; a conflicts-with pair both get [conflict].
+        self.write_note("archive", "archived-pick.md",
+                        self._note(tags=("concept", "status/archived"),
+                                   title="Archived pick", body="orbit telemetry"))
+        self.write_note("notes", "local-first.md",
+                        self._note(title="Local first", body="orbit telemetry",
+                                   extra=['conflicts-with: "[[cloud-first]]"']))
+        self.write_note("notes", "cloud-first.md",
+                        self._note(title="Cloud first", body="orbit telemetry",
+                                   extra=['conflicts-with: "[[local-first]]"']))
+        conn = self._open_index()
+        try:
+            memory._refresh_index(conn, memory.INDEX_SCOPE_DEFAULT)
+            hits = memory._fts_search(conn, self._q("orbit"))
+            ranked = memory._rank_hits(hits, self._q("orbit"))
+            self.assertTrue(ranked)
+            arch = next((rh for rh in ranked if "archived-pick" in rh.hit.path), None)
+            self.assertIsNotNone(arch)
+            self.assertIn(memory.MARKER_STALE, arch.markers)
+            flagged = memory._detect_conflicts(ranked)
+            by_path = {rh.hit.path: rh for rh in flagged}
+            for name in ("local-first", "cloud-first"):
+                rh = next((rh for p, rh in by_path.items() if name in p), None)
+                self.assertIsNotNone(rh)
+                self.assertIn(memory.MARKER_CONFLICT, rh.markers)
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

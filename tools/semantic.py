@@ -32,6 +32,7 @@ MODEL_ID: str = "BAAI/bge-small-en-v1.5"   # pinned local model, 384-dim, ~67 MB
 EMBED_DIM: int = 384                        # the model's output dimension.
 EMBED_MAX_TOKENS: int = 512                 # whole-note truncation window (tech-spec §3.4, OQ-C).
 RRF_SEMANTIC_TOPK: int = 50                 # # semantic candidates fed to RRF (spec 04 §2).
+                                            # Companion fusion knob: memory.RRF_K (the RRF k constant).
 
 EMBED_DTYPE = np.float32                     # storage dtype; matches fastembed output
 

@@ -99,6 +99,8 @@ TOKENIZER = "porter unicode61"     # VOLATILE (engine detail, C-7).
 
 # Reciprocal Rank Fusion constant for semantic+lexical fusion (00 §6, spec 04 §2).
 # VOLATILE — tuned ONLY if the REQ-EVAL-02 gate demands it (OQ-B); 60 is the canonical default.
+# Companion knob lives in semantic.RRF_SEMANTIC_TOPK (the semantic candidate count fed to RRF).
+# OQ-B resolved: no cosine score-floor is applied — the eval gate passed 8/8 without one.
 RRF_K = 60
 
 # Leading-body excerpt budget for a semantic-only hit's snippet (spec 04 §5.1). VOLATILE
@@ -947,9 +949,9 @@ def recall(
     The charter ``recall`` function (01 §6.2) consumed by mcp-vault-server. Returns the public
     RecallResult contract (00 §2) — the SAME 9-key projection that ``recall --json`` emits.
 
-    In this refactor (item 006) semantic recall is a stub (_semantic_search returns ([], False)),
-    so the result set is byte-for-byte the Phase-1 lexical-only list; item 007 drops in real
-    fusion. recall() NEVER hard-fails on a missing model (exit 0, SC-3).
+    Runs the fused semantic + lexical RRF pipeline via ``_recall_with_meta`` (-> ``_semantic_search``
+    + ``_rrf_fuse``). Degrades to the lexical-only list when the embedding runtime is unavailable
+    (REQ-DEGRADE-01); NEVER hard-fails on a missing model (exit 0, SC-3).
     """
     results, _stats, _semantic_used = _recall_with_meta(
         query, tag=tag, type=type, status=status, scope=scope, include_aged=include_aged
@@ -2794,6 +2796,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
     summary). EvalDatasetError -> ``eval dataset error: {detail}`` on stderr +
     exit 1; IndexError_/IndexUnavailableError -> error + exit 1. Returns 0 iff
     all EVAL_CRITERIA pass (eight).
+
+    The all-eight-pass requirement subsumes REQ-EVAL-02's two-part gate: (a) no
+    regression on the Phase-1 seven criteria AND (b) the new ``semantic`` criterion
+    meets baseline — both sets live in EVAL_CRITERIA, so 8/8 satisfies (a)+(b).
     """
     path = _eval_dataset_path()
     try:

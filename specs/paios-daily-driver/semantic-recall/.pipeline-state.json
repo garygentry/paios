@@ -75,6 +75,13 @@
       "itemCount": 11,
       "validated": true,
       "notes": "11-item backlog validated by `rauf backlog validate` (exit 0). Volatile pins / operator-gated work: item 002 (tools/requirements-semantic.txt) must pip-freeze exact fastembed/numpy/onnxruntime/tokenizers versions on the host — do NOT invent version strings; item 011 (8/8 eval ship gate) requires the embedding lane (fastembed installed + BAAI/bge-small-en-v1.5 pre-fetched into .cache/fts5/models/, local_files_only=True). Both emit RAUF_NEEDS_HUMAN if the embedding runtime is unavailable on the loop host — the 8/8 gate cannot pass lexical-only by design (degraded run is 7/8 exit 1). EMBED_MAX_TOKENS=512 and the _models_dir() helper are confirmed-at-impl-time details carried from forge-3-specs."
+    },
+    "forge-verify-backlog": {
+      "status": "findings-applied",
+      "findingsFile": ".verification/VERIFY-backlog-2026-06-26.md",
+      "findingsCount": 5,
+      "verifiedAt": "2026-06-26T00:00:00Z",
+      "fixedAt": "2026-06-26T00:00:00Z"
     }
   }
 }

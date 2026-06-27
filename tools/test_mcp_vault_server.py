@@ -1,0 +1,209 @@
+"""Tests for the MCP vault server (mcp_vault_server.py) — two-lane design.
+
+Mirrors the shipped two-lane pattern in tools/test_semantic.py: a core lane that runs
+everywhere (MCP SDK absent) exercising the server's pure logic via direct calls + injected
+stubs, and a protocol lane gated by @unittest.skipUnless(MCP_AVAILABLE, ...) that needs the
+real SDK. Stdlib unittest only — no pytest, no mock, no third-party runner. See spec
+05-testing-strategy. This file also holds the memory.py-seam tests (§4) the feature added.
+
+Foundation test classes live here (item 002); later items ADD their own classes to this file.
+"""
+
+from __future__ import annotations
+
+import importlib.util  # noqa: F401 (documented stdlib-import floor)
+import json
+import time
+import unittest
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import memory  # stdlib-pure; always importable (00 §1)
+import test_memory  # noqa: F401  (VaultTestCase base — temp-vault fixture, §5)
+import test_recall  # noqa: F401  (RecallTestCase — provides the _note(...) builder, §5)
+
+# The module under test. Its top-level MCP-SDK import is wrapped in try/except (00 §1), so
+# this import SUCCEEDS even with the SDK absent — that is the whole point of the seam.
+import mcp_vault_server as mvs
+
+# Lane gate: read MCP_AVAILABLE straight from the module under test — the SAME flag the
+# server uses, so the test lane == the production lane (00 §1). Do NOT re-probe.
+MCP_AVAILABLE = mvs.MCP_AVAILABLE
+
+
+# ---------------------------------------------------------------------------
+# 5. Fixtures, factories & helpers
+# ---------------------------------------------------------------------------
+def _inject_fake_recall(testcase, *, results, semantic_used):
+    """Monkeypatch recall_with_meta to a deterministic, build-free stub (core lane).
+
+    Returns (results, fake_stats, semantic_used) — the exact tuple shape recall_with_meta
+    returns (01 §3.1). O(1): no index, no model, no I/O. Patches BOTH memory.recall_with_meta
+    and mvs.recall_with_meta (the server imported it by name, 00 §1). Restored via addCleanup.
+    """
+    stats = _fake_index_stats()
+
+    def _fake(query, *, tag=None, type=None, status=None,
+              scope=memory.INDEX_SCOPE_DEFAULT, include_aged=False):
+        return (list(results), stats, semantic_used)
+
+    testcase.addCleanup(setattr, memory, "recall_with_meta", memory.recall_with_meta)
+    testcase.addCleanup(setattr, mvs, "recall_with_meta", mvs.recall_with_meta)
+    memory.recall_with_meta = _fake
+    mvs.recall_with_meta = _fake
+
+
+def _fake_hit(path):
+    """A minimal valid 9-key RecallResult (00 §2) for a given in-scope path."""
+    return {"path": path, "title": "T", "snippet": "s", "type": "concept",
+            "status": "seed", "created": "2026-06-01", "score": 1.0,
+            "markers": [], "origin": "lexical"}
+
+
+def _fake_index_stats():
+    """A frozen IndexStats (00 §2) for status / recall stubs — fresh, no exclusions."""
+    return memory.IndexStats(indexed=1, refreshed=0, deleted=0, skipped_exempt=0,
+                             skipped_secret=0, built_at=1_700_000_000.0,
+                             scope=memory.INDEX_SCOPE_DEFAULT)
+
+
+class _Spy:
+    def __init__(self):
+        self.calls = 0
+        self.last = None
+
+
+def _spy_audit(testcase):
+    """Capture memory._audit(op, query, hits, scope) calls (SC-5 / OQ-T4) without writing a file.
+
+    Patches BOTH memory._audit and the server's mvs._audit binding (imported by name, 00 §1).
+    Records op/hits/scope in spy.last so AuditMarkerTest / LimitSliceTest can assert the marker
+    and the post-slice served count.
+    """
+    spy = _Spy()
+
+    def _fake_audit(op, query, hits, scope):
+        spy.calls += 1
+        spy.last = {"op": op, "hits": hits, "scope": scope}
+
+    testcase.addCleanup(setattr, memory, "_audit", memory._audit)
+    testcase.addCleanup(setattr, mvs, "_audit", mvs._audit)
+    memory._audit = _fake_audit
+    mvs._audit = _fake_audit
+    return spy
+
+
+def _spy(testcase, obj, name, *, returns):
+    """Generic call-counting stub: patch obj.name to a fn returning `returns`, count calls."""
+    spy = _Spy()
+    original = getattr(obj, name)
+
+    def _fake(*a, **k):
+        spy.calls += 1
+        return returns
+
+    testcase.addCleanup(setattr, obj, name, original)
+    setattr(obj, name, _fake)
+    return spy
+
+
+class MCPVaultTestCase(test_recall.RecallTestCase):
+    """Temp-vault isolation for MCP-server tests (mirrors test_semantic.SemanticTestCase, §2).
+
+    Subclasses test_recall.RecallTestCase (itself a test_memory.VaultTestCase) so it inherits
+    the PAIOS_REPO_ROOT-isolated TemporaryDirectory fixture, the knowledge/{inbox,notes,archive,
+    sources,maps}/ tree, AND the _note(...) note builder the §4 seam tests need. Inherited helpers
+    used unchanged: write_note(folder, filename, text), run_cli(argv: list[str]) -> (code, out,
+    err), _note(...). run_cli takes a LIST (test_recall convention).
+    """
+    # No new setUp needed: VaultTestCase already isolates the vault per test.
+
+
+# ---------------------------------------------------------------------------
+# 3.0 Discover-name guard (mirror test_semantic.DiscoverNameGuardTest)
+# ---------------------------------------------------------------------------
+class DiscoverNameGuardTest(unittest.TestCase):
+    def test_filename_matches_discover_pattern(self):
+        # The file MUST match the unittest discover pattern so testCommand picks it up with
+        # no config change (01 §6).
+        import fnmatch
+        self.assertTrue(fnmatch.fnmatch(Path(__file__).name, "test_*.py"))
+
+
+# ---------------------------------------------------------------------------
+# 3.1 DescriptorPinTest — SC-4 / REQ-SEC-03 (foundation subset)
+# ---------------------------------------------------------------------------
+class DescriptorPinTest(unittest.TestCase):
+    """Foundation subset for item 002: hash == lock + stability. The mutated-builder drift
+    case and assert_descriptors_pinned() are added in item 003 (assert_descriptors_pinned is
+    not yet implemented), so they are deliberately NOT tested here."""
+
+    def test_live_hash_equals_lock_file(self):
+        # SC-4 / REQ-SEC-03 (00 §8): the live canonical-descriptor hash MUST equal the pinned
+        # hex in mcp_descriptors.lock. A descriptor edit that forgets to re-pin fails here.
+        lock = mvs.DESCRIPTOR_LOCK_PATH.read_text(encoding="utf-8").strip()
+        self.assertEqual(mvs.DESCRIPTOR_HASH, lock)
+
+    def test_descriptor_hash_is_stable_across_calls(self):
+        # 00 §8: the builders are pure, so the hash is deterministic call-to-call.
+        self.assertEqual(mvs.DESCRIPTOR_HASH, mvs._recompute_descriptor_hash())
+
+
+# ---------------------------------------------------------------------------
+# 4. memory.py-seam unit tests (run in both lanes — no SDK/model needed)
+# ---------------------------------------------------------------------------
+class RecallWithMetaParityTest(MCPVaultTestCase):
+    def test_recall_with_meta_results_equal_recall(self):
+        # REQ-TOOL-05 / SC-1 (01 §3.1): recall_with_meta(...)[0] is element-for-element identical
+        # to recall(...) for the same args — both delegate to the same _recall_with_meta(), so the
+        # server adds NO behavioral divergence. Run against a real temp vault.
+        self.write_note("notes", "a.md", self._note(title="Alpha", body="quasar luminosity"))
+        self.write_note("notes", "b.md", self._note(title="Beta", body="quasar redshift"))
+        plain = memory.recall("quasar")
+        meta_results, stats, semantic_used = memory.recall_with_meta("quasar")
+        self.assertEqual([h["path"] for h in plain], [h["path"] for h in meta_results])
+        self.assertEqual(plain, meta_results)             # full 9-key equality, not just paths
+        self.assertIsInstance(semantic_used, bool)        # the degraded signal the server reads
+
+    def test_recall_with_meta_filters_match_recall(self):
+        # REQ-TOOL-05: parity holds with filters too (tag/type/status/scope), since both share
+        # the same internal pipeline (01 §3.1).
+        self.write_note("notes", "a.md",
+                        self._note(tags=("concept", "status/seed"), title="A", body="routing"))
+        plain = memory.recall("routing", tag="concept")
+        meta_results, _stats, _used = memory.recall_with_meta("routing", tag="concept")
+        self.assertEqual(plain, meta_results)
+
+
+class IndexStatusNoBuildTest(MCPVaultTestCase):
+    def test_index_status_returns_none_with_no_index(self):
+        # tech-spec §3.10 (01 §3.2): with NO index built yet, index_status() returns None and
+        # creates NOTHING (no index.db appears). It must NOT trigger a build.
+        self.assertIsNone(memory.index_status())
+        self.assertFalse(memory._index_path().exists())   # status did not build the db
+
+    def test_index_status_reads_current_stats_without_refresh(self):
+        # tech-spec §3.10: after an index exists, index_status() returns its IndexStats WITHOUT
+        # refreshing/rebuilding. Build once, capture built_at, edit a note, then assert
+        # index_status() did NOT re-refresh (built_at unchanged — it is read-only).
+        self.write_note("notes", "a.md", self._note(title="A", body="alpha"))
+        self.run_cli(["index"])
+        before = memory.index_status()
+        self.assertIsNotNone(before)
+        self.write_note("notes", "b.md", self._note(title="B", body="beta"))  # vault now stale
+        after = memory.index_status()
+        self.assertEqual(after.built_at, before.built_at)  # no refresh side effect (§3.10)
+
+    def test_index_status_does_not_create_or_refresh(self):
+        # tech-spec §3.10 / 01 §3.2: index_status() must use the NON-building open path — it does
+        # not call _open_index_or_rebuild()/_refresh_index(). Assert no db is created on a missing
+        # index even after calling it repeatedly.
+        for _ in range(3):
+            self.assertIsNone(memory.index_status())
+        self.assertFalse(memory._index_path().exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

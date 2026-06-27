@@ -1,0 +1,19 @@
+# tools/requirements-mcp.txt
+# Optional MCP protocol adapter dependency for tools/mcp_vault_server.py.
+#
+# Pinned (REQ-MAINT-01). This is the ONLY SDK the vault server imports, and it is
+# isolated behind a guarded import seam (tools/mcp_vault_server.py §1) so memory.py
+# stays Python-3-stdlib-only and the default test baseline runs with this SDK ABSENT.
+#
+# NOT added to the test baseline: the core test lane runs without this installed
+# (the protocol-lane tests are @unittest.skipUnless(MCP_AVAILABLE, ...) gated).
+# Installing this file is an explicit, documented, operator-run action:
+#
+#     python3 -m pip install -r tools/requirements-mcp.txt
+#
+# VERIFY-BEFORE-IMPLEMENT (OQ-T3): the `from mcp.server.fastmcp import FastMCP`
+# import path and the stdio-runner entry point MUST be confirmed against this pinned
+# version when first resolved; if the path differs, fix it ONLY inside the import
+# seam — nothing else in the codebase imports the SDK.
+#
+mcp==1.9.4                 # official MCP Python SDK (FastMCP high-level server API)

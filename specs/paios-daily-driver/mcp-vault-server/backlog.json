@@ -18,8 +18,8 @@
         "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py passes",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes (no regression)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-27T22:21:22.482Z",
       "dependsOn": [],
       "notes": "Spec 01 §3.1/§3.2 give the exact bodies. Upstream symbols confirmed: _recall_with_meta memory.py:1127, recall memory.py:938, _index_path memory.py:537, _read_stats memory.py:2479, INDEX_SCOPE_DEFAULT memory.py:118, IndexStats memory.py:443. V-009: there is no existing read-only/non-creating open helper to reuse — the mode=ro connect is genuinely net-new. DEFERRED VERIFICATION: behavioral parity and no-build correctness of these two seams are verified in item 002 via RecallWithMetaParityTest and IndexStatusNoBuildTest (those tests must import mcp_vault_server, created in 002). This item's own acceptance is therefore STRUCTURAL ONLY (py_compile + import hygiene + the existing suite staying green) — do not treat that as full behavioral coverage; item 002 closes it.",
       "estimatedIterations": 1,
@@ -46,7 +46,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Spec 00 has the exact code for every symbol. The test file is born here with shared fixtures so later items only ADD their own test classes. RecallWithMetaParityTest and IndexStatusNoBuildTest verify item 001's seams against a real temp vault (MCPVaultTestCase subclasses test_memory.VaultTestCase). assert_descriptors_pinned() itself is added in item 003 (spec 04 §2) — do not call it here. OQ-T3: the mcp SDK version/import path must be confirmed when requirements-mcp.txt is first resolved; keep all SDK touch-points behind the MCP_AVAILABLE seam so py_compile works with the SDK absent. SCOPE: this is the heaviest item in the backlog (4 files; ~8 module subsystems + the full test scaffold). It stays a single iteration because spec 00/05 give verbatim bodies (mechanical transcription, not design). If an iteration stalls here, the natural split point is 002a (production module + lock + requirements) then 002b (test scaffold: sys.path shim, shared fixtures, the four foundation test classes) with 002b dependsOn 002a.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -72,7 +74,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "Spec 04 gives full function bodies. The floor is enforced structurally (scope + path containment) because RecallResult has no sensitivity field (memory.py:377). requested - ALLOWED_SCOPE covers both exempt-folder and out-of-range rejection in one allow-list decision. Catching base IndexError_ already covers IndexUnavailableError. _error_result/_is_error_result/_error_code share one SDK-dependent shape (OQ-T3) — pin them together.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -98,7 +102,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003"],
+      "dependsOn": [
+        "003"
+      ],
       "notes": "Spec 02 has the full pipeline + data-flow summary (§10). Status string normalization happens downstream in _recall_with_meta via _normalize_status — the server must not normalize it (REQ-TOOL-05 parity). _audit hashes the query and is best-effort (catches OSError) — do not wrap it in extra try/except. The limit slice lives in the server layer because recall_with_meta has no limit param.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -123,7 +129,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003"],
+      "dependsOn": [
+        "003"
+      ],
       "notes": "Spec 03 §4 is the load-bearing contrast: vault_status uses index_status() (read-only) while vault_recall uses recall_with_meta() (auto-build). Depends on 003 only for isolated_handler/error model. Independent of item 004 at the symbol level (different handler, no call dependency; only shared dependency is 003) — but 004 and 005 co-edit the same two files (tools/mcp_vault_server.py and tools/test_mcp_vault_server.py), so they are NOT chained with a dependsOn edge (that would over-constrain) yet should be applied sequentially (004 then 005) to avoid concurrent edits to the shared files.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -147,7 +155,10 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["004", "005"],
+      "dependsOn": [
+        "004",
+        "005"
+      ],
       "notes": "Spec 01 §5/§6. serve() and the import seam are the only SDK touch-points. The startup gate (assert_descriptors_pinned first) plus the CI DescriptorPinTest together close the descriptor-drift gap. With the SDK installed, `python3 tools/mcp_vault_server.py` should start a stdio server opening no network listener — verifiable only in the protocol lane (item 007) / manually, since the SDK is absent from the test baseline.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -169,7 +180,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["006"],
+      "dependsOn": [
+        "006"
+      ],
       "notes": "Spec 05 §3.2. These prove the boundary end-to-end (SC-1/2/3) over real stdio framing, complementing the core lane. Full green of the Protocol* classes requires `pip install -r tools/requirements-mcp.txt` (out of band, not part of the default verify). The acceptance criteria are checkable in the SDK-absent baseline via the skipped-not-failed guarantee; the SDK-present pass is an operator step.",
       "estimatedIterations": 1,
       "specReferences": [

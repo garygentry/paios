@@ -959,6 +959,45 @@ def recall(
     return results
 
 
+def recall_with_meta(
+    query: "str | None",
+    *,
+    tag: "str | None" = None,
+    type: "str | None" = None,
+    status: "str | None" = None,
+    scope: tuple[str, ...] = INDEX_SCOPE_DEFAULT,
+    include_aged: bool = False,
+) -> tuple[list["RecallResult"], IndexStats, bool]:
+    """Public re-export of ``_recall_with_meta`` returning ``(results, stats, semantic_used)``.
+
+    A thin seam for mcp-vault-server (spec 01 §3.1): delegates straight to ``_recall_with_meta``
+    with NO added logic, so ``recall_with_meta(...)[0]`` is element-for-element identical to
+    ``recall(...)`` for the same args (both route through the same internal pipeline).
+    """
+    return _recall_with_meta(
+        query, tag=tag, type=type, status=status, scope=scope, include_aged=include_aged
+    )
+
+
+def index_status() -> "IndexStats | None":
+    """Read index status WITHOUT building, refreshing, or querying (spec 01 §3.2).
+
+    Returns ``None`` when the index DB does not exist; otherwise opens a NON-CREATING
+    read-only (``mode=ro``) connection and returns ``_read_stats``. MUST NOT call
+    ``_open_index`` / ``_open_index_or_rebuild`` / ``_refresh_index`` — those create the DB
+    file / apply schema, which is a write side effect.
+    """
+    db_path = _index_path()
+    if not db_path.exists():
+        return None
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        conn.row_factory = sqlite3.Row
+        return _read_stats(conn, INDEX_SCOPE_DEFAULT)
+    finally:
+        conn.close()
+
+
 def _semantic_search(
     conn: sqlite3.Connection,
     q: RecallQuery,

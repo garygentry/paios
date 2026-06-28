@@ -111,8 +111,11 @@ taxonomy. The "trusted/no-retention provider" property for the `sensitive` tier
 
 ### 3.5 Egress gate / enforcement floor (REQ-GATE-01..05, REQ-SEC-01)
 
-The gate is a single function applied to the candidate set **after** dimension filtering and
-**before** a decision is returned. It is the defense-in-depth choke point and **fails closed**:
+The gate is a single function applied **unconditionally** to the resolved candidate set **after**
+dimension filtering (including any `by_task_type` override, §4.2) and **before** a decision is
+returned. No policy table entry — `defaults` or per-task-type — can bypass it: the table only
+*proposes* candidates; the gate is always the last word. It is the defense-in-depth choke point
+and **fails closed**:
 
 | Tier | Gate behavior |
 |------|---------------|
@@ -170,7 +173,7 @@ Two assertions: (1) **structural** — `route()` performs **no network I/O** and
 provider SDK on the decision path (hard, testable floor); (2) **loose wall-clock** — a single
 `route()` call completes well under **5 ms** excluding the best-effort audit append, asserted via
 a bulk loop to avoid flaky tight per-call bounds. The audit append is best-effort and off the
-critical decision (it cannot block routing and its failure is swallowed — §3.11).
+critical decision (it cannot block routing and its failure is handled per §4.4).
 
 ### 3.11 Error handling (REQ-ERR-01, REQ-CFG-02)
 
@@ -178,16 +181,26 @@ Exception hierarchy mirroring `mcp_vault_server.py` (stable `.code` attrs):
 
 ```python
 class RoutingError(Exception):           code = "ROUTING_ERROR"
-class RouteInputError(RoutingError):     code = "ROUTE_INPUT_INVALID"   # malformed task/tier (REQ-ERR-01)
+class RouteInputError(RoutingError):     code = "ROUTE_INPUT_INVALID"   # malformed call shape (REQ-ERR-01)
 class PolicyConfigError(RoutingError):   code = "POLICY_CONFIG_INVALID" # setup-time (REQ-CFG-02)
 ```
 
-Malformed input (missing/unknown task type, missing tier, out-of-enum task type) raises
-`RouteInputError` — a structured error, never a best-guess route. Note: a **missing/unknown
-tier** that reaches the gate (vs. a programming-type error) is handled by REQ-GATE-05 as a
-local-only/refuse decision + audit record, not an exception — the distinction is "malformed
-call shape" (raise) vs. "uncertain tier" (fail closed + record). Audit-write failure is
-best-effort: caught and warned to stderr, never propagated (matches `_audit`).
+**The malformed-call-shape vs. tier-value boundary is a hard predicate (resolves V-001):**
+
+- **`RouteInputError` is raised only for a structurally malformed call** — `task` is not a
+  `RouteTask`, or `task_type` is absent / not a member of the `TaskType` enum. This is a
+  programming/contract error: no decision is produced and no record is written (there is nothing
+  coherent to record). (REQ-ERR-01.)
+- **Any tier-value problem fails closed with an audit record, never raised** — `tier is None`,
+  `tier` of the wrong type, or an out-of-enum tier value is treated by REQ-GATE-05 as the
+  **most-restrictive** tier (local-only / refuse) and **always produces exactly one audit
+  record**. This is the only resolution consistent with SC-10 ("a call with a missing/unknown
+  sensitivity tier returns a local-only or refusal decision … **and records it**") and with
+  REQ-OBS-01 audit-completeness: if a missing tier raised, SC-10's required record would never be
+  written.
+
+In short: a broken *call* raises; an uncertain *tier* fails closed and records. Audit-write
+failure is handled per §4.4 below (not the recall-style best-effort swallow).
 
 ## 4. Data Model
 
@@ -239,6 +252,12 @@ to identity, not the decision).
 - `enabled` — policy-declared availability (no network probe).
 - `by_task_type` overrides `defaults` per task type (volatile tuning lives here, C-7).
 
+**Gate universality (REQ-GATE-01, REQ-SEC-01):** `by_task_type` and `defaults` only *propose*
+candidates; the egress gate (§3.5) is applied unconditionally to the resolved candidate set, so no
+policy table entry — default or per-task-type — can route `secret` to a hosted model or bypass the
+`sensitive` approval gate. A `by_task_type` entry that names a hosted model for `secret`-tier work
+is overridden by the gate (and surfaced by config validation, §3.6, REQ-CFG-02), never honored.
+
 ### 4.3 `RouteAuditRecord` (in `model_routing.py`, REQ-AUDIT-02/04)
 
 ```python
@@ -257,10 +276,48 @@ class RouteAuditRecord:
     corr_id: str = ""
 ```
 
-**REQ-AUDIT-04 (no secret content):** the record carries only routing **metadata** — never raw
-task content / payload. `dimensions` is restricted to non-content values (budgets, tool-access
-flag, eval-history snapshot). For `secret`-tier calls the record contains no context material
-whatsoever (verified by SC-13 test).
+**REQ-AUDIT-04 (no secret content) — `dimensions` is a fixed scalar allow-list (resolves V-004):**
+the record carries only routing **metadata** — never raw task content / payload. The `dimensions`
+field (on both `RoutingDecision` and `RouteAuditRecord`) MUST be built by projecting the
+`RouteTask` onto a **fixed allow-list of scalar keys**, never by copying the caller-supplied
+`eval_history` dict verbatim:
+
+```
+dimensions = {
+    "context_budget":     task.context_budget,      # int | None
+    "cost_budget":        task.cost_budget,          # float | None
+    "latency_budget_ms":  task.latency_budget_ms,    # int | None
+    "requires_tools":     sorted(task.requires_tools),  # list[str] of capability tokens
+    "eval_score":         <bounded scalar from eval_history, e.g. a float/id>,  # never the raw dict
+}
+```
+
+Because `eval_history` is a free-form caller dict (§3.2), it is an unbounded content surface; the
+router MUST extract only a bounded scalar summary from it and MUST NOT persist the raw dict. This
+projection applies to **all tiers** and is **mandatory for `secret`** — for a `secret`-tier call
+the record contains no context material whatsoever (verified by SC-13 test). This promotes the
+former TQ-2 from a deferred question to a **stated v1 constraint**, since it guards the P0
+REQ-AUDIT-04 floor.
+
+### 4.4 Audit completeness — failure mode (REQ-OBS-01, REQ-AUDIT-01; resolves V-002/V-003)
+
+REQ-OBS-01 makes audit completeness a **hard property**: no `route()` call — including refusals
+(REQ-GATE-02/FALL-02) and approval-required outcomes (REQ-GATE-03) — may complete without exactly
+one corresponding record (REQ-AUDIT-01, "no silent routing"; SC-5). This is satisfied structurally
+by the single-`outcome`-dataclass design (§4.1): every return path constructs one
+`RouteAuditRecord` and calls `_audit_route` before returning.
+
+**On audit-write failure (`OSError` appending to `audit.log`)** the write is **best-effort**:
+caught, warned to stderr, and `route()` still returns its `RoutingDecision`. This relaxation of
+the "hard property" is **justified by decide-only semantics (C-3)**: at decision time `route()`
+has performed **no egress** — it has only selected a model. A lost audit *line* therefore never
+corresponds to an unaudited *egress* (the property REQ-OBS-01 ultimately protects); the actual
+hosted call, and its own auditing, happen later in the caller. The completeness guarantee that
+matters — *the decision logic always emits a record on every path* — holds unconditionally; only
+the durable persistence of that record is best-effort, exactly as the sibling `_audit`
+(`tools/memory.py:1608`) treats it. (REQ-OBS-01's "hard property" wording is read as "the code
+path always produces a record," not "the filesystem write can never fail"; if the PRD intends the
+stricter reading, that is a PRD-level change, noted in §10.)
 
 ## 5. API Design
 
@@ -291,8 +348,9 @@ returns a `RoutingDecision` **and** writes exactly one audit record (REQ-AUDIT-0
   `memory.py`'s rotation helper, so the `AUDIT_MAX_BYTES`/`AUDIT_KEEP_LINES` policy
   (`tools/memory.py:143-144`) stays single-sourced — one bounded file, one rotation policy.
 - **Data flow:** `route()` builds a `RouteAuditRecord` from the `RoutingDecision` and calls
-  `_audit_route(rec)`. Best-effort: an `OSError` is caught and warned to stderr, never propagated
-  (mirrors the existing `_audit` contract, `tools/memory.py:1608`).
+  `_audit_route(rec)`. Best-effort *persistence*: an `OSError` is caught and warned to stderr,
+  never propagated (mirrors `tools/memory.py:1608`); the record is still *produced* on every path
+  (the completeness guarantee — see §4.4 for the REQ-OBS-01 reconciliation).
 - **Pattern followed:** `_audit_path`/`_rotate_audit` are single-underscore names already imported
   across modules (`mcp_vault_server.py` imports `memory.py` privates) — a sanctioned cross-module
   seam. The routing writer appends to the existing `op`-discriminated JSONL rather than forking a
@@ -325,10 +383,13 @@ Harnesses and the MCP layer import `route` + `RoutingDecision` as an on-host lib
 
 ### 6.4 Conflict scan
 
-No in-progress feature writes the routing or audit surface. **No source file is modified by this
-feature** — `model_routing.py` is new, and both `memory.py` and `mcp_vault_server.py` are
-import-only (read) dependencies. The only shared *runtime* artifact is the `audit.log` file,
-which model-routing appends to via `memory.py`'s rotation helper.
+No in-progress feature writes the routing or audit surface. **No existing source/runtime module is
+modified by this feature** — `model_routing.py` is new, and both `memory.py` and
+`mcp_vault_server.py` are import-only (read) dependencies. The only edits to existing tracked files
+are: (1) the additive `forge.config.json` `typeCheckCommand` extension (§2), appending
+`tools/model_routing.py tools/test_model_routing.py`; and (2) the appended `op:"route"` line to the
+shared `audit.log` *runtime* artifact (via `memory.py`'s rotation helper). Both are additive and
+non-breaking.
 
 > **WARNING (verify at specs/impl time):** confirm `_rotate_audit` and `_audit_path` remain
 > importable from `memory.py` (private-but-imported precedent: `mcp_vault_server.py`). Confirm an
@@ -340,13 +401,12 @@ which model-routing appends to via `memory.py`'s rotation helper.
 
 | Condition | Handling | Req |
 |-----------|----------|-----|
-| Out-of-enum / missing task type | raise `RouteInputError` | REQ-ERR-01 |
-| Missing/unknown tier (call-shape error) | raise `RouteInputError` | REQ-ERR-01 |
-| Uncertain tier reaching the gate | fail closed: local-only/refuse + audit | REQ-GATE-05 |
+| Structurally malformed call (`task` not a `RouteTask`, or out-of-enum / missing task type) | raise `RouteInputError` (no record) | REQ-ERR-01 |
+| Missing/unknown/ill-typed **tier** value (`None`, wrong type, out-of-enum) | fail closed: most-restrictive local-only/refuse **+ audit record** | REQ-GATE-05, SC-10, REQ-OBS-01 |
 | Malformed/inconsistent policy config | raise `PolicyConfigError` (setup) | REQ-CFG-02 |
 | `secret` + no eligible local | `RoutingDecision(outcome=refused)` + audit | REQ-GATE-02 |
 | Fallback exhausted within boundary | `RoutingDecision(outcome=refused)` + audit | REQ-FALL-02 |
-| Audit write `OSError` | caught, warned to stderr, not propagated | REQ-AUDIT (best-effort) |
+| Audit write `OSError` | caught, warned to stderr, not propagated (best-effort persistence; record always *produced* on every path) | REQ-OBS-01, REQ-AUDIT-01 (§4.4) |
 
 ## 8. Testing Approach
 
@@ -393,9 +453,11 @@ assertions read a fresh `audit.log`; `addCleanup` removes it.
 - **TQ-1 (specs stage):** Whether to hard-import `RECALL_TOOL_NAME` from `mcp_vault_server` or
   mirror it as a local constant guarded by a drift-test (§6.2). Trade-off: single source of truth
   vs. keeping the safety-floor module free of the MCP module's transitive SDK probe.
-- **TQ-2 (specs stage):** Exact `dimensions` dict key set persisted in the audit record — must be
-  enumerated and asserted content-free (REQ-AUDIT-04). The PRD field set (budget, tool-access,
-  eval-history snapshot) is the floor.
+- **TQ-2 (RESOLVED at tech-spec, see §4.3):** The audit `dimensions` field is a fixed scalar
+  allow-list (`context_budget`, `cost_budget`, `latency_budget_ms`, `requires_tools`, plus a
+  bounded `eval_score` summary), never the raw `eval_history` dict — applied for all tiers,
+  mandatory for `secret` (REQ-AUDIT-04). Specs stage only needs to fix the exact `eval_score`
+  derivation, not whether the field set is bounded.
 - **TQ-3 (specs stage):** Whether `_audit_route` (in `model_routing.py`) serializes via
   `dataclasses.asdict` or an explicit field map (the existing `memory.py` `_audit` uses an
   explicit payload dict) — consistency-with-precedent vs. brevity.

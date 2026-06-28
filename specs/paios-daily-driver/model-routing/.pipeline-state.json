@@ -32,6 +32,13 @@
       "commit": "6dbb9f3",
       "basedOnVersions": { "forge-1-prd": 2 },
       "artifacts": ["specs/paios-daily-driver/model-routing/tech-spec.md"]
+    },
+    "forge-verify-tech": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/model-routing/.verification/VERIFY-tech-2026-06-28.md",
+      "findingsCount": 6,
+      "verifiedAt": "2026-06-28T00:00:00Z",
+      "fixedAt": "2026-06-28T00:00:00Z"
     }
   }
 }

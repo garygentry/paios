@@ -34,3 +34,15 @@
   The spec 05 §3.1 sketch's `_tampered` body calling `mvs.build_recall_descriptor()` after
   reassignment would infinitely recurse — capture `_orig_builder` first.
 - Verification: 148 tests green; py_compile clean (SDK absent).
+
+## Item 004 — vault_recall handler pipeline
+
+- Added `_validate_recall_input` + `handle_recall` to `mcp_vault_server.py` after
+  `isolated_handler`. Order: validate → validate_scope → recall_with_meta (try/except
+  mapping IndexUnavailableError/IndexError_ → ToolUnavailableError) → slice → degraded →
+  filter_hits_to_scope → envelope → `_audit("mcp-recall", query, len(served), scope_tuple)`.
+- `_fake_hit` uses repo-relative paths (`notes/n.md`, not `knowledge/notes/...`) — the
+  path re-check splits on the FIRST segment and matches INDEX_SCOPE_DEFAULT (inbox/notes/
+  archive). Spec 05's verbatim `knowledge/notes/...` would be dropped by filter_hits_to_scope.
+  Used bare `notes/...` so count assertions hold.
+- 165 tests green; py_compile clean (SDK absent).

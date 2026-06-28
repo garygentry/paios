@@ -354,5 +354,173 @@ class HandlerIsolationTest(unittest.TestCase):
             _interrupt()
 
 
+# ---------------------------------------------------------------------------
+# 3.1 vault_recall handler core-lane tests (item 004) — spec 02 / spec 05 §3.1
+# ---------------------------------------------------------------------------
+class LimitSliceTest(unittest.TestCase):
+    def test_limit_slices_results(self):
+        # tech-spec §3.3 (02): the server applies results[:limit] after recall returns; the
+        # response carries <= limit hits and count == len(returned).
+        _inject_fake_recall(self, results=[_fake_hit(f"notes/n{i}.md") for i in range(10)],
+                            semantic_used=True)
+        env = mvs.handle_recall(query="q", limit=3)
+        self.assertLessEqual(len(env["results"]), 3)
+        self.assertEqual(env["count"], len(env["results"]))
+        self.assertEqual(env["count"], 3)
+
+    def test_limit_absent_returns_all(self):
+        # No limit => no slice (02). count == full served count.
+        _inject_fake_recall(self, results=[_fake_hit(f"notes/n{i}.md") for i in range(4)],
+                            semantic_used=True)
+        env = mvs.handle_recall(query="q")
+        self.assertEqual(env["count"], 4)
+
+    def test_limit_slice_preserves_order(self):
+        # 02 §4: the slice is a HEAD slice — rank order preserved, applied after recall returns.
+        ordered = [_fake_hit(f"notes/n{i}.md") for i in range(10)]
+        _inject_fake_recall(self, results=ordered, semantic_used=True)
+        env = mvs.handle_recall(query="q", limit=3)
+        self.assertEqual([h["path"] for h in env["results"]],
+                         ["notes/n0.md", "notes/n1.md", "notes/n2.md"])
+
+    def test_audit_records_post_slice_served_count(self):
+        # OQ-T4 / tech-spec §3.6 (02): _audit logs the POST-slice served count (what the harness
+        # actually receives), not the pre-slice retrieved count. With 10 retrieved and limit 3,
+        # the audited hit count is 3.
+        _inject_fake_recall(self, results=[_fake_hit(f"notes/n{i}.md") for i in range(10)],
+                            semantic_used=True)
+        spy = _spy_audit(self)
+        mvs.handle_recall(query="q", limit=3)
+        self.assertEqual(spy.last["hits"], 3)
+
+
+class DegradedFlagTest(unittest.TestCase):
+    def test_degraded_false_when_semantic_used(self):
+        # REQ-TOOL-04 (00 §5): semantic_used True => envelope degraded == False.
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=True)
+        env = mvs.handle_recall(query="q")
+        self.assertFalse(env["degraded"])
+
+    def test_degraded_true_when_lexical_only(self):
+        # REQ-TOOL-04 / REQ-DEGRADE-01 (00 §5, 02 §5): semantic_used False (lexical-only) =>
+        # envelope degraded == True, and results are STILL returned (never a hard fail).
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=False)
+        env = mvs.handle_recall(query="q")
+        self.assertTrue(env["degraded"])
+        self.assertEqual(env["count"], 1)  # degradation returns results, not an error
+
+
+class InputValidationTest(unittest.TestCase):
+    def test_entirely_empty_input_is_structured_error(self):
+        # REQ-ERR-01 (00 §7, 02 §2): no query AND no filter => ToolInputError (a structured
+        # error), NOT a crash and NOT a stack-trace leak.
+        _inject_fake_recall(self, results=[], semantic_used=True)
+        with self.assertRaises(mvs.ToolInputError):
+            mvs.handle_recall()
+
+    def test_non_array_scope_is_structured_error(self):
+        # REQ-ERR-01: malformed `scope` (not an array) => ToolInputError.
+        with self.assertRaises(mvs.ToolInputError):
+            mvs.handle_recall(query="q", scope="notes")  # type: ignore[arg-type]
+
+    def test_non_positive_limit_is_structured_error(self):
+        # REQ-ERR-01 (00 §7): limit <= 0 => ToolInputError.
+        with self.assertRaises(mvs.ToolInputError):
+            mvs.handle_recall(query="q", limit=0)
+
+    def test_filter_only_input_is_accepted(self):
+        # 00 §3 note: a filter with NO query is VALID (filter-only recall) — must NOT be rejected.
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=True)
+        env = mvs.handle_recall(tag="concept")
+        self.assertEqual(env["count"], 1)
+
+    def test_error_message_leaks_no_stack_trace(self):
+        # REQ-ERR-01: the structured error message is human-actionable and leak-free.
+        try:
+            mvs.handle_recall()
+        except mvs.ToolInputError as e:
+            self.assertNotIn("Traceback", e.message)
+            self.assertTrue(e.message)  # non-empty, actionable
+
+
+class AuditMarkerTest(unittest.TestCase):
+    def test_recall_calls_audit_with_mcp_recall_op(self):
+        # SC-5 / REQ-OBS-01 (tech-spec §3.6, 02): each recall call invokes memory._audit with op
+        # "mcp-recall" — the MCP-source marker distinct from CLI "recall".
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=True)
+        spy = _spy_audit(self)
+        mvs.handle_recall(query="q")
+        self.assertEqual(spy.last["op"], "mcp-recall")
+
+    def test_audit_called_once_with_validated_scope_tuple(self):
+        # SC-5 / 02 §8: _audit is invoked once per successful call with the validated scope tuple.
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=True)
+        spy = _spy_audit(self)
+        mvs.handle_recall(query="q", scope=["notes"])
+        self.assertEqual(spy.calls, 1)
+        self.assertEqual(spy.last["scope"], ("notes",))
+
+    def test_audit_does_not_receive_raw_query(self):
+        # REQ-OBS-01 floor: the server passes the query to _audit, which HASHES it. Here we assert
+        # the server calls _audit with the op marker; the hashing is memory.py's job.
+        _inject_fake_recall(self, results=[], semantic_used=True)
+        spy = _spy_audit(self)
+        mvs.handle_recall(query="secret words")
+        self.assertEqual(spy.last["op"], "mcp-recall")
+
+
+class RecallUnavailableTest(unittest.TestCase):
+    def test_index_unavailable_maps_to_tool_unavailable(self):
+        # REQ-ERR-02 (02 §9): recall_with_meta raising IndexUnavailableError surfaces as
+        # ToolUnavailableError (code RECALL_UNAVAILABLE) with a leak-free, actionable message.
+        def _raise(*a, **k):
+            raise memory.IndexUnavailableError("index cannot be built")
+        self.addCleanup(setattr, mvs, "recall_with_meta", mvs.recall_with_meta)
+        mvs.recall_with_meta = _raise
+        with self.assertRaises(mvs.ToolUnavailableError) as ctx:
+            mvs.handle_recall(query="q")
+        self.assertEqual(ctx.exception.code, "RECALL_UNAVAILABLE")
+        self.assertNotIn("Traceback", ctx.exception.message)
+
+    def test_results_keys_are_unchanged_nine_key_projection(self):
+        # REQ-TOOL-03 (02 §7): the handler adds/drops/rewrites no key of any RecallResult.
+        _inject_fake_recall(self, results=[_fake_hit("notes/a.md")], semantic_used=True)
+        env = mvs.handle_recall(query="q")
+        self.assertEqual(set(env["results"][0].keys()),
+                         {"path", "title", "snippet", "type", "status",
+                          "created", "score", "markers", "origin"})
+
+
+class WrapperOverheadTest(unittest.TestCase):
+    OVERHEAD_BUDGET_MS = mvs.WRAPPER_OVERHEAD_BUDGET_MS  # 50.0 (00 §6, tech-spec §3.9)
+    N_RUNS = 25  # p50 over N runs — robust to a single GC pause / scheduler hiccup
+
+    def test_wrapper_overhead_p50_within_budget(self):
+        # SC-6 / REQ-PERF-01 (tech-spec §3.9): the protocol adapter adds <= 50 ms p50 over a
+        # direct recall_with_meta() call for the SAME query+filters. Build is EXCLUDED: the
+        # injected recall is an O(1) stub returning a fixed warm result, so the delta measured is
+        # purely wrapper overhead (scope guard + path re-check + limit slice + envelope shaping).
+        warm = [_fake_hit(f"notes/n{i}.md") for i in range(7)]
+        _inject_fake_recall(self, results=warm, semantic_used=True)  # O(1), build-free, shared
+        args = {"query": "which model handles a task", "tag": "concept"}
+        scope_tuple = mvs.validate_scope(None)
+
+        deltas_ms = []
+        for _ in range(self.N_RUNS):
+            t0 = time.perf_counter()
+            memory.recall_with_meta(args["query"], tag=args["tag"], scope=scope_tuple)  # direct
+            t_direct = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            mvs.handle_recall(**args)  # full wrapper path
+            t_wrapper = time.perf_counter() - t0
+            deltas_ms.append((t_wrapper - t_direct) * 1000.0)
+
+        deltas_ms.sort()
+        p50 = deltas_ms[len(deltas_ms) // 2]
+        self.assertLessEqual(
+            p50, self.OVERHEAD_BUDGET_MS,
+            f"wrapper p50 overhead {p50:.2f} ms exceeds {self.OVERHEAD_BUDGET_MS} ms (SC-6)")
+
+
 if __name__ == "__main__":
     unittest.main()

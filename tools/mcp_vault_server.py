@@ -351,3 +351,104 @@ def isolated_handler(fn):
                 "an internal server error occurred handling the tool call",
             )
     return wrapper
+
+
+# ---------------------------------------------------------------------------
+# vault_recall handler pipeline (spec 02) — validate → scope-guard → recall →
+# slice → degraded flag → path re-check → envelope → audit. No retrieval logic.
+# ---------------------------------------------------------------------------
+def _validate_recall_input(
+    *,
+    query: "str | None",
+    tag: "str | None",
+    type: "str | None",
+    status: "str | None",
+    scope: "list[str] | None",
+    limit: "int | None",
+) -> RecallToolInput:
+    """Normalize + validate the raw tool arguments into a RecallToolInput (02 §2.1).
+
+    `query` is normalized via .strip(); an empty/whitespace-only string is treated as ABSENT.
+    At least one of {query, tag, type, status} must be present after normalization, else
+    ToolInputError. `scope`, if present, must be a list[str] (values validated by the scope
+    guard, not here); `limit`, if present, must be a positive int. The status string is passed
+    through verbatim — normalization happens downstream in _recall_with_meta (REQ-TOOL-05).
+    Messages are actionable and leak-free (00 §7).
+    """
+    q = query.strip() if isinstance(query, str) else None
+    q = q or None  # whitespace-only ⇒ None
+    has_filter = any(v for v in (tag, type, status))
+    if q is None and not has_filter:
+        raise ToolInputError(
+            "provide a query or at least one filter (tag/type/status)"
+        )
+    if scope is not None and not (
+        isinstance(scope, list) and all(isinstance(s, str) for s in scope)
+    ):
+        raise ToolInputError("scope must be an array of strings")
+    if limit is not None and (not isinstance(limit, int) or limit <= 0):
+        raise ToolInputError("limit must be a positive integer")
+    out: RecallToolInput = {}
+    if q is not None:
+        out["query"] = q
+    if tag:
+        out["tag"] = tag
+    if type:
+        out["type"] = type
+    if status:
+        out["status"] = status
+    if scope is not None:
+        out["scope"] = scope
+    if limit is not None:
+        out["limit"] = limit
+    return out
+
+
+def handle_recall(
+    *,
+    query: "str | None" = None,
+    tag: "str | None" = None,
+    type: "str | None" = None,
+    status: "str | None" = None,
+    scope: "list[str] | None" = None,
+    limit: "int | None" = None,
+) -> RecallEnvelope:
+    """Run the `vault_recall` tool: validate → scope-guard → recall → slice → re-check →
+    envelope → audit (spec 02 §2–§8). Returns the RecallEnvelope (00 §5).
+
+    Registered with FastMCP wrapped by isolated_handler (04 §7), so it raises the typed
+    errors of 00 §7 freely and does NOT catch-all itself (REQ-MCP-03).
+
+    Raises:
+        ToolInputError: entirely empty input or a malformed field (REQ-ERR-01).
+        ScopeRejectedError: `scope` names an exempt/out-of-range folder (04 §3).
+        ToolUnavailableError: the recall layer cannot build the index (REQ-ERR-02).
+    """
+    parsed = _validate_recall_input(
+        query=query, tag=tag, type=type, status=status, scope=scope, limit=limit
+    )
+    scope_tuple = validate_scope(parsed.get("scope"))   # 04 §3 — may raise ScopeRejectedError
+    try:
+        results, _stats, semantic_used = recall_with_meta(
+            parsed.get("query"),
+            tag=parsed.get("tag"),
+            type=parsed.get("type"),
+            status=parsed.get("status"),
+            scope=scope_tuple,           # the validated tuple — never the raw list
+        )
+    except (IndexUnavailableError, IndexError_) as exc:   # index cannot be built/opened
+        raise ToolUnavailableError(
+            "vault index is unavailable and could not be built; "
+            "run `python3 tools/memory.py index` and retry"
+        ) from exc
+    limit = parsed.get("limit")
+    served = results[:limit] if limit else results        # §4 head slice, order preserved
+    degraded = not semantic_used                          # §5 — REQ-TOOL-04
+    served = filter_hits_to_scope(served, scope_tuple)    # §6 defense-in-depth path re-check
+    envelope: RecallEnvelope = {
+        "results": served,
+        "degraded": degraded,
+        "count": len(served),
+    }
+    _audit("mcp-recall", parsed.get("query"), len(served), scope_tuple)  # §8 best-effort
+    return envelope

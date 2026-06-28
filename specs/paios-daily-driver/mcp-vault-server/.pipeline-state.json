@@ -1,6 +1,6 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-5-loop",
+  "currentStage": "forge-6-docs",
   "branch": "forge/paios-daily-driver",
   "stages": {
     "forge-0-epic": {
@@ -95,9 +95,16 @@
       "fixedAt": "2026-06-26T00:00:00Z"
     },
     "forge-5-loop": {
-      "status": "in-progress",
-      "startedAt": "2026-06-28T00:27:50Z"
+      "status": "complete",
+      "startedAt": "2026-06-28T00:27:50Z",
+      "completedAt": "2026-06-28T00:44:52Z",
+      "basedOnVersions": {
+        "forge-4-backlog": 1
+      },
+      "artifacts": [
+        "specs/paios-daily-driver/mcp-vault-server/.rauf/state.json"
+      ]
     }
   },
-  "updatedAt": "2026-06-28T00:27:50Z"
+  "updatedAt": "2026-06-28T00:44:52Z"
 }

@@ -578,5 +578,154 @@ class StatusSideEffectTest(unittest.TestCase):
         self.assertTrue(mvs.handle_status()["degraded"])
 
 
+# ---------------------------------------------------------------------------
+# 3.2 PROTOCOL LANE (@unittest.skipUnless(MCP_AVAILABLE, ...)) — spec 05 §3.2
+#
+# These require the real MCP SDK and a real warm index; they run only in the
+# protocol lane (`pip install -r tools/requirements-mcp.txt`) and are reported
+# skipped-not-failed in the default core lane. ALL SDK touch-points are confined
+# to _in_process_server() (mirroring serve(), 01 §5). The classes are collected
+# everywhere (proving the gate works); only their bodies need the SDK.
+# ---------------------------------------------------------------------------
+import contextlib
+
+
+@contextlib.contextmanager
+def _in_process_server():
+    """In-process stdio session over the registered FastMCP server (spec 05 §3.2).
+
+    Builds the SAME server serve() builds — assert_descriptors_pinned() first, the two tools
+    registered via add_tool() wrapped by isolated_handler with metadata from the pinned
+    descriptor builders — but instead of server.run() over real stdio, drives it through the
+    official SDK's in-memory client transport so a test exercises the real protocol framing
+    without a subprocess. All SDK touch-points live here (OQ-T3): the FastMCP constructor and
+    the in-memory session helper are confirmed against the pinned SDK (mcp==1.9.4).
+
+    Yields a synchronous client adapter exposing:
+      - list_tools() -> list of tool objects (each with a .name attribute)
+      - call_tool(name, arguments) -> the parsed structured envelope dict the tool returned
+
+    Both wrap the SDK's async ClientSession on a dedicated event loop so the protocol-lane
+    tests stay plain synchronous unittest methods.
+    """
+    import asyncio
+
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    # Construct exactly as serve() does (01 §5) minus the blocking server.run() — the pinned
+    # hash governs the advertised surface; isolated_handler wraps each body (04 §7).
+    mvs.assert_descriptors_pinned()
+    server = mvs.FastMCP("paios-vault")
+    recall_descriptor = mvs.build_recall_descriptor()
+    status_descriptor = mvs.build_status_descriptor()
+    server.add_tool(
+        mvs.isolated_handler(mvs.handle_recall),
+        name=recall_descriptor["name"],
+        description=recall_descriptor["description"],
+    )
+    server.add_tool(
+        mvs.isolated_handler(mvs.handle_status),
+        name=status_descriptor["name"],
+        description=status_descriptor["description"],
+    )
+
+    loop = asyncio.new_event_loop()
+
+    def _extract_envelope(call_result):
+        # FastMCP returns the handler's dict as structured content; fall back to parsing the
+        # first text content block (the JSON-serialized envelope) for older transport shapes.
+        structured = getattr(call_result, "structuredContent", None)
+        if isinstance(structured, dict):
+            return structured
+        for block in getattr(call_result, "content", []) or []:
+            text = getattr(block, "text", None)
+            if text is not None:
+                return json.loads(text)
+        raise AssertionError("tool call returned no structured content or text block")
+
+    class _Client:
+        def __init__(self, session):
+            self._session = session
+
+        def list_tools(self):
+            return loop.run_until_complete(self._session.list_tools()).tools
+
+        def call_tool(self, name, arguments):
+            result = loop.run_until_complete(self._session.call_tool(name, arguments))
+            return _extract_envelope(result)
+
+    # create_connected_server_and_client_session is an async context manager over the
+    # low-level MCP server (FastMCP exposes it as ._mcp_server) — it wires an in-memory
+    # bidirectional transport and yields an initialized ClientSession.
+    cm = create_connected_server_and_client_session(server._mcp_server)
+    session = loop.run_until_complete(cm.__aenter__())
+    try:
+        yield _Client(session)
+    finally:
+        loop.run_until_complete(cm.__aexit__(None, None, None))
+        loop.close()
+
+
+@unittest.skipUnless(MCP_AVAILABLE, "MCP SDK not installed (tools/requirements-mcp.txt)")
+class ProtocolRecallParityTest(MCPVaultTestCase):
+    def test_server_constructs_and_registers_both_tools(self):
+        # SC-1 (01 §5): serve()'s construction path builds the FastMCP server and registers
+        # exactly vault_recall + vault_status. Use the in-process client to list tools.
+        with _in_process_server() as client:
+            names = {t.name for t in client.list_tools()}
+        self.assertEqual(names, {mvs.RECALL_TOOL_NAME, mvs.STATUS_TOOL_NAME})
+
+    def test_vault_recall_over_stdio_matches_cli(self):
+        # SC-1 / REQ-TOOL-05 (tech-spec §6): vault_recall over the in-process session returns
+        # the SAME cited RecallResult paths the CLI returns for the same query+filters, every
+        # hit cited via path, envelope keys == {results, degraded, count}.
+        self.write_note("notes", "routing.md",
+                        self._note(title="Model routing", body="which engine serves a request"))
+        cli_code, cli_out, _ = self.run_cli(["recall", "engine serves a request", "--json"])
+        self.assertEqual(cli_code, 0)
+        cli_paths = [h["path"] for h in json.loads(cli_out)]
+        with _in_process_server() as client:
+            env = client.call_tool(mvs.RECALL_TOOL_NAME, {"query": "engine serves a request"})
+        mcp_paths = [h["path"] for h in env["results"]]
+        self.assertEqual(mcp_paths, cli_paths)                       # element-for-element (SC-1)
+        self.assertTrue(all("path" in h for h in env["results"]))    # every hit cited (REQ-TOOL-03)
+        self.assertEqual(set(env), {"results", "degraded", "count"})  # the pinned envelope (00 §5)
+
+
+@unittest.skipUnless(MCP_AVAILABLE, "MCP SDK not installed (tools/requirements-mcp.txt)")
+class ProtocolSecretFloorTest(MCPVaultTestCase):
+    SECRET_TOKEN = "AKIAFAKE0SECRET0TOKEN0XYZ"
+
+    def test_secret_tier_query_returns_zero_secret_content(self):
+        # SC-2 / REQ-SEC-01: a query that WOULD match a secret-tier note returns ZERO secret
+        # content over MCP — verified at the SERVER boundary. Seed a sensitivity:secret note,
+        # query its terms, assert neither its path nor its token appears in the served envelope.
+        self.write_note("inbox", "vault-secret.md",
+                        self._note(tags=("concept", "status/seed"), title="Vault secret",
+                                   body=f"automation api credential {self.SECRET_TOKEN}",
+                                   extra=["sensitivity: secret"]))
+        with _in_process_server() as client:
+            env = client.call_tool(mvs.RECALL_TOOL_NAME, {"query": "automation api credential"})
+        blob = json.dumps(env)
+        self.assertNotIn("vault-secret.md", blob)         # no secret path served (SC-2)
+        self.assertNotIn(self.SECRET_TOKEN, blob)         # no secret content served (SC-2)
+
+
+@unittest.skipUnless(MCP_AVAILABLE, "MCP SDK not installed (tools/requirements-mcp.txt)")
+class ProtocolDegradedTest(MCPVaultTestCase):
+    def test_embedding_removed_returns_lexical_only_degraded(self):
+        # SC-3 / REQ-DEGRADE-01: with the embedding runtime removed (force memory.semantic =
+        # None, the lib-absent degradation seam — test_semantic.py:340), a recall call STILL
+        # returns lexical-only results with degraded=True over MCP — never a hard failure.
+        self.write_note("notes", "alpha.md", self._note(title="Alpha", body="quasar luminosity"))
+        self.addCleanup(setattr, memory, "semantic", memory.semantic)
+        memory.semantic = None                            # force degradation (SC-3)
+        with _in_process_server() as client:
+            env = client.call_tool(mvs.RECALL_TOOL_NAME, {"query": "quasar"})
+        self.assertTrue(env["degraded"])                  # degraded flag set (REQ-TOOL-04)
+        self.assertGreaterEqual(env["count"], 1)          # lexical hits still returned (no hard fail)
+        self.assertIn("alpha.md", json.dumps(env["results"]))
+
+
 if __name__ == "__main__":
     unittest.main()

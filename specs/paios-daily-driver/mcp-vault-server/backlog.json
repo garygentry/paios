@@ -178,8 +178,8 @@
         "the Protocol* classes carry the @unittest.skipUnless(MCP_AVAILABLE, ...) decorator sourcing MCP_AVAILABLE from the module under test (not a re-probe)",
         "no core-lane test class or production module behavior is changed by this item"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-28T00:38:48.437Z",
       "dependsOn": [
         "006"
       ],

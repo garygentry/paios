@@ -69,3 +69,20 @@
   touch-points confined to serve() + the import seam (py_compile passes SDK-absent).
 - forge.config.json typeCheckCommand appended `tools/mcp_vault_server.py tools/test_mcp_vault_server.py`;
   testCommand unchanged. 171 tests green; py_compile clean.
+
+## Item 007 — SDK-gated protocol test lane
+
+- Added `_in_process_server()` (a `@contextlib.contextmanager`) plus `ProtocolRecallParityTest`,
+  `ProtocolSecretFloorTest`, `ProtocolDegradedTest` to `test_mcp_vault_server.py`. All SDK
+  touch-points confined to the helper: it rebuilds the server exactly as `serve()` does
+  (assert_descriptors_pinned → FastMCP → two add_tool wrapped by isolated_handler) but drives
+  it via `mcp.shared.memory.create_connected_server_and_client_session(server._mcp_server)`
+  instead of `server.run()`. A sync `_Client` adapter wraps the async ClientSession on a
+  dedicated event loop so the test methods stay plain synchronous unittest.
+- `_extract_envelope` reads `call_result.structuredContent` (FastMCP returns the handler dict
+  as structured content), falling back to JSON-parsing the first text content block.
+- Decorators source `MCP_AVAILABLE` from `mvs` (module under test), not a re-probe — gate ==
+  production gate. Core lane: 175 tests, OK (skipped=4 — the 3 Protocol classes' 4 methods).
+- These are NOT runnable in the SDK-absent baseline; full green is the operator step
+  `pip install -r tools/requirements-mcp.txt`. The in-process client API / FastMCP ctor are
+  the OQ-T3 verify-before-implement points to confirm against mcp==1.9.4 when the SDK lands.

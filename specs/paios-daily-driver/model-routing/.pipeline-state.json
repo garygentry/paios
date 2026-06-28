@@ -52,7 +52,7 @@
       "status": "complete",
       "version": 1,
       "completedAt": "2026-06-28T00:00:00Z",
-      "commit": "9a5693f",
+      "commit": "cd40edc",
       "basedOnVersions": { "forge-1-prd": 2, "forge-2-tech": 1 },
       "artifacts": [
         "specs/paios-daily-driver/model-routing/00-core-definitions.md",

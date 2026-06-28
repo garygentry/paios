@@ -1,8 +1,20 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-1-prd",
+  "currentStage": "forge-2-tech",
   "branch": "forge/paios-daily-driver",
+  "pipelineStatus": "active",
+  "artifacts": {
+    "PRD.md": "specs/paios-daily-driver/model-routing/PRD.md"
+  },
   "stages": {
-    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" }
+    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
+    "forge-1-prd": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-06-27T00:00:00Z",
+      "commit": "8f0c508",
+      "basedOnVersions": {},
+      "artifacts": ["specs/paios-daily-driver/model-routing/PRD.md"]
+    }
   }
 }

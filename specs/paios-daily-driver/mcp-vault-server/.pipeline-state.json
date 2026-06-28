@@ -85,7 +85,7 @@
         "forge-3-specs": 1
       },
       "itemCount": 7,
-      "note": "MCP SDK version/import path (OQ-T3) is unresolved — must be pinned in tools/requirements-mcp.txt at item 002 before implementing the FastMCP touch-points (items 002/006/007)."
+      "note": "MCP SDK version/import path (OQ-T3) is unresolved \u2014 must be pinned in tools/requirements-mcp.txt at item 002 before implementing the FastMCP touch-points (items 002/006/007)."
     },
     "forge-verify-backlog": {
       "status": "findings-applied",
@@ -93,7 +93,11 @@
       "findingsCount": 5,
       "verifiedAt": "2026-06-26T00:00:00Z",
       "fixedAt": "2026-06-26T00:00:00Z"
+    },
+    "forge-5-loop": {
+      "status": "in-progress",
+      "startedAt": "2026-06-28T00:27:50Z"
     }
   },
-  "updatedAt": "2026-06-26T00:00:00Z"
+  "updatedAt": "2026-06-28T00:27:50Z"
 }

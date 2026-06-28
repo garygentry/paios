@@ -522,5 +522,61 @@ class WrapperOverheadTest(unittest.TestCase):
             f"wrapper p50 overhead {p50:.2f} ms exceeds {self.OVERHEAD_BUDGET_MS} ms (SC-6)")
 
 
+# ---------------------------------------------------------------------------
+# 3.1 vault_status handler core-lane tests (item 005) — spec 03 / spec 05 §3.1
+# ---------------------------------------------------------------------------
+class StatusSideEffectTest(unittest.TestCase):
+    def test_status_invokes_index_status_never_recall(self):
+        # tech-spec §3.10 / 03 §4: vault_status reads via index_status() (read-only) and NEVER
+        # via recall_with_meta() — no build/refresh/query. Spy both (the names handle_status uses).
+        idx_spy = _spy(self, mvs, "index_status", returns=_fake_index_stats())
+        recall_spy = _spy(self, mvs, "recall_with_meta", returns=([], _fake_index_stats(), True))
+        mvs.handle_status()
+        self.assertGreaterEqual(idx_spy.calls, 1)
+        self.assertEqual(recall_spy.calls, 0)
+
+    def test_status_envelope_has_exactly_three_keys(self):
+        # 03 §6 / REQ-STAT-02: the envelope carries EXACTLY {index_available, fresh, degraded}
+        # and no results/path/snippet/score/markers/origin or any RecallResult field.
+        _spy(self, mvs, "index_status", returns=_fake_index_stats())
+        env = mvs.handle_status()
+        self.assertEqual(set(env.keys()), {"index_available", "fresh", "degraded"})
+
+    def test_index_available_false_and_not_error_when_no_index(self):
+        # 03 §3.1 / §5: index_status() == None is NOT an error — it is index_available=False
+        # (and fresh=False), returned as a normal StatusEnvelope.
+        _spy(self, mvs, "index_status", returns=None)
+        env = mvs.handle_status()
+        self.assertFalse(env["index_available"])
+        self.assertFalse(env["fresh"])
+
+    def test_index_available_true_and_fresh_when_built(self):
+        # 03 §3.1/§3.2: a present, built index (built_at > 0.0) => index_available and fresh True.
+        _spy(self, mvs, "index_status", returns=_fake_index_stats())
+        env = mvs.handle_status()
+        self.assertTrue(env["index_available"])
+        self.assertTrue(env["fresh"])
+
+    def test_fresh_false_for_never_built_index(self):
+        # 03 §3.2: a present index that was never built (built_at == 0.0) is index_available=True
+        # but fresh=False.
+        never_built = memory.IndexStats(indexed=0, refreshed=0, deleted=0, skipped_exempt=0,
+                                        skipped_secret=0, built_at=0.0,
+                                        scope=memory.INDEX_SCOPE_DEFAULT)
+        _spy(self, mvs, "index_status", returns=never_built)
+        env = mvs.handle_status()
+        self.assertTrue(env["index_available"])
+        self.assertFalse(env["fresh"])
+
+    def test_degraded_mirrors_semantic_is_available(self):
+        # 03 §3.3: degraded == (not semantic.is_available()). Drive both branches.
+        _spy(self, mvs, "index_status", returns=_fake_index_stats())
+        avail_spy = _spy(self, mvs.semantic, "is_available", returns=True)
+        self.assertFalse(mvs.handle_status()["degraded"])
+        self.assertGreaterEqual(avail_spy.calls, 1)
+        _spy(self, mvs.semantic, "is_available", returns=False)
+        self.assertTrue(mvs.handle_status()["degraded"])
+
+
 if __name__ == "__main__":
     unittest.main()

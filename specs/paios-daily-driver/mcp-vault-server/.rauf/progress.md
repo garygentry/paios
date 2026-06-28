@@ -46,3 +46,13 @@
   archive). Spec 05's verbatim `knowledge/notes/...` would be dropped by filter_hits_to_scope.
   Used bare `notes/...` so count assertions hold.
 - 165 tests green; py_compile clean (SDK absent).
+
+## Item 005 — vault_status handler
+
+- Added `_derive_fresh` + `handle_status` after `handle_recall`. Body is the three signal
+  derivations only: `index_status()` (read-only), `_derive_fresh(stats)`, and
+  `not semantic.is_available()`. No try/except, no inputs.
+- **StatusSideEffectTest spies on the mvs-bound names**, not memory's. `handle_status` calls
+  `index_status` and `recall_with_meta` imported by name into mvs, so `_spy(self, mvs, ...)`.
+  The degraded test spies `mvs.semantic.is_available` (semantic imported as a module).
+- 171 tests green; py_compile clean (SDK absent).

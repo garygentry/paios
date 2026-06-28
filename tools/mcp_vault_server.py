@@ -452,3 +452,42 @@ def handle_recall(
     }
     _audit("mcp-recall", parsed.get("query"), len(served), scope_tuple)  # §8 best-effort
     return envelope
+
+
+# ---------------------------------------------------------------------------
+# vault_status handler (spec 03) — read-only operational signals, NO side
+# effects, NO note-derived content. Reads only index_status() + is_available().
+# ---------------------------------------------------------------------------
+def _derive_fresh(stats: "memory.IndexStats | None") -> bool:
+    """Derive the `fresh` boolean from IndexStats WITHOUT refreshing (tech-spec §3.10, OQ-T2).
+
+    `fresh` means: an index actually exists AND has been built (reconciled with the vault) —
+    fresh == (stats is not None and stats.built_at > 0.0). A never-built index
+    (built_at == 0.0) or an absent index (stats is None) is reported as fresh=False.
+    `refreshed`/`deleted` are always 0 on the read-only index_status() path (memory.py:2482),
+    so freshness is anchored on `built_at`, not this-run counters (03 §3.2).
+    """
+    return stats is not None and stats.built_at > 0.0
+
+
+def handle_status() -> StatusEnvelope:
+    """Build the read-only vault status envelope (REQ-STAT-01, REQ-STAT-02; spec 03 §2).
+
+    Reports ONLY operational metadata: whether an index exists, whether it has been built, and
+    whether recall is degraded to lexical-only. Runs NO recall query and triggers NO index
+    build/refresh (tech-spec §3.10) — it reads signals exclusively through the read-only
+    index_status() seam (01 §3.2) and a semantic.is_available() probe. Returns NO note
+    contents, bodies, paths, or recalled material (REQ-STAT-02, 03 §6). Takes NO inputs.
+
+    Registered with FastMCP wrapped by isolated_handler (04 §7); it carries no try/except of
+    its own. A missing index is NOT an error — it is reported as index_available=False (03 §5).
+    """
+    stats = index_status()                            # read-only, no build/refresh (01 §3.2)
+    index_available = stats is not None
+    fresh = _derive_fresh(stats)                       # 03 §3.2
+    degraded = not semantic.is_available()             # 03 §3.3 — probe, no query
+    return StatusEnvelope(
+        index_available=index_available,
+        fresh=fresh,
+        degraded=degraded,
+    )

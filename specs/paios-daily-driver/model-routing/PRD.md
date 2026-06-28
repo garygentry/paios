@@ -2,7 +2,7 @@
 
 - **Feature:** model-routing
 - **Epic:** paios-daily-driver
-- **Stage:** forge-1-prd (v1)
+- **Stage:** forge-1-prd (v2 — verify findings applied 2026-06-27)
 - **Charter source:** `specs/paios-daily-driver/epic-manifest.json` → `model-routing`
 - **Grounding docs:** `architecture/pillars/4-model-routing.md`, `meta/security-posture.md` §3 (items 4 & 6)
 
@@ -62,6 +62,10 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
   dimension-driven exception (C-1).
 - **REQ-ROUTE-05 (P0) (determinism):** Given identical inputs and policy config, `route` MUST
   return the same decision — no hidden randomness — for auditability and testability.
+- **REQ-ROUTE-06 (P0) (sensitive local-default inversion):** For `sensitive`-tier work the policy
+  default route MUST be the best-fit **trusted local** route; a frontier/hosted route is an opt-in
+  exception, gated by human approval (REQ-GATE-03). This is the posture inversion mandated by C-1
+  for non-`open` work — local-default / frontier-opt-in-and-audited.
 
 ### 3.2 Routing Policy Dimensions
 
@@ -86,11 +90,13 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
 - **REQ-GATE-02 (P0) (secret + no eligible local → refusal):** If `secret`-tier work needs a
   model but **no eligible local model is available**, `route` MUST return an **audited refusal
   decision** — it MUST NEVER fall back to a hosted model. The caller MUST handle the refusal.
-- **REQ-GATE-03 (P0) (sensitive → approval-required):** For `sensitive`-tier work whose best route
-  is a frontier/hosted model, `route` MUST return a `RoutingDecision` flagged
-  **`needsApproval = true`** with the candidate model identified. The decision is **not usable for
-  egress** until the caller obtains human approval. `sensitive` work that fits a trusted local
-  route MAY route without approval per policy.
+- **REQ-GATE-03 (P0) (sensitive → approval-required, trusted providers only):** For `sensitive`-tier
+  work whose route is a frontier/hosted model, `route` MUST return a `RoutingDecision` flagged
+  **`needsApproval = true`** with the candidate model identified, AND the candidate MUST be limited
+  to providers marked **trusted / no-retention** in policy config (security-posture §1 — sensitive
+  routes only to trusted providers, no retention/training). The decision is **not usable for egress**
+  until the caller obtains human approval. `sensitive` work that fits a trusted local route routes
+  without approval per policy (the REQ-ROUTE-06 default).
 - **REQ-GATE-04 (P0) (open routes freely):** `open`-tier work routes per policy with no approval
   gate (REQ-ROUTE-04).
 - **REQ-GATE-05 (P0) (fail closed):** On any condition that prevents a confident tier
@@ -134,6 +140,12 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
 - **REQ-AUDIT-03 (P0) (reuse existing audit log):** Records MUST be written to the **same local
   audit log** the rest of paios (e.g. mcp-vault-server) writes to — one audit surface, not a new
   parallel one.
+- **REQ-AUDIT-04 (P0) (no secret content in the log):** The audit record MUST capture only routing
+  **metadata** — task type, sensitivity tier, chosen model/route, rationale, dimension values, gate
+  outcome, timestamp, and correlation id — and MUST NOT persist the **raw task content / payload**.
+  For `secret`-tier calls the record MUST contain **no context material** whatsoever. (Enforces
+  security-posture §3 item 4 — secrets kept out of logs and persisted memory; ties the
+  negative-memory floor.)
 
 ### 3.7 Recall-Tool Consume (charter `consumes`)
 
@@ -165,8 +177,9 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
   most-restrictive-on-uncertainty rule (REQ-GATE-05) hold even under config error or an unknown
   tier. The floor does not depend on any single non-defaulting code path.
 - **REQ-SEC-02 (P0) (reuse sensitivity definitions):** The router MUST use the
-  `open` / `sensitive` / `secret` tier definitions and exempt-folder rules already owned by
-  `meta/security-posture.md` — it MUST NOT define a parallel tier taxonomy.
+  `open` / `sensitive` / `secret` tier taxonomy already owned by `meta/security-posture.md` — it
+  MUST NOT define a parallel tier taxonomy. The trusted/no-retention provider property for the
+  `sensitive` tier (REQ-GATE-03) likewise derives from that posture, not a router-local definition.
 
 ### 4.2 Observability
 
@@ -177,15 +190,17 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
 ### 4.3 Performance
 
 - **REQ-PERF-01 (P1):** `route` is an in-process policy decision (table lookup over dimensions)
-  and MUST add **negligible overhead** and **never block on the network**. Stated qualitatively;
-  the tech-spec MAY quantify a pass/fail bound.
+  and MUST add **negligible overhead** and **never block on the network**. The "never block on the
+  network" property is a hard, testable requirement. The numeric overhead bound is **deliberately
+  deferred to the tech-spec** (OQ-E) — a PRD-level millisecond figure for an in-memory lookup would
+  be arbitrary.
 
 ### 4.4 Maintainability
 
 - **REQ-MAINT-01 (P0) (dependency isolation):** Any provider/model-config dependency MUST be
   confined to a **thin boundary module**, mirroring the sibling MCP server's isolation. The core
-  routing/enforcement logic MUST stay dependency-light (ideally stdlib-level), so the safety floor
-  is auditable in isolation.
+  routing/enforcement logic MUST **minimize third-party dependencies** so the safety floor is
+  auditable in isolation. (The concrete dependency bar is a tech-spec choice.)
 - **REQ-MAINT-02 (P1):** The dimension set and the gate are the **stable contract**; the concrete
   table and model choices are **volatile policy** (C-7) and MUST be changeable via config without
   touching enforcement code.
@@ -246,6 +261,16 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
   the recall tool exercised by the harness, while `route` performs no invocation (REQ-RECALL-02).
 - **SC-9:** Given identical inputs and config, `route` returns identical decisions across runs
   (REQ-ROUTE-05).
+- **SC-10:** A call with a **missing/unknown** sensitivity tier (or a tier-determination error)
+  returns a **local-only or refusal** decision — never a hosted route — and records it
+  (REQ-GATE-05, REQ-SEC-01), verified by test.
+- **SC-11:** `open`-tier work with no overriding budget/tool constraint routes to the policy's
+  **best-fit frontier model** with no approval gate (REQ-ROUTE-04, REQ-GATE-04).
+- **SC-12:** `sensitive`-tier work defaults to a **trusted local** route; when routed to a frontier
+  model the candidate is a **trusted/no-retention** provider and the decision carries
+  `needsApproval = true` (REQ-ROUTE-06, REQ-GATE-03).
+- **SC-13:** A routing audit record for a `secret`-tier call contains **no raw task content / context
+  material** — only routing metadata (REQ-AUDIT-04), verified by test.
 
 ## 8. Open Questions
 
@@ -260,3 +285,6 @@ exhaustive per-task-class tuning remains easy to edit in external config (C-7).
 - **OQ-D (tech-spec):** How "no eligible local model" and "model invocation failure" are detected
   by a decide-only router (the caller reports failure back, vs. policy-declared availability) —
   REQ-FALL-01/02 and REQ-GATE-02 fix the required behavior, not the mechanism.
+- **OQ-E (tech-spec):** The numeric overhead bound for `route` (a pass/fail latency assertion for the
+  in-memory decision) — deliberately deferred from REQ-PERF-01; the "never block on network" property
+  is the PRD-level floor.

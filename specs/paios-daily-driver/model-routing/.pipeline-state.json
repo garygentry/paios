@@ -10,11 +10,18 @@
     "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
     "forge-1-prd": {
       "status": "complete",
-      "version": 1,
+      "version": 2,
       "completedAt": "2026-06-27T00:00:00Z",
       "commit": "8f0c508",
       "basedOnVersions": {},
       "artifacts": ["specs/paios-daily-driver/model-routing/PRD.md"]
+    },
+    "forge-verify-prd": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/model-routing/.verification/VERIFY-prd-2026-06-27.md",
+      "findingsCount": 8,
+      "verifiedAt": "2026-06-27T00:00:00Z",
+      "appliedAt": "2026-06-27T00:00:00Z"
     }
   }
 }

@@ -153,8 +153,8 @@
         "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes with the mcp SDK absent",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-28T00:35:54.712Z",
       "dependsOn": [
         "004",
         "005"

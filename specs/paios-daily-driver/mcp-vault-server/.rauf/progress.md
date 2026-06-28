@@ -56,3 +56,16 @@
   `index_status` and `recall_with_meta` imported by name into mvs, so `_spy(self, mvs, ...)`.
   The degraded test spies `mvs.semantic.is_available` (semantic imported as a module).
 - 171 tests green; py_compile clean (SDK absent).
+
+## Item 006 — serve() stdio entry point + forge.config.json
+
+- Added `serve()` at end of `mcp_vault_server.py`: MCP_AVAILABLE guard (RuntimeError),
+  `assert_descriptors_pinned()` FIRST, `FastMCP("paios-vault")`, two `server.add_tool(...)`
+  calls (`isolated_handler(handle_recall)` / `isolated_handler(handle_status)`, name+description
+  from `build_*_descriptor()`), then `server.run()` (stdio; no host/port/socket). Module ends
+  with `if __name__ == "__main__": serve()`.
+- Used `server.add_tool(fn, name=, description=)` — FastMCP 1.9.4 derives inputSchema from the
+  wrapped fn signature; isolated_handler uses functools.wraps so the signature survives. SDK
+  touch-points confined to serve() + the import seam (py_compile passes SDK-absent).
+- forge.config.json typeCheckCommand appended `tools/mcp_vault_server.py tools/test_mcp_vault_server.py`;
+  testCommand unchanged. 171 tests green; py_compile clean.

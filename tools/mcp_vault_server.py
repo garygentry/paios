@@ -491,3 +491,43 @@ def handle_status() -> StatusEnvelope:
         fresh=fresh,
         degraded=degraded,
     )
+
+
+# ---------------------------------------------------------------------------
+# stdio entry point (spec 01 §5) — the ONLY SDK touch-point besides the import
+# seam. Constructs the FastMCP server, registers the two read-only tools (each
+# wrapped by isolated_handler), and runs the stdio transport. NO network
+# listener is ever opened (REQ-MCP-02): no host, port, or socket is configured.
+# ---------------------------------------------------------------------------
+def serve() -> None:
+    """Construct the FastMCP server, register the two tools, run the stdio transport.
+
+    Order (spec 01 §5, tech-spec §3.4 #1): assert_descriptors_pinned() FIRST — a descriptor
+    drift refuses to start the server (REQ-SEC-03, SC-4) — THEN register vault_recall /
+    vault_status (each wrapped by the shared handler-isolation decorator, 04 §7) using
+    metadata sourced from the pinned builders (00 §3/§4) so the pinned hash governs the
+    advertised surface, THEN run the stdio transport. NO network listener is ever opened
+    (REQ-MCP-02): no host, port, or socket is configured anywhere. Fails hard if the MCP SDK
+    is absent (MCP_AVAILABLE is False) — serve() is an entry point, not a library path.
+    """
+    if not MCP_AVAILABLE:
+        raise RuntimeError("MCP SDK not installed; see tools/requirements-mcp.txt")
+    assert_descriptors_pinned()                      # 04 §2 — drift refuses startup
+    server = FastMCP("paios-vault")
+    recall_descriptor = build_recall_descriptor()    # 00 §3 — pinned metadata
+    status_descriptor = build_status_descriptor()    # 00 §4 — pinned metadata
+    server.add_tool(
+        isolated_handler(handle_recall),             # 02 + 04 §7 isolation
+        name=recall_descriptor["name"],
+        description=recall_descriptor["description"],
+    )
+    server.add_tool(
+        isolated_handler(handle_status),             # 03 + 04 §7 isolation
+        name=status_descriptor["name"],
+        description=status_descriptor["description"],
+    )
+    server.run()                                     # stdio transport — no host/port/socket
+
+
+if __name__ == "__main__":
+    serve()

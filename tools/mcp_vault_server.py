@@ -11,6 +11,7 @@ REQ-MAINT-02). See specs 00-core-definitions / 01-architecture-layout.
 import hashlib
 import json
 import sys
+from functools import wraps
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -202,3 +203,151 @@ class DescriptorDriftError(VaultServerError):
     Raised by assert_descriptors_pinned() at server start AND asserted in CI. A descriptor
     edit that forgets to re-pin the .lock fails loudly — no silent descriptor change."""
     code = "DESCRIPTOR_DRIFT"
+
+
+# ---------------------------------------------------------------------------
+# Security boundary (spec 04) — descriptor drift, scope guard, path re-check,
+# handler isolation. All read-only; the server's independent secret/exempt floor.
+# ---------------------------------------------------------------------------
+
+# Recall-layer error types caught and mapped to the structured RECALL_UNAVAILABLE error
+# (04 §7). IndexUnavailableError (memory.py:221) subclasses IndexError_ (memory.py:214);
+# catching the base IndexError_ already covers IndexUnavailableError.
+from memory import IndexError_, IndexUnavailableError  # noqa: E402,F811 (central mapping, 04 §7)
+
+
+def assert_descriptors_pinned() -> None:
+    """Assert the live tool-descriptor hash matches the pinned hash on disk (04 §2).
+
+    Reads the pinned SHA-256 hex from DESCRIPTOR_LOCK_PATH and compares it, after
+    .strip()-normalization, to the live DESCRIPTOR_HASH. A missing/unreadable lock is treated
+    as drift (fail-closed): an un-pinned server must not start. Leak-free messages, no stack
+    trace. (REQ-SEC-03, SC-4)
+    """
+    try:
+        pinned = DESCRIPTOR_LOCK_PATH.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise DescriptorDriftError(
+            f"descriptor lock unreadable at {DESCRIPTOR_LOCK_PATH.name}: {exc.strerror}; "
+            f"re-pin with the procedure in 04-security-boundary.md §2"
+        ) from None
+    if pinned != DESCRIPTOR_HASH:
+        raise DescriptorDriftError(
+            f"tool-descriptor drift: pinned={pinned!r} != live={DESCRIPTOR_HASH!r}; "
+            f"a descriptor changed without re-pinning. If intentional, re-pin the .lock "
+            f"as a reviewed change (04-security-boundary.md §2)."
+        )
+
+
+def validate_scope(scope: "list[str] | None") -> tuple[str, ...]:
+    """Validate and normalize a requested recall scope to a safe, allowed tuple (04 §3).
+
+    None/absent ⇒ INDEX_SCOPE_DEFAULT. A provided scope MUST be a non-empty list of strings,
+    every element a member of ALLOWED_SCOPE. Any exempt folder ("sources"/"maps") or
+    out-of-range value is rejected — the single allow-list decision (requested - ALLOWED_SCOPE)
+    covers both. Never returns a tuple containing an exempt folder. (REQ-SEC-01, REQ-SEC-02)
+
+    Raises:
+        ToolInputError: scope present but not a list of strings, or an empty list.
+        ScopeRejectedError: any element names an exempt folder or a value outside ALLOWED_SCOPE.
+    """
+    if scope is None:
+        return INDEX_SCOPE_DEFAULT
+    if not isinstance(scope, list) or not all(isinstance(s, str) for s in scope):
+        raise ToolInputError("scope must be an array of strings")
+    if not scope:
+        raise ToolInputError("scope, if provided, must be a non-empty array")
+    requested = {s.strip() for s in scope}
+    rejected = requested - ALLOWED_SCOPE          # catches "sources"/"maps" AND anything else
+    if rejected:
+        raise ScopeRejectedError(
+            f"scope value(s) {sorted(rejected)!r} not permitted; "
+            f"allowed scope is {sorted(ALLOWED_SCOPE)!r} "
+            f"(exempt folders {sorted(EXEMPT_FOLDERS)!r} are never served)"
+        )
+    return tuple(sorted(requested))
+
+
+def _log_scope_drop(count: int, folders: list[str]) -> None:
+    """Write ONE leak-free stderr warning line for a defense-in-depth scope drop (04 §4).
+
+    Carries ONLY the drop count and the offending top-level folder name(s) — never a full
+    path, snippet, title, or any note-derived field (00 §7 leak-free rule). A drop firing in
+    practice is a defect signal: the recall layer returned an out-of-scope hit.
+    """
+    print(
+        f"WARNING: mcp-vault scope re-check dropped {count} out-of-scope hit(s) "
+        f"from folder(s) {folders!r} (defense-in-depth; upstream invariant violated)",
+        file=sys.stderr,
+    )
+
+
+def filter_hits_to_scope(
+    hits: "list[RecallResult]",
+    allowed_scope: tuple[str, ...],
+) -> "list[RecallResult]":
+    """Drop any hit whose path is not under an allowed scope folder (04 §4, defense-in-depth).
+
+    A hit is KEPT only if its repo-relative path's first segment is a member of allowed_scope.
+    Out-of-scope hits are DROPPED (order of kept hits preserved — no re-rank), and the drop is
+    logged leak-free. Never raises — dropping is the safe action. RecallResult has no
+    sensitivity field (memory.py:377); the floor is enforced structurally by path containment.
+    """
+    allowed = set(allowed_scope)
+    kept: "list[RecallResult]" = []
+    dropped: list[str] = []
+    for hit in hits:
+        top = hit["path"].split("/", 1)[0] if hit.get("path") else ""
+        if top in allowed:
+            kept.append(hit)
+        else:
+            dropped.append(top or "<no-path>")
+    if dropped:
+        _log_scope_drop(count=len(dropped), folders=sorted(set(dropped)))
+    return kept
+
+
+# ---------------------------------------------------------------------------
+# Structured MCP error result shape (OQ-T3) — _error_result / _is_error_result /
+# _error_code share ONE shape. Pinned here: a dict {isError, code, message}.
+# ---------------------------------------------------------------------------
+def _error_result(code: str, message: str) -> "dict[str, Any]":
+    """Construct the structured MCP error result carrying a stable code + leak-free message."""
+    return {"isError": True, "code": code, "message": message}
+
+
+def _is_error_result(result: "dict[str, Any]") -> bool:
+    """True iff result is a structured error result (not a success envelope)."""
+    return isinstance(result, dict) and result.get("isError") is True and "code" in result
+
+
+def _error_code(result: "dict[str, Any]") -> str:
+    """Return the stable machine-readable code carried by an error result."""
+    return result["code"]
+
+
+def isolated_handler(fn):
+    """Wrap a tool handler so NO exception ever propagates out to FastMCP / the process (04 §7).
+
+    Converts a raising handler into a STRUCTURED error result so the server stays available
+    (REQ-MCP-03). VaultServerError subclasses surface their own .code; IndexUnavailableError /
+    IndexError_ map to RECALL_UNAVAILABLE; anything else maps to the generic VAULT_SERVER_ERROR.
+    Never catches BaseException (KeyboardInterrupt/SystemExit propagate). Never re-raises.
+    """
+    @wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> "dict[str, Any]":
+        try:
+            return fn(*args, **kwargs)
+        except VaultServerError as exc:                       # already-structured (00 §7)
+            return _error_result(exc.code, exc.message)
+        except (IndexUnavailableError, IndexError_):          # central recall-layer mapping
+            return _error_result(
+                ToolUnavailableError.code,                    # "RECALL_UNAVAILABLE"
+                "recall is unavailable: the index could not be built or opened",
+            )
+        except Exception:                                     # anything else — never propagate
+            return _error_result(
+                VaultServerError.code,                        # "VAULT_SERVER_ERROR"
+                "an internal server error occurred handling the tool call",
+            )
+    return wrapper

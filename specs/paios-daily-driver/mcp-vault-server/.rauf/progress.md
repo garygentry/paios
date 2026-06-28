@@ -18,3 +18,19 @@
   foundation subset (hash==lock + stability only).
 - Verification: `python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py`
   and `python3 -m unittest discover -s tools -p 'test_*.py'` both green (128 tests).
+
+## Item 003 — security boundary
+
+- Added `assert_descriptors_pinned`, `validate_scope`, `filter_hits_to_scope`,
+  `_log_scope_drop`, `isolated_handler`, and the error-result trio
+  (`_error_result`/`_is_error_result`/`_error_code`) to `mcp_vault_server.py`.
+  Error-result shape pinned (OQ-T3): `{"isError": True, "code": ..., "message": ...}`.
+- `from memory import IndexError_, IndexUnavailableError` placed after the constants
+  (guarded `# noqa: E402,F811` since IndexUnavailableError is also in the top import block).
+- **Mutated-builder drift test gotcha**: `DESCRIPTOR_HASH` is a module constant computed
+  at import — patching only `build_recall_descriptor` does NOT change it. The drift test
+  must also patch `mvs.DESCRIPTOR_HASH = mvs._recompute_descriptor_hash()` (which re-reads
+  the patched builder via module globals) so the live-vs-lock comparison sees the drift.
+  The spec 05 §3.1 sketch's `_tampered` body calling `mvs.build_recall_descriptor()` after
+  reassignment would infinitely recurse — capture `_orig_builder` first.
+- Verification: 148 tests green; py_compile clean (SDK absent).

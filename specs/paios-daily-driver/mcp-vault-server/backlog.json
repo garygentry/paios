@@ -72,8 +72,8 @@
         "python3 -m py_compile tools/mcp_vault_server.py tools/test_mcp_vault_server.py passes (mcp SDK absent)",
         "python3 -m unittest discover -s tools -p 'test_*.py' passes with the SDK absent"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-06-28T00:30:44.965Z",
       "dependsOn": [
         "002"
       ],

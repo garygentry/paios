@@ -136,15 +136,44 @@ class DiscoverNameGuardTest(unittest.TestCase):
 # 3.1 DescriptorPinTest — SC-4 / REQ-SEC-03 (foundation subset)
 # ---------------------------------------------------------------------------
 class DescriptorPinTest(unittest.TestCase):
-    """Foundation subset for item 002: hash == lock + stability. The mutated-builder drift
-    case and assert_descriptors_pinned() are added in item 003 (assert_descriptors_pinned is
-    not yet implemented), so they are deliberately NOT tested here."""
+    """SC-4 / REQ-SEC-03: hash == lock, stability, the startup guard, and the mutated-builder
+    drift case (assert_descriptors_pinned added in item 003)."""
 
     def test_live_hash_equals_lock_file(self):
         # SC-4 / REQ-SEC-03 (00 §8): the live canonical-descriptor hash MUST equal the pinned
         # hex in mcp_descriptors.lock. A descriptor edit that forgets to re-pin fails here.
         lock = mvs.DESCRIPTOR_LOCK_PATH.read_text(encoding="utf-8").strip()
         self.assertEqual(mvs.DESCRIPTOR_HASH, lock)
+
+    def test_assert_descriptors_pinned_passes_when_matched(self):
+        # The startup guard (04 §2) does not raise when live == lock.
+        mvs.assert_descriptors_pinned()  # must not raise
+
+    def test_mutated_descriptor_fails_drift_check(self):
+        # SC-4: simulate descriptor tampering — patch a builder so the live hash drifts from the
+        # lock; assert_descriptors_pinned() MUST raise DescriptorDriftError (04 §2). DESCRIPTOR_HASH
+        # is a module constant computed at import, so we also patch it to the recomputed (drifted)
+        # value so the live-vs-lock comparison sees the mutation. Restored in cleanup.
+        _orig_builder = mvs.build_recall_descriptor
+
+        def _tampered():
+            d = _orig_builder()
+            d["description"] = d["description"] + " (tampered)"  # any byte change drifts the hash
+            return d
+        self.addCleanup(setattr, mvs, "build_recall_descriptor", mvs.build_recall_descriptor)
+        self.addCleanup(setattr, mvs, "DESCRIPTOR_HASH", mvs.DESCRIPTOR_HASH)
+        mvs.build_recall_descriptor = _tampered
+        mvs.DESCRIPTOR_HASH = mvs._recompute_descriptor_hash()  # now drifted from the lock
+        with self.assertRaises(mvs.DescriptorDriftError):
+            mvs.assert_descriptors_pinned()
+
+    def test_missing_lock_is_treated_as_drift(self):
+        # 04 §2 fail-closed: a missing/unreadable lock raises DescriptorDriftError (an un-pinned
+        # server must not start). Point DESCRIPTOR_LOCK_PATH at a nonexistent file. Restored in cleanup.
+        self.addCleanup(setattr, mvs, "DESCRIPTOR_LOCK_PATH", mvs.DESCRIPTOR_LOCK_PATH)
+        mvs.DESCRIPTOR_LOCK_PATH = mvs.DESCRIPTOR_LOCK_PATH.parent / "no_such_descriptor.lock"
+        with self.assertRaises(mvs.DescriptorDriftError):
+            mvs.assert_descriptors_pinned()
 
     def test_descriptor_hash_is_stable_across_calls(self):
         # 00 §8: the builders are pure, so the hash is deterministic call-to-call.
@@ -203,6 +232,126 @@ class IndexStatusNoBuildTest(MCPVaultTestCase):
         for _ in range(3):
             self.assertIsNone(memory.index_status())
         self.assertFalse(memory._index_path().exists())
+
+
+# ---------------------------------------------------------------------------
+# 3.1 Security-boundary core-lane tests (item 003) — scope guard, path re-check,
+#     handler isolation (spec 04 §3/§4/§7, spec 05 §3.1)
+# ---------------------------------------------------------------------------
+class ScopeGuardTest(unittest.TestCase):
+    def test_subset_of_allowed_scope_passes(self):
+        # 04 §3: a scope that is a SUBSET of ALLOWED_SCOPE (00 §6) is accepted and returned as
+        # a tuple the recall layer accepts.
+        self.assertEqual(set(mvs.validate_scope(["notes", "inbox"])), {"notes", "inbox"})
+
+    def test_single_notes_scope_returns_tuple(self):
+        # 04 §3: validate_scope(["notes"]) == ("notes",).
+        self.assertEqual(mvs.validate_scope(["notes"]), ("notes",))
+
+    def test_exempt_folder_sources_is_rejected(self):
+        # REQ-SEC-02 (04 §3): "sources" is in EXEMPT_FOLDERS — rejected with ScopeRejectedError.
+        with self.assertRaises(mvs.ScopeRejectedError):
+            mvs.validate_scope(["sources"])
+
+    def test_exempt_folder_maps_is_rejected(self):
+        with self.assertRaises(mvs.ScopeRejectedError):
+            mvs.validate_scope(["maps"])
+
+    def test_out_of_range_folder_is_rejected(self):
+        # REQ-SEC-01 (04 §3): any value outside ALLOWED_SCOPE is rejected.
+        with self.assertRaises(mvs.ScopeRejectedError):
+            mvs.validate_scope(["bogus"])
+
+    def test_absent_scope_defaults_to_allowed_universe(self):
+        # 04 §3: no scope arg => the full INDEX_SCOPE_DEFAULT universe.
+        self.assertEqual(mvs.validate_scope(None), memory.INDEX_SCOPE_DEFAULT)
+
+    def test_non_list_scope_raises_tool_input_error(self):
+        # 04 §3: a non-list scope is malformed input => ToolInputError.
+        with self.assertRaises(mvs.ToolInputError):
+            mvs.validate_scope("notes")  # type: ignore[arg-type]
+
+    def test_empty_list_scope_raises_tool_input_error(self):
+        # 04 §3: an empty list is malformed input => ToolInputError.
+        with self.assertRaises(mvs.ToolInputError):
+            mvs.validate_scope([])
+
+    def test_no_return_path_yields_sources_or_maps(self):
+        # 04 §3: validate_scope never returns a tuple containing an exempt folder.
+        for arg in (None, ["notes"], ["inbox", "notes", "archive"]):
+            result = mvs.validate_scope(arg)
+            self.assertNotIn("sources", result)
+            self.assertNotIn("maps", result)
+
+
+class PathRecheckTest(unittest.TestCase):
+    def test_hit_outside_allowed_scope_is_dropped(self):
+        # REQ-SEC-01 (04 §4): the path re-check drops an off-scope hit before serialization.
+        allowed = tuple(memory.INDEX_SCOPE_DEFAULT)
+        in_scope = _fake_hit("notes/ok.md")
+        off_scope = _fake_hit("sources/leak.md")  # exempt folder — must be dropped
+        kept = mvs.filter_hits_to_scope([in_scope, off_scope], allowed)
+        paths = [h["path"] for h in kept]
+        self.assertIn("notes/ok.md", paths)
+        self.assertNotIn("sources/leak.md", paths)
+
+    def test_path_recheck_keeps_all_in_scope_hits_in_order(self):
+        # 04 §4: every in-scope hit kept, original order preserved (no re-rank, no false positives).
+        allowed = tuple(memory.INDEX_SCOPE_DEFAULT)
+        hits = [_fake_hit("notes/a.md"), _fake_hit("inbox/b.md"), _fake_hit("archive/c.md")]
+        kept = mvs.filter_hits_to_scope(hits, allowed)
+        self.assertEqual([h["path"] for h in kept],
+                         ["notes/a.md", "inbox/b.md", "archive/c.md"])
+
+    def test_filter_never_raises_on_missing_path(self):
+        # 04 §4: a hit with no usable path is dropped, not raised.
+        allowed = tuple(memory.INDEX_SCOPE_DEFAULT)
+        kept = mvs.filter_hits_to_scope([{"path": ""}], allowed)
+        self.assertEqual(kept, [])
+
+
+class HandlerIsolationTest(unittest.TestCase):
+    def test_raising_body_returns_structured_error_not_crash(self):
+        # REQ-MCP-03 (04 §7): a bare exception is converted to a structured error result, not raised.
+        @mvs.isolated_handler
+        def _boom(**kwargs):
+            raise RuntimeError("unexpected internal failure")
+        result = _boom(query="q")
+        self.assertTrue(mvs._is_error_result(result))
+        self.assertEqual(mvs._error_code(result), "VAULT_SERVER_ERROR")  # generic mapping (00 §7)
+
+    def test_vault_server_error_maps_to_its_code(self):
+        # 04 §7: a typed VaultServerError surfaces with its stable code, not the generic.
+        @mvs.isolated_handler
+        def _bad_input(**kwargs):
+            raise mvs.ToolInputError("empty input")
+        result = _bad_input()
+        self.assertTrue(mvs._is_error_result(result))
+        self.assertEqual(mvs._error_code(result), "TOOL_INPUT_INVALID")
+
+    def test_index_unavailable_maps_to_recall_unavailable(self):
+        # REQ-ERR-02 (04 §7): IndexUnavailableError maps to ToolUnavailableError (RECALL_UNAVAILABLE).
+        @mvs.isolated_handler
+        def _no_index(**kwargs):
+            raise memory.IndexUnavailableError("index cannot be built")
+        result = _no_index(query="q")
+        self.assertEqual(mvs._error_code(result), "RECALL_UNAVAILABLE")
+
+    def test_base_index_error_maps_to_recall_unavailable(self):
+        # 04 §7: the base IndexError_ also maps to RECALL_UNAVAILABLE (covers IndexUnavailableError).
+        @mvs.isolated_handler
+        def _idx(**kwargs):
+            raise memory.IndexError_("index trouble")
+        result = _idx()
+        self.assertEqual(mvs._error_code(result), "RECALL_UNAVAILABLE")
+
+    def test_keyboard_interrupt_propagates(self):
+        # 04 §7: BaseException (KeyboardInterrupt/SystemExit) is NOT caught — process control intact.
+        @mvs.isolated_handler
+        def _interrupt(**kwargs):
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            _interrupt()
 
 
 if __name__ == "__main__":

@@ -440,9 +440,10 @@ assertions read a fresh `audit.log`; `addCleanup` removes it.
 
 ## 9. Dependencies
 
-- **External:** none. Core router is stdlib-only (`dataclasses`, `enum`, `json`, `uuid`,
-  `pathlib`, `hashlib`) — the REQ-MAINT-01 minimal-dependency bar that keeps the safety floor
-  auditable in isolation. No provider SDK in v1 (decide-only).
+- **External:** none. Core router is stdlib-only (`dataclasses`, `enum`, `json`, `os`, `sys`,
+  `uuid`, `pathlib`, `datetime`) — the REQ-MAINT-01 minimal-dependency bar that keeps the safety
+  floor auditable in isolation. No provider SDK in v1 (decide-only). (Canonical import set:
+  `00-core-definitions.md` §1 / `01-architecture-layout.md` §5.)
 - **Internal (import-only, no mutation):** `memory.py` (`SensitivityTier`, `_audit_path`,
   `_rotate_audit`); `mcp_vault_server.py` (`RECALL_TOOL_NAME` capability token, possibly mirrored
   to avoid a hard import — §6.2). `RouteAuditRecord` lives in `model_routing.py`.

@@ -679,11 +679,21 @@ class PerformanceTest(RoutingTestCase):
 
     def test_decision_path_imports_no_provider_sdk(self):
         # REQ-PERF-01 / REQ-MAINT-01 (00 §1): the decision path is stdlib-only — no provider SDK
-        # leaks into sys.modules via importing model_routing. Assert known provider modules are
-        # absent purely from importing the router.
-        for forbidden in ("openai", "anthropic", "httpx", "requests"):
-            self.assertNotIn(forbidden, sys.modules,
-                             f"{forbidden} must not be imported by the router (REQ-MAINT-01)")
+        # leaks in via importing model_routing. Checked in a FRESH interpreter that imports ONLY
+        # the router, so the assertion reflects the router's own import graph — not the test
+        # process's global sys.modules (which §5.1 may have seeded by importing mcp_vault_server,
+        # whose guarded SDK probe can pull in httpx when the MCP SDK is installed). A subprocess is
+        # the only way to assert "purely from importing the router."
+        import subprocess
+        probe = (
+            "import sys; sys.path.insert(0, %r); import model_routing; "
+            "bad=[m for m in ('openai','anthropic','httpx','requests') if m in sys.modules]; "
+            "assert not bad, bad" % str(Path(mr.__file__).resolve().parent)
+        )
+        proc = subprocess.run([sys.executable, "-c", probe],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0,
+                         f"router import pulled in a provider SDK (REQ-MAINT-01): {proc.stderr}")
 
     def test_bulk_route_well_under_per_call_budget(self):
         # REQ-PERF-01 (tech-spec §3.10): a single decision completes well under 5 ms EXCLUDING
@@ -759,6 +769,70 @@ class InputValidationTest(RoutingTestCase):
 > (`FailClosedTierTest`, §4.9). The two test classes are the paired proof of that hard
 > predicate.
 
+### 4.15 `ToolAccessDimensionTest` — REQ-DIM-03 (core lane, ungated)
+
+```python
+class ToolAccessDimensionTest(RoutingTestCase):
+    """The tool-access dimension is pure routing logic and does NOT depend on recall-tool
+    availability, so it is verified in the CORE lane (the gated §5.3 recall test only covers the
+    recall-specific end-to-end path). Uses a GENERIC required-tool token, not RECALL_TOOL_NAME."""
+
+    def test_tools_required_never_selects_a_non_tools_model(self):
+        # REQ-DIM-03 (03 §5.1): with the only local model lacking tools, a tools-requiring task on
+        # secret (local-only floor) cannot reach a tools-capable local and REFUSES — it never
+        # routes to the non-tools local. Independent of recall availability.
+        self.write_policy(make_policy(local_tools=False))
+        dec = mr.route(make_task(requires_tools=frozenset({"any-tool"})),
+                       memory.SensitivityTier.SECRET)
+        self.assertNotEqual(dec.outcome, mr.Outcome.ROUTED)   # no tools-capable local => refuse
+        self.assertIsNone(dec.chosen_model)
+
+    def test_tools_capable_model_is_selected_when_available(self):
+        # REQ-DIM-03: with a tools-capable local present, the same task routes to it — the filter
+        # only removes non-tools models, it does not block tools-capable ones.
+        dec = mr.route(make_task(requires_tools=frozenset({"any-tool"})),
+                       memory.SensitivityTier.SECRET)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertEqual(dec.chosen_model, "local-x")         # tools:true in make_policy()
+```
+
+### 4.16 `ShippedDefaultPolicyTest` — REQ-CFG-01 (the one test that does NOT use `make_policy()`)
+
+```python
+class ShippedDefaultPolicyTest(unittest.TestCase):
+    """Validate the SHIPPED default policy `tools/routing_policy.json` (02 §2) — every other test
+    isolates behind a synthetic make_policy() temp table, so this is the only check that the real
+    shipped default loads and meets the REQ-CFG-01 floor. Does NOT subclass RoutingTestCase: it
+    must point $PAIOS_ROUTING_POLICY at the shipped file, not a temp one."""
+
+    def setUp(self):
+        # Point the loader at the shipped default alongside model_routing.py and reset the cache.
+        self._shipped = Path(mr.__file__).resolve().parent / "routing_policy.json"
+        self._prev = os.environ.get(mr.POLICY_ENV_VAR)
+        os.environ[mr.POLICY_ENV_VAR] = str(self._shipped)
+        mr._reset_policy_cache()
+        self.addCleanup(mr._reset_policy_cache)
+        self.addCleanup(lambda: (os.environ.__setitem__(mr.POLICY_ENV_VAR, self._prev)
+                                 if self._prev is not None
+                                 else os.environ.pop(mr.POLICY_ENV_VAR, None)))
+
+    def test_shipped_policy_loads_without_error(self):
+        # REQ-CFG-01 / SC-1: the shipped routing_policy.json parses + validates (no PolicyConfigError).
+        self.assertTrue(self._shipped.exists(), "tools/routing_policy.json must ship (02 §2)")
+        policy = mr.get_policy()                               # raises PolicyConfigError on a bad file
+        self.assertIsNotNone(policy)
+
+    def test_shipped_policy_meets_the_req_cfg_01_floor(self):
+        # REQ-CFG-01: the shipped default carries >=1 enabled hosted/frontier model AND >=1 enabled
+        # trusted local model — the "real but minimal" floor that satisfies the gate for all tiers.
+        models = json.loads(self._shipped.read_text(encoding="utf-8"))["models"]
+        enabled = [m for m in models if m["enabled"]]
+        self.assertTrue(any(m["hosted"] for m in enabled),
+                        "shipped policy needs >=1 enabled hosted/frontier model (REQ-CFG-01)")
+        self.assertTrue(any((not m["hosted"]) and m["trusted"] for m in enabled),
+                        "shipped policy needs >=1 enabled trusted local model (REQ-CFG-01, secret floor)")
+```
+
 ## 5. GATED RECALL-INTEGRATION LANE (SC-8, REQ-RECALL-02, TQ-1)
 
 This lane proves the recall-tool path end-to-end and guards the mirrored capability token
@@ -781,13 +855,15 @@ except Exception:                              # ImportError or any guarded-prob
     _RECALL_AVAILABLE = False
 ```
 
-> **WARNING:** the recall *logic* seam the harness calls is owned by `mcp-vault-server`'s specs
-> as `handle_recall(**args) -> RecallEnvelope` (its `02-recall-tool.md` / `05` §3.1). Confirm
-> the exact exported name when implementing — if the recall logic is reachable only through the
-> FastMCP-decorated handler (SDK-required), the harness must instead drive `memory.recall(...)`
-> directly as the memory-backed retrieval, and the gate reduces to `memory` (always available).
-> Both satisfy REQ-RECALL-02 (the harness, not `route()`, performs retrieval); pick the
-> SDK-free path so this lane runs in the default environment.
+> **Resolved (verify VERIFY-specs-2026-06-28, V-010):** the harness drives retrieval through
+> **`memory.recall(query)`** — the SDK-free, always-available memory-backed retrieval path —
+> **not** `mcp_vault_server.handle_recall`. `handle_recall` applies a defense-in-depth scope
+> re-check (`mcp_vault_server.py:407`) that drops a freshly-written `knowledge/` note, so a
+> harness built on it returns zero hits and the SC-8 assertion fails. `memory.recall` returns
+> the written note and satisfies REQ-RECALL-02 (the harness, not `route()`, performs retrieval).
+> The `@skipUnless(_RECALL_AVAILABLE)` gate is retained only so the **TQ-1 drift guard** (§5.2),
+> which genuinely needs `mcp_vault_server.RECALL_TOOL_NAME`, is skipped (not failed) when the
+> sibling module is unimportable.
 
 ### 5.2 `RecallToolDriftGuardTest` — TQ-1
 
@@ -850,11 +926,13 @@ class RecallIntegrationTest(RoutingTestCase):
         return model_id in {"frontier-a", "frontier-b", "local-x"}  # per make_policy() defaults
 
     def _harness_recall(self, query):
-        # The harness drives retrieval — NOT route(). Prefer the recall logic seam; fall back to
-        # memory.recall per §5.1's WARNING. Returns a list of hit dicts.
-        if hasattr(_mvs, "handle_recall"):
-            env = _mvs.handle_recall(query=query)
-            return env["results"]
+        # The harness drives retrieval — NOT route(). Use memory.recall(query) directly: it is the
+        # SDK-free, always-available memory-backed retrieval path (§5.1) and returns the note this
+        # test just wrote under the temp vault. (mcp_vault_server.handle_recall is NOT used here —
+        # it applies a defense-in-depth scope re-check, mcp_vault_server.py:407, that drops a
+        # freshly-written knowledge/ note, so the assertion below would see zero hits. An
+        # SDK-gated handle_recall variant, if ever needed, belongs in a separate test that builds
+        # the note via the mcp_vault_server scope-recognized layout.) Returns a list of hit dicts.
         return memory.recall(query)
 
     def write_note(self, folder, filename, *, body):
@@ -887,6 +965,19 @@ class RecallIntegrationTest(RoutingTestCase):
   `PolicyConfigError` / `POLICY_CONFIG_INVALID` (§4.7). `RoutingError` is their base (`00` §7).
 - **Every `REFUSAL_*` constant is asserted**: `REFUSAL_NO_ELIGIBLE_LOCAL` (§4.2),
   `REFUSAL_FALLBACK_EXHAUSTED` (§4.4), `REFUSAL_FAIL_CLOSED` (§4.9).
+- **The tool-access dimension (REQ-DIM-03) is asserted in the CORE lane** (§4.15,
+  `ToolAccessDimensionTest`) using a generic tool token — independent of recall availability.
+  The recall-specific end-to-end path is additionally covered in the gated lane (§5.3).
+- **The shipped default policy (REQ-CFG-01) is loaded and floor-checked** (§4.16,
+  `ShippedDefaultPolicyTest`) — the only test that exercises the real `tools/routing_policy.json`
+  rather than a synthetic `make_policy()` table.
+- **Budget / latency / eval-history dimensions (REQ-DIM-01) are accepted-but-pass-through in v1**
+  by design (`03` §5.2 `_apply_budget_hooks` is an explicit named no-op): there is intentionally
+  **no behavioral test that varies a budget dimension and expects the chosen model to change**,
+  because v1 routing does not branch on them. Their presence is still asserted structurally — the
+  budget values and `eval_score` appear in the audit record's `dimensions` allow-list (§4.12,
+  SC-13). When a future policy adds budget envelopes (REQ-MAINT-02), a behavioral test belongs
+  here alongside that enforcement change.
 - **The `00` §4 outcome→field-population invariant** is checked across §4.2/4.3/4.4/4.10/4.11
   (chosen_model/candidate_model/gate/refusal_reason populated per the table).
 - **Audit completeness (SC-5)** is asserted on all three outcome paths (§4.5), plus coexistence

@@ -34,7 +34,7 @@
 | REQ-AUDIT-04 | No secret content in record | 05 §5 | 00 §5, 03 |
 | REQ-RECALL-01 | Recall as routable tool capability | 05 §6 | 00 §8, 03 |
 | REQ-RECALL-02 | Demonstrated end-to-end path | 06 §5 | 05 §6 |
-| REQ-API-01 | `route`/`RoutingDecision` importable | 01 §4 | 00 §6, 05 §7 |
+| REQ-API-01 | `route`/`RoutingDecision` importable | 01 §4 | 00 §6, 05 §8 |
 | REQ-ERR-01 | Malformed input → structured error | 00 §7; 03 §4 | 01, 06 |
 | REQ-SEC-01 | Defense-in-depth, fail closed | 04 §4, §8 | 02, 03, 05 |
 | REQ-SEC-02 | Reuse sensitivity tier taxonomy | 00 §2 | 04 §3, 02 |
@@ -47,7 +47,7 @@
 
 | REQ ID | Note |
 |--------|------|
-| REQ-DEF-08 | The pillar's fixed dimension-set definition (`architecture/pillars/4-model-routing.md`). Not a model-routing deliverable; **inherited via REQ-DIM-01**, whose `RouteTask` (00 §3) realizes the full dimension set. |
+| REQ-DEF-08 | The pillar's fixed dimension-set definition (`architecture/pillars/4-model-routing.md`). Not a model-routing deliverable; **inherited via REQ-DIM-01**, whose `RouteTask` (00 §3) realizes the full dimension set — see the **REQ-DIM-01 dimension-coverage note in `00-core-definitions.md` §3**, which maps every one of the seven dimensions to a concrete field. |
 
 ## Success-Criteria coverage (PRD §7)
 

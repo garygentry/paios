@@ -88,16 +88,21 @@ guarantee behind "exactly one record, no silent routing" (REQ-AUDIT-01, REQ-OBS-
    refusal — `00` §7); a valid config returns the in-memory table (no per-call file I/O,
    REQ-PERF-01).
 4. **(d) Resolve candidate list.** Ask the policy layer for the ordered candidate model ids for
-   `(resolved_tier, task.task_type)` via `resolve_candidates(...)` (`02-policy-config.md` §2):
+   `(task.task_type, resolved_tier)` via `resolve_candidates(...)` (`02-policy-config.md` §6):
    the `by_task_type` override merged over `defaults`, expressed as a **deterministic total
    order** (§6.1). The table only *proposes* candidates — the gate is still the last word (step
    f).
-5. **(e) Apply dimension filters (§5).** Restrict the candidate models by the task's
-   dimensions: drop models lacking a required tool capability (`requires_tools`, REQ-DIM-03)
-   and apply the budget hooks (REQ-DIM-01). Filtering preserves the candidate order.
-6. **(f) Apply the egress gate (§ `04-egress-gate.md`).** Hand the dimension-filtered, ordered
-   candidate list, the resolved tier, `approved_model`, and `exclude` to `_apply_egress_gate(...)`
-   (`04-egress-gate.md` §2). The gate is applied **unconditionally** and is **the last word**:
+5. **(e) Apply dimension filters (§5), then `exclude` and id→record resolution.** Restrict the
+   candidate ids by the task's dimensions: drop models lacking a required tool capability
+   (`requires_tools`, REQ-DIM-03) and apply the budget hooks (REQ-DIM-01). Then remove any id in
+   the caller's `exclude` set (§7, fallback by re-call) and resolve each surviving id to its
+   `ModelEntry` via `policy.model_index` — the gate consumes a `list[ModelEntry]`
+   (`04-egress-gate.md` §3). Filtering and resolution both preserve the candidate order.
+6. **(f) Apply the egress gate (§ `04-egress-gate.md`).** Hand the resolved, ordered
+   `ModelEntry` list, the resolved tier, the resolved `frontier_candidate`
+   (`defaults[tier].frontier_candidate` merged with any `by_task_type` override, resolved to a
+   `ModelEntry`, or `None`), and `approved_model` to `_apply_egress_gate(...)`
+   (`04-egress-gate.md` §6). The gate is applied **unconditionally** and is **the last word**:
    it returns a `GateResult` describing the verdict (`ALLOWED`/`BLOCKED`/`NEEDS_APPROVAL`), the
    `chosen_model` or `candidate_model`, and a `refusal_reason` when blocked. No table entry can
    bypass it (REQ-GATE-01, REQ-SEC-01 — gate internals in `04`).
@@ -116,11 +121,14 @@ route(task, tier, *, approved_model, exclude)
   (a) _validate_call(task)               §4   → RouteInputError (NO record) | continue
   (b) rtier = _resolve_tier(tier)        §3   → fail-closed SECRET on uncertainty (record continues)
   (c) policy = get_policy()              02§3 → PolicyConfigError on malformed config
-  (d) cands  = resolve_candidates(policy, rtier, task.task_type)   02§2  (deterministic order §6.1)
+  (d) cands  = resolve_candidates(policy, task.task_type, rtier)   02§6  (deterministic order §6.1)
   (e) cands  = _filter_by_dimensions(cands, task, policy)          §5   (REQ-DIM-01/03)
-  (f) gate   = _apply_egress_gate(cands, rtier, policy,
-                                  approved_model=approved_model,
-                                  exclude=exclude)                 04§2 (LAST WORD)
+      cands  = [c for c in cands if c not in exclude]              §7   (fallback by re-call)
+      entries = [policy.model_index[c] for c in cands]                  (id → ModelEntry for the gate)
+      fc      = _resolve_frontier(policy, task.task_type, rtier)        (frontier_candidate → ModelEntry | None)
+  (f) gate   = _apply_egress_gate(rtier, entries,
+                                  frontier_candidate=fc,
+                                  approved_model=approved_model)   04§6 (LAST WORD)
   (g) decision = _build_decision(gate, task, rtier)               §9
       _finalize(decision)                                          05§2 (EXACTLY ONE)
   (h) return decision
@@ -246,14 +254,16 @@ def _filter_by_dimensions(
     """
     out = candidates
     if task.requires_tools:
-        out = [m for m in out if policy.model(m).tools]          # §5.1 — REQ-DIM-03
+        out = [m for m in out if policy.model_index[m].tools]    # §5.1 — REQ-DIM-03
     out = _apply_budget_hooks(out, task, policy)                  # §5.2 — REQ-DIM-01 hook
     return out
 ```
 
-> `policy.model(id)` is the per-id model-record accessor owned by `02-policy-config.md` §2
-> (fields `hosted`/`trusted`/`tools`/`enabled` — tech-spec §4.2). This document references it;
-> it does not define the model record.
+> `policy.model_index` is the per-id `{id: ModelEntry}` map owned by `02-policy-config.md` §1.4
+> (each `ModelEntry` carries `hosted`/`trusted`/`tools`/`enabled` — tech-spec §4.2). Every id in
+> `candidates` is known and `enabled` (it came from `resolve_candidates`, `02` §6), so the
+> `policy.model_index[m]` lookup is total here. This document references the map; it does not
+> define the model record.
 
 ### 5.1 Tool-access filter (REQ-DIM-03)
 
@@ -352,10 +362,12 @@ d2 = route(task, tier, exclude=frozenset({"frontier-a"}))   # → next gate-elig
 
 ### 7.1 Engine behavior under `exclude`
 
-The `exclude` frozenset is passed through to the gate (step f). Within the gate's per-tier
-egress boundary, the gate walks the deterministic candidate order (§6.1) and selects the
-**first** candidate that is (a) **not** in `exclude`, (b) `enabled` in policy, and (c)
-gate-eligible for the resolved tier (`04-egress-gate.md` §2/§3). Crucially:
+The engine removes the `exclude`d ids from the candidate set **before** calling the gate
+(step e), so the gate never sees an excluded model (`04-egress-gate.md` §9). Within the gate's
+per-tier egress boundary, the gate then walks the deterministic candidate order (§6.1) of the
+surviving `ModelEntry` list and selects the **first** candidate that is (a) `enabled` in policy
+(re-checked by the gate as defense-in-depth) and (b) gate-eligible for the resolved tier
+(`04-egress-gate.md` §6). Crucially:
 
 - Fallback **never crosses the tier's egress boundary** (REQ-FALL-01): for `secret` the
   candidate pool is local-only; for `sensitive` a frontier fallback still yields
@@ -414,18 +426,23 @@ def route(
     # (c) Load the cached policy — raises PolicyConfigError on a malformed config (02 §3).
     policy = get_policy()
 
-    # (d) Resolve the deterministic, ordered candidate list (02 §2, §6.1).
-    candidates = resolve_candidates(policy, rtier, task.task_type)
+    # (d) Resolve the deterministic, ordered candidate id list (02 §6, §6.1).
+    candidates = resolve_candidates(policy, task.task_type, rtier)
 
-    # (e) Apply dimension filters (tool access + budget hook), order-preserving (§5).
+    # (e) Apply dimension filters (tool access + budget hook), order-preserving (§5); then drop
+    #     excluded ids (§7) and resolve each surviving id to its ModelEntry — the gate consumes
+    #     list[ModelEntry] (04 §3). Resolution preserves order.
     candidates = _filter_by_dimensions(candidates, task, policy)
+    candidates = [c for c in candidates if c not in exclude]          # §7 — fallback by re-call
+    entries = [policy.model_index[c] for c in candidates]            # id → ModelEntry (02 §1.4)
+    frontier = _resolve_frontier(policy, task.task_type, rtier)      # frontier_candidate → ModelEntry | None
 
     # (f) Apply the egress gate — the unconditional LAST WORD over the surviving candidates
-    #     (04 §2). Returns a GateResult (verdict, chosen/candidate model, refusal_reason).
+    #     (04 §6). Returns a GateResult (verdict, chosen/candidate model, refusal_reason).
     gate = _apply_egress_gate(
-        candidates, rtier, policy,
+        rtier, entries,
+        frontier_candidate=frontier,     # §6.1 step 3 — sensitive opt-in (REQ-GATE-03)
         approved_model=approved_model,   # §8.1 — approval hand-back (REQ-GATE-03 caller side)
-        exclude=exclude,                 # §7   — fallback by re-call (REQ-FALL-01/02)
     )
 
     # (g) Build EXACTLY ONE decision and write EXACTLY ONE audit record (§9, REQ-AUDIT-01).
@@ -436,8 +453,13 @@ def route(
     return decision
 ```
 
-- `get_policy()`, `resolve_candidates(...)`, `policy.model(...)` → `02-policy-config.md`.
-- `_apply_egress_gate(...)` and the `GateResult` shape → `04-egress-gate.md` §2.
+- `get_policy()`, `resolve_candidates(...)`, `policy.model_index[...]` → `02-policy-config.md`.
+- `_apply_egress_gate(...)` and the `GateResult` shape → `04-egress-gate.md` §6/§2.
+- `_resolve_frontier(policy, task_type, tier)` resolves the effective `frontier_candidate` for
+  the `(task_type, tier)` route — the `by_task_type` override merged over `defaults[tier]`, the
+  same shallow merge as `resolve_candidates` (`02-policy-config.md` §6) — to its `ModelEntry`
+  via `policy.model_index`, or `None` when the route names none (only the `sensitive` tier sets
+  one). Pure; reads only the cached `Policy`.
 - `_finalize(decision)` (builds the `RouteAuditRecord` incl. the `dimensions` allow-list and
   `eval_score` derivation, then appends it via the best-effort `_audit_route` `audit.log` write) →
   `05-audit-and-integration.md` §2/§4. `_build_decision(...)` is the local mapping in §9.
@@ -498,12 +520,12 @@ def _build_decision(gate: "GateResult", task: RouteTask, rtier: SensitivityTier)
     """
     dims = _route_dimensions(task)            # 05 §5 — fixed scalar allow-list (REQ-AUDIT-04)
     return RoutingDecision(
-        outcome=_OUTCOME_FOR[gate.verdict],
+        outcome=gate.outcome,                 # gate already maps verdict→outcome (04 §2)
         chosen_model=gate.chosen_model,       # set iff ALLOWED
         candidate_model=gate.candidate_model, # set iff NEEDS_APPROVAL
         tier=rtier,
         task_type=task.task_type,
-        gate=gate.verdict,
+        gate=gate.gate,                       # the GateOutcome verdict (04 §2)
         rationale=gate.rationale,             # human-readable why (04 §2; REQ-AUDIT-02)
         dimensions=dims,
         corr_id=uuid.uuid4().hex,             # §6 — identity only, never feeds the decision
@@ -531,12 +553,14 @@ Must be implemented / available before this document's `route()` body can be ass
 - **`01-architecture-layout.md`** — the single-module layout (`tools/model_routing.py`), the
   internal section ordering (§7), and the public export surface.
 - **`02-policy-config.md`** — `get_policy()` (cached load + `PolicyConfigError`),
-  `resolve_candidates(policy, tier, task_type)` (the deterministic ordered candidate list,
-  §6.1), and the `policy.model(id)` record accessor (`tools`/`enabled`/`hosted`/`trusted`).
-- **`04-egress-gate.md`** — `_apply_egress_gate(candidates, tier, policy, *, approved_model,
-  exclude)` and its `GateResult` shape (the verdict, `chosen_model`/`candidate_model`,
-  `rationale`, `refusal_reason`); the per-tier eligibility, the trusted-frontier candidate
-  ordering (§6.1 step 3), and the `REFUSAL_*` selection (§3, §7.2).
+  `resolve_candidates(policy, task_type, tier)` (the deterministic ordered candidate list,
+  §6.1), and the `policy.model_index[id]` record map (`ModelEntry` with
+  `tools`/`enabled`/`hosted`/`trusted`).
+- **`04-egress-gate.md`** — `_apply_egress_gate(tier, candidates, *, frontier_candidate,
+  approved_model)` (where `candidates` is a `list[ModelEntry]`) and its `GateResult` shape (the
+  `gate` verdict and paired `outcome`, `chosen_model`/`candidate_model`, `rationale`,
+  `refusal_reason`); the per-tier eligibility, the trusted-frontier candidate handling (§6.1
+  step 3), and the `REFUSAL_*` selection (§3, §7.2).
 - **`05-audit-and-integration.md`** — `_route_dimensions(task)` (the scalar allow-list +
   `eval_score`) and `_finalize(decision)` (builds the `RouteAuditRecord` and appends it via
   `_audit_route`, best-effort).

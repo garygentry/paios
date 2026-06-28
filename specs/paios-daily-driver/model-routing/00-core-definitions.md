@@ -169,7 +169,7 @@ class RouteTask:
     scalar summary (`eval_score`) is projected into the audit record (REQ-AUDIT-04, §5)."""
 ```
 
-> **REQ-DIM-01 dimension coverage.** The fixed dimension set from the pillar maps to
+> **REQ-DIM-01 dimension coverage** (the inherited **REQ-DEF-08** dimension set). The fixed dimension set from the pillar maps to
 > `RouteTask` fields plus the call context: **task type** (`task_type`), **sensitivity tier**
 > (the `tier` argument to `route`), **tool access** (`requires_tools`), **context / cost /
 > latency budget** (`context_budget` / `cost_budget` / `latency_budget_ms`), **reliability /

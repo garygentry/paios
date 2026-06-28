@@ -438,6 +438,15 @@ No in-progress feature writes the routing or audit surface; the audit log is app
 shared rotation, so two producers (recall/index/eval from `memory.py`, `route` from
 `model_routing.py`) coexist by design.
 
+> **Inherited concurrency posture (explicit).** With the router as a *second* producer, the
+> append/rotate interleaving across processes inherits `memory.py`'s C-5 stance
+> (`tools/memory.py:1652` `_rotate_audit`): the concurrent read-modify-write race is **out of
+> scope** and a lost audit line is **non-fatal**. That was acceptable when `memory.py` was the
+> sole producer and it remains acceptable here precisely because `route()` performs **no egress**
+> (§4 — the audit line is an observability record, not a gate), so a dropped line never weakens
+> the safety floor. No additional file locking is introduced; durable persistence stays
+> best-effort and reconciliation handles gaps (REQ-OBS-01, tech-spec §4.4).
+
 > **WARNING (verify before implementing):**
 > 1. Confirm `_audit_path` (`tools/memory.py:542`) and `_rotate_audit` (`tools/memory.py:1652`)
 >    remain importable from `memory.py` — they are single-underscore but already imported

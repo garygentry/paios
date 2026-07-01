@@ -20,11 +20,12 @@
       "verifiedAt": "2026-07-01T00:00:00Z"
     },
     "forge-2-tech": {
-      "status": "in-progress",
+      "status": "complete",
       "version": 1,
       "completedAt": "2026-07-01T00:00:00Z",
       "basedOnVersions": { "forge-1-prd": 2 },
-      "artifacts": ["tech-spec.md"]
+      "artifacts": ["tech-spec.md"],
+      "commit": "7a1442b"
     }
   },
   "updatedAt": "2026-07-01T00:00:00Z"

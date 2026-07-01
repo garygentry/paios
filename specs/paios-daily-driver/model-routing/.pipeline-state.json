@@ -1,6 +1,6 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-5-loop",
+  "currentStage": "forge-6-docs",
   "branch": "forge/paios-daily-driver",
   "pipelineStatus": "active",
   "notes": "Audit: model-routing writes its own op:route line to the shared audit.log via memory.py's _audit_path()/_rotate_audit() helpers \u2014 memory.py is NOT modified. Single-file tools/model_routing.py, stdlib-only, decide-only. Policy in tools/routing_policy.json ($PAIOS_ROUTING_POLICY override). Approval + fallback resolved by re-call. Specs v1: 7-doc suite + TRACEABILITY. Egress gate isolated in 04 (P0 safety floor). TQ-1 resolved: mirror RECALL_TOOL_NAME locally + drift-guard test (keeps safety-floor module SDK-free). TQ-3: explicit field-map serialization. TQ-4: process-lifetime policy cache + _reset_policy_cache() test seam. Helper-name ownership: _apply_egress_gate (04), _route_dimensions/_finalize (05), get_policy/resolve_candidates/_reset_policy_cache (02).",
@@ -106,9 +106,16 @@
       "appliedAt": "2026-06-30T00:00:00Z"
     },
     "forge-5-loop": {
-      "status": "in-progress",
-      "startedAt": "2026-07-01T03:00:06Z"
+      "status": "complete",
+      "startedAt": "2026-07-01T03:00:06Z",
+      "completedAt": "2026-07-01T03:23:10Z",
+      "basedOnVersions": {
+        "forge-4-backlog": 1
+      },
+      "artifacts": [
+        "specs/paios-daily-driver/model-routing/.rauf/state.json"
+      ]
     }
   },
-  "updatedAt": "2026-07-01T03:00:06Z"
+  "updatedAt": "2026-07-01T03:23:10Z"
 }

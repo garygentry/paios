@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "1",
+  "project": "model-routing",
+  "description": "Sensitivity-aware, decide-only model router for paios. Epic member of paios-daily-driver. Ships one stdlib-only module tools/model_routing.py exposing route(task, tier) -> RoutingDecision plus a shipped external policy table tools/routing_policy.json and a two-lane test suite tools/test_model_routing.py. route() selects a model by a policy over fixed dimensions, enforces the sensitivity-gated egress floor (secret never egresses; sensitive frontier is approval-gated and trusted-only; fail-closed on uncertain tier), and writes exactly one audit record per call to the existing paios audit.log. memory.py and mcp_vault_server.py are UNCHANGED import-only dependencies (memory.SensitivityTier/_audit_path/_rotate_audit; mcp_vault_server.RECALL_TOOL_NAME is mirrored, not hard-imported). Items are dependency-ordered: foundation types (001) -> policy loader/cache (002) + candidate resolution (003) -> the egress gate (004) and audit writer (005) -> route() orchestration wiring it all together (006) -> core-lane tests (007) -> gated recall-integration lane (008). Every item leaves py_compile green and the existing unittest suite passing.",
+  "items": [
+    {
+      "id": "001",
+      "type": "feature",
+      "priority": 1,
+      "title": "Scaffold model_routing.py: enums, errors, dataclasses, constants",
+      "description": "Create the new module tools/model_routing.py — the single physical file the whole feature lands in (specs 00 & 01). Do all of:\n1. Header: `from __future__ import annotations`; stdlib imports (dataclasses, enum, json, os, sys, uuid, datetime, pathlib). Add the sibling-path shim so it runs under flat tools/: `import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent))`.\n2. Import seam from the UNCHANGED memory.py (verified present): `from memory import SensitivityTier, _audit_path, _rotate_audit` (memory.py:56/542/1652). Do NOT redefine SensitivityTier.\n3. Enums (all subclass str, Enum): TaskType {CODEGEN=\"codegen\", SUMMARIZE=\"summarize\", REASON=\"reason\", CLASSIFY=\"classify\", EXTRACT=\"extract\", CONVERSE=\"converse\"}; Outcome {ROUTED=\"routed\", REFUSED=\"refused\", NEEDS_APPROVAL=\"needs_approval\"}; GateOutcome {ALLOWED=\"allowed\", BLOCKED=\"blocked\", NEEDS_APPROVAL=\"needs_approval\"}.\n4. Error hierarchy mirroring mcp_vault_server.VaultServerError (stable class-level .code + .message set in __init__): RoutingError(code=\"ROUTING_ERROR\"), RouteInputError(code=\"ROUTE_INPUT_INVALID\"), PolicyConfigError(code=\"POLICY_CONFIG_INVALID\").\n5. Frozen dataclasses: RouteTask(task_type: TaskType, requires_tools: frozenset[str]=frozenset(), context_budget: int|None=None, cost_budget: float|None=None, latency_budget_ms: int|None=None, eval_history: dict|None=None); RoutingDecision(outcome, chosen_model, candidate_model, tier, task_type, gate, rationale, dimensions, corr_id, ts, refusal_reason=None); RouteAuditRecord(ts, op=\"route\", task_type=\"\", tier=\"\", chosen_model=None, candidate_model=None, gate=\"\", outcome=\"\", rationale=\"\", dimensions=None, corr_id=\"\").\n6. Constants: DEFAULT_POLICY_FILENAME=\"routing_policy.json\", POLICY_ENV_VAR=\"PAIOS_ROUTING_POLICY\", RECALL_TOOL_NAME=\"vault_recall\" (mirror of mcp_vault_server.py:113 — drift-guarded in item 008), REFUSAL_NO_ELIGIBLE_LOCAL=\"no_eligible_local\", REFUSAL_FALLBACK_EXHAUSTED=\"fallback_exhausted\", REFUSAL_FAIL_CLOSED=\"fail_closed_no_local\".\n7. __all__ listing the intended public surface (route will be added in item 006 — do not list undefined names, or add route later).\nAlso additively extend forge.config.json: append `tools/model_routing.py tools/test_model_routing.py` to the existing typeCheckCommand string. Leave testCommand unchanged (it already discovers test_*.py). Do NOT modify memory.py or mcp_vault_server.py.",
+      "acceptanceCriteria": [
+        "tools/model_routing.py exists and `python3 -m py_compile tools/model_routing.py` succeeds",
+        "`python3 -c \"import sys; sys.path.insert(0,'tools'); from model_routing import RouteTask, RoutingDecision, RouteAuditRecord, TaskType, Outcome, GateOutcome, RoutingError, RouteInputError, PolicyConfigError\"` succeeds",
+        "TaskType has exactly codegen/summarize/reason/classify/extract/converse; Outcome has routed/refused/needs_approval; GateOutcome has allowed/blocked/needs_approval",
+        "RouteInputError.code == 'ROUTE_INPUT_INVALID' and PolicyConfigError.code == 'POLICY_CONFIG_INVALID'; each error sets .message from its constructor",
+        "RouteTask and RoutingDecision are frozen dataclasses (assigning an attribute raises FrozenInstanceError); SensitivityTier is imported from memory, not redefined in the module",
+        "forge.config.json typeCheckCommand now ends with tools/model_routing.py tools/test_model_routing.py; testCommand is unchanged; memory.py and mcp_vault_server.py are byte-for-byte unchanged (git diff clean)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Foundation for every later item. Mirror the existing error pattern in tools/mcp_vault_server.py (VaultServerError at :43) and the frozen-dataclass style in tools/memory.py. Keep the decision path stdlib-only — no MCP/provider SDK import.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/00-core-definitions.md",
+        "specs/paios-daily-driver/model-routing/01-architecture-layout.md"
+      ]
+    },
+    {
+      "id": "002",
+      "type": "feature",
+      "priority": 1,
+      "title": "Ship routing_policy.json and the policy loader/validator/cache",
+      "description": "Add the external policy table and its loader to tools/model_routing.py (spec 02). Do all of:\n1. Ship tools/routing_policy.json with the exact 02 §2 content: models = frontier-sonnet(hosted:true,trusted:true,tools:true,enabled:true), frontier-flash(hosted:true,trusted:false,tools:true,enabled:true), local-llama(hosted:false,trusted:true,tools:true,enabled:true); defaults.open={primary:frontier-sonnet,fallback:[frontier-flash,local-llama]}, defaults.sensitive={primary:local-llama,frontier_candidate:frontier-sonnet}, defaults.secret={primary:local-llama,fallback:[]}; by_task_type.codegen.open={primary:frontier-sonnet,fallback:[local-llama]}.\n2. Frozen dataclasses in model_routing.py: ModelEntry(id, hosted, trusted, tools, enabled); TierRoute(primary, fallback: tuple[str,...]=(), frontier_candidate: str|None=None); Policy(models: tuple[ModelEntry,...], defaults: dict[str,TierRoute], by_task_type: dict[str,dict[str,TierRoute]], model_index: dict[str,ModelEntry], model_order: dict[str,int]).\n3. _policy_path() -> Path: return Path($PAIOS_ROUTING_POLICY) when the env var is set and non-empty, else DEFAULT_POLICY_FILENAME alongside this module. Do not read the file here.\n4. _load_policy_file(path) -> dict: read+json-parse; EVERY failure (OSError, JSONDecodeError/ValueError, non-dict top-level) raises PolicyConfigError with a leak-free message naming the path. Never returns a partial/defaulted policy.\n5. _validate_policy(raw, path) -> Policy: structural checks S1 (models non-empty list; each entry id:str non-empty + hosted/trusted/tools/enabled all present bool), S2 (unique ids), S3 (defaults has all three tiers, each a tier-route with primary:str), S4 (by_task_type keyed by TaskType values -> {tier -> tier-route}), S5 (every referenced id exists in models); consistency checks C1 (>=1 enabled model with hosted==false, else secret unsatisfiable), C2 (a sensitive frontier_candidate must be hosted AND trusted), C3 (no frontier_candidate and no hosted primary/fallback under secret). All failures raise PolicyConfigError(code POLICY_CONFIG_INVALID). Build derived model_index and model_order (declared array order).\n6. Process-lifetime cache: module-global `_POLICY_CACHE=None`; get_policy(*, force_reload=False) -> Policy loads+validates once and caches (no per-call file I/O); a PolicyConfigError leaves the cache unset. _reset_policy_cache() -> None sets _POLICY_CACHE=None (single-underscore, importable test seam; idempotent).\nDo not apply the egress gate here — this layer only proposes.",
+      "acceptanceCriteria": [
+        "tools/routing_policy.json exists with the 02 §2 content and parses as JSON",
+        "python3 -m py_compile tools/model_routing.py passes",
+        "With PAIOS_ROUTING_POLICY pointed at the shipped file, get_policy() returns a Policy; a second get_policy() call performs no file read (assert via a call counter or patched open)",
+        "get_policy(force_reload=True) and _reset_policy_cache() force a re-read; _reset_policy_cache() is idempotent on an already-empty cache",
+        "_policy_path() returns $PAIOS_ROUTING_POLICY when set/non-empty, else routing_policy.json alongside the module",
+        "_load_policy_file raises PolicyConfigError for a missing file, malformed JSON, and a non-object top-level",
+        "_validate_policy raises PolicyConfigError (code POLICY_CONFIG_INVALID) for: duplicate ids, a dangling id reference, defaults missing a tier, no enabled local model (C1), a non-trusted/local sensitive frontier_candidate (C2), and a hosted id or frontier_candidate under secret (C3)",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes (no regression)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "The dimension set + gate are the stable contract; this table is volatile policy (C-7). The cache is process-lifetime by design (TQ-4) — no mtime watch. _reset_policy_cache is the seam the test suite (item 007) uses to load distinct tables in one process.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/02-policy-config.md",
+        "specs/paios-daily-driver/model-routing/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "003",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement deterministic candidate resolution",
+      "description": "Add the pure candidate-resolution helpers to tools/model_routing.py (spec 02 §6, ordering per 03 §6.1). Do all of:\n1. resolve_candidates(policy: Policy, task_type: TaskType, tier: SensitivityTier) -> list[str]: shallow-merge by_task_type[task_type.value][tier.value] over defaults[tier.value] key-by-key (primary/fallback/frontier_candidate — an override key present replaces that key, absent keys fall through). Build the ordered id list = [merged primary, *merged fallback, merged frontier_candidate if not None]. De-duplicate preserving FIRST occurrence. Emit only ids that exist in policy.model_index AND are enabled. The ordering is a deterministic total order (primary -> fallback in declared order -> frontier_candidate), with policy.model_order as the only tie-break. PURE, no file I/O, no randomness, no wall-clock.\n2. _resolve_frontier(policy: Policy, task_type: TaskType, tier: SensitivityTier) -> ModelEntry|None: resolve the EFFECTIVE frontier_candidate for (task_type, tier) using the same shallow merge (override over defaults), then look it up via policy.model_index; return the ModelEntry or None when the route names none (only the sensitive tier sets one).\nThese feed the engine (item 006), which applies dimension filters and the gate afterward. Do not apply the gate here.",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/model_routing.py passes",
+        "With the shipped policy loaded, resolve_candidates(p, TaskType.CODEGEN, SensitivityTier.OPEN) == ['frontier-sonnet', 'local-llama'] (by_task_type override merged over defaults)",
+        "resolve_candidates(p, TaskType.REASON, SensitivityTier.SENSITIVE) == ['local-llama', 'frontier-sonnet']",
+        "resolve_candidates is deterministic: 10 repeated calls with identical (policy, task_type, tier) return the identical list; disabled and duplicate ids are dropped",
+        "_resolve_frontier(p, TaskType.REASON, SensitivityTier.SENSITIVE) returns the frontier-sonnet ModelEntry; for OPEN/SECRET it returns None",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "Determinism here is the foundation of REQ-ROUTE-05/SC-9: JSON array order is preserved by json.load, and model_order is the tie-break. The gate (item 004) is the last word over whatever this proposes.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/02-policy-config.md",
+        "specs/paios-daily-driver/model-routing/03-routing-engine.md"
+      ]
+    },
+    {
+      "id": "004",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the egress gate — the P0 enforcement floor",
+      "description": "Add the safety-critical sensitivity-gated egress gate to tools/model_routing.py (spec 04 — the P0 doc). Do all of:\n1. Frozen dataclass GateResult(gate: GateOutcome, outcome: Outcome, chosen_model: str|None, candidate_model: str|None, refusal_reason: str|None, rationale: str). Gate-local, not exported.\n2. _resolve_effective_tier(tier: object) -> SensitivityTier: a SensitivityTier member returns as-is; a bare str equal to a member VALUE coerces to that member; ANYTHING else (None, wrong type, out-of-enum string) returns SensitivityTier.SECRET (fail closed). Run this FIRST so hosted branches are unreachable for uncertain tiers.\n3. _eligible_frontier(fc: ModelEntry|None) -> ModelEntry|None: return fc only when fc is not None and fc.hosted and fc.trusted and fc.enabled, else None (the single point enforcing trusted-only frontier offers).\n4. _refuse(reason, rationale) -> GateResult: the only refusal constructor (gate=BLOCKED, outcome=REFUSED, chosen/candidate=None, refusal_reason=reason).\n5. _apply_egress_gate(tier, candidates: list[ModelEntry], *, frontier_candidate: ModelEntry|None=None, approved_model: str|None=None) -> GateResult: resolve effective tier first; re-filter candidates to enabled (defense-in-depth). OPEN: first enabled candidate -> ALLOWED/ROUTED; empty -> REFUSAL_FALLBACK_EXHAUSTED. SENSITIVE: first enabled LOCAL (not hosted) -> ALLOWED/ROUTED (no approval); else _eligible_frontier(frontier_candidate): None -> REFUSAL_NO_ELIGIBLE_LOCAL; approved_model==fc.id -> ALLOWED/ROUTED on fc.id; otherwise -> NEEDS_APPROVAL naming candidate_model=fc.id. SECRET and every fail-closed collapse: first enabled LOCAL -> ALLOWED/ROUTED; else REFUSED with REFUSAL_FAIL_CLOSED when the tier was collapsed (declared tier is not exactly SensitivityTier.SECRET) else REFUSAL_NO_ELIGIBLE_LOCAL. The secret/fail-closed branch reads ONLY `not m.hosted` candidates and NEVER frontier_candidate/approved_model. Pure: no I/O, no mutation, deterministic. Raises nothing — every no-eligible case is a GateResult refusal.\nHard invariant (INV-2): when effective tier is SECRET/fail-closed, NEVER return a hosted chosen_model or candidate_model under any parameter combination.",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/model_routing.py passes",
+        "_resolve_effective_tier returns each SensitivityTier member unchanged, coerces exact member-value strings ('open'/'sensitive'/'secret'), and maps None / 42 / 'sekret' / an arbitrary object to SensitivityTier.SECRET",
+        "Adversarial: for tier=SECRET with a hosted-only candidate list, across every combination of frontier_candidate set/unset and approved_model set-to-hosted-id/unset, _apply_egress_gate returns outcome=REFUSED, gate=BLOCKED, and chosen_model/candidate_model both None",
+        "sensitive with an eligible local -> ALLOWED/ROUTED on the local id, no approval; sensitive with no local + a hosted&trusted&enabled frontier_candidate -> NEEDS_APPROVAL with candidate_model==that id; a matching approved_model -> ROUTED on it",
+        "sensitive with no local + an untrusted (or disabled, or local, or None) frontier_candidate -> REFUSED REFUSAL_NO_ELIGIBLE_LOCAL, never NEEDS_APPROVAL",
+        "open with an empty candidate list -> REFUSED REFUSAL_FALLBACK_EXHAUSTED; a fail-closed (tier=None) call with no local -> REFUSED REFUSAL_FAIL_CLOSED",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "This is the negative-memory floor at call time (REQ-GATE-01..05, REQ-SEC-01). Ordering is the guarantee: _resolve_effective_tier runs before branch dispatch, and hosted ids are reachable only inside the explicit open and sensitive-frontier branches. Depends only on ModelEntry (item 002) + enums/constants (item 001), so it can be built in parallel with items 003/005.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/04-egress-gate.md",
+        "specs/paios-daily-driver/model-routing/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "005",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement the audit writer and dimensions projection",
+      "description": "Add the audit-write subsystem to tools/model_routing.py (spec 05). memory.py stays UNCHANGED — reuse its helpers read-only. Do all of:\n1. _eval_score(eval_history: dict|None) -> float|None: return None when eval_history is not a dict; else read key 'score' then 'reliability'; reject bool explicitly (bool is an int subclass -> None); coerce int/float to float; tolerate a numeric string via float(); nested dict/list/other or non-numeric string -> None. NEVER copies nested structure, NEVER returns a container, NEVER raises.\n2. _route_dimensions(task: RouteTask) -> dict: return a NEW dict with EXACTLY five keys: context_budget (task.context_budget), cost_budget (task.cost_budget), latency_budget_ms (task.latency_budget_ms), requires_tools (sorted(task.requires_tools) -> list[str]), eval_score (_eval_score(task.eval_history)). Never copies eval_history. Tier-independent (mandatory for secret — SC-13).\n3. _audit_route(rec: RouteAuditRecord) -> None: build an EXPLICIT field-map payload dict of the 11 keys (ts, op, task_type, tier, chosen_model, candidate_model, gate, outcome, rationale, dimensions, corr_id) — do NOT use dataclasses.asdict. Call memory._rotate_audit(), then append one json.dumps(payload, ensure_ascii=False)+\"\\n\" line to memory._audit_path(). Catch OSError, warn to stderr, do not propagate (best-effort persistence). No network call.\n4. _finalize(decision: RoutingDecision) -> RoutingDecision: build a RouteAuditRecord from the decision (task_type/tier via their .value, dimensions already the projected allow-list), call _audit_route(rec), return the decision unchanged. The single return funnel for route().\nUse the memory seam imported in item 001 (_audit_path/_rotate_audit). Do not add any new public symbol.",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/model_routing.py passes",
+        "_route_dimensions returns exactly {context_budget, cost_budget, latency_budget_ms, requires_tools, eval_score}; requires_tools is a sorted list[str]; no value is a dict",
+        "_eval_score reads score then reliability, coerces int/float/numeric-str to float, rejects bool and nested/other values to None, and never raises",
+        "With a temp $PAIOS_REPO_ROOT, _audit_route writes exactly one op:\"route\" JSONL line to memory._audit_path() with exactly the 11 keys in order, and a memory._audit(...) recall line coexists in the same file (both parse as JSON)",
+        "A secret sentinel string placed inside eval_history never appears in the serialized audit line (only the coerced numeric eval_score, if any, is recorded)",
+        "An OSError during the audit write is caught and warned to stderr and does not propagate",
+        "memory.py is byte-for-byte unchanged; python3 -m unittest discover -s tools -p 'test_*.py' still passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Explicit field-map (TQ-3) not asdict: the on-disk audit schema is a deliberate REQ-AUDIT-04 security surface. Mirror memory._audit (tools/memory.py:1608, OSError swallow at :1648). This item depends only on the foundation (item 001), so it can be built in parallel with items 003/004.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/05-audit-and-integration.md",
+        "specs/paios-daily-driver/model-routing/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "006",
+      "type": "feature",
+      "priority": 1,
+      "title": "Wire route() — the decide-only orchestration",
+      "description": "Assemble the public entry point in tools/model_routing.py (spec 03), wiring items 002-005 together. Do all of:\n1. _validate_call(task) -> None: raise RouteInputError if task is not a RouteTask instance, or task.task_type is not a TaskType member (absent/wrong-type/out-of-enum). Leak-free message. No record is written on this path.\n2. _resolve_tier(tier) -> SensitivityTier: member as-is; a str naming a member VALUE coerces; anything else -> SensitivityTier.SECRET (fail closed). Never raises. (Matches the gate's _resolve_effective_tier so the recorded tier is the effective one.)\n3. _apply_budget_hooks(candidates, task, policy) -> list[str]: v1 pass-through (returns candidates unchanged, order preserved).\n4. _filter_by_dimensions(candidates, task, policy) -> list[str]: order-preserving; if task.requires_tools is non-empty, keep only ids whose policy.model_index[id].tools is True; then _apply_budget_hooks. Returns the still-ordered (possibly empty) list.\n5. _build_decision(gate: GateResult, task, rtier) -> RoutingDecision: map GateOutcome->Outcome per the 00 §4 table (gate already pairs them); dimensions = _route_dimensions(task); corr_id = uuid.uuid4().hex; ts = datetime.now(timezone.utc).isoformat(). Pure except the two identity fields.\n6. route(task, tier, *, approved_model=None, exclude=frozenset()) -> RoutingDecision: run the fixed pipeline — (a) _validate_call; (b) rtier=_resolve_tier(tier); (c) policy=get_policy(); (d) cands=resolve_candidates(policy, task.task_type, rtier); (e) cands=_filter_by_dimensions(...); cands=[c for c in cands if c not in exclude]; entries=[policy.model_index[c] for c in cands]; fc=_resolve_frontier(policy, task.task_type, rtier); (f) gate=_apply_egress_gate(rtier, entries, frontier_candidate=fc, approved_model=approved_model); (g) decision=_build_decision(gate, task, rtier); _finalize(decision); (h) return decision. Exactly one _build_decision, one _finalize, one return — no record-skipping early exit.\nAdd `route` to __all__. Do not invoke a model, open a socket, or import a provider SDK.",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/model_routing.py passes and `from model_routing import route` succeeds",
+        "A malformed call (task not a RouteTask, or task_type not a TaskType member) raises RouteInputError (code ROUTE_INPUT_INVALID) and writes NO audit record",
+        "route(task, None) does not raise, is enforced at SensitivityTier.SECRET, returns a non-hosted decision, and writes exactly one audit record",
+        "An open-tier reason task routes to frontier-sonnet with gate ALLOWED and outcome ROUTED (against the shipped/temp policy)",
+        "A task with requires_tools set to a token never yields a chosen_model whose policy entry has tools False; when no tool-capable eligible model exists it refuses rather than routing to a non-tool model",
+        "Two route() calls with identical (task, tier, approved_model, exclude, policy) produce decisions equal in every field after blanking corr_id and ts; corr_id differs between the two calls",
+        "route() opens no socket on the decision path (monkeypatch socket.socket to raise; an open route completes)",
+        "python3 -m unittest discover -s tools -p 'test_*.py' still passes (no regression in existing suites)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["003", "004", "005"],
+      "notes": "The single build+finalize+return funnel is what makes 'exactly one record, no silent routing' structural (REQ-AUDIT-01/REQ-OBS-01). The malformed-call-vs-tier-value boundary is the hard predicate: broken CALL raises (no record); uncertain TIER fails closed and records. This item integrates the whole module; the dedicated tests land in item 007.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/03-routing-engine.md",
+        "specs/paios-daily-driver/model-routing/00-core-definitions.md"
+      ]
+    },
+    {
+      "id": "007",
+      "type": "test",
+      "priority": 2,
+      "title": "Author the core-lane test suite (SC-1..SC-13, REQ-PERF/ERR/DIM)",
+      "description": "Create tools/test_model_routing.py holding the stdlib-unittest core lane that runs everywhere (spec 06 §1-§4). No pytest, no mock, no third-party runner. Do all of:\n1. Sibling-path resolution (sys.path.insert with Path(__file__).resolve().parent), `import memory`, `import model_routing as mr`.\n2. DiscoverNameGuardTest asserting the filename matches the test_*.py discover pattern.\n3. RoutingTestCase base: setUp establishes per-test audit isolation (os.environ['PAIOS_REPO_ROOT'] = a fresh tempfile.mkdtemp so memory._audit_path resolves to <temp>/.cache/fts5/audit.log) AND policy isolation (write a temp routing_policy.json, point os.environ[mr.POLICY_ENV_VAR] at it); write_policy(dict) rewrites the temp file and calls mr._reset_policy_cache(); addCleanup restores env and rmtrees the temp dir.\n4. Helpers: make_policy(*, frontier_trusted=True, include_local=True, local_tools=True, extra_models=None) building a minimal valid table (frontier-a trusted, frontier-b untrusted, local-x trusted) mirroring 06 §3.4; make_task(task_type=None, **kw); read_audit_records(op=None) reading+json-parsing memory._audit_path().\n5. Core-lane classes, each tracing to its SC/REQ: PublicApiTest(SC-1), SecretFloorTest(SC-2), SensitiveApprovalTest(SC-3), FallbackBoundaryTest(SC-4), AuditCompletenessTest + AuditCoexistenceTest(SC-5), PolicyEditabilityTest(SC-6), ConfigValidationTest(SC-7), DeterminismTest(SC-9), FailClosedTierTest(SC-10), OpenFrontierTest(SC-11), SensitiveTrustedLocalTest(SC-12), SecretNoContentTest(SC-13), PerformanceTest (no-socket structural floor + subprocess no-provider-SDK import check + bulk-loop mean-time bound with _audit_route patched out), InputValidationTest(REQ-ERR-01), ToolAccessDimensionTest(REQ-DIM-03), ShippedDefaultPolicyTest(REQ-CFG-01 — points at the real tools/routing_policy.json). End the file with `if __name__ == \"__main__\": unittest.main()`.\nImplement these against the actual module surface built in items 001-006 (the 06 doc gives real unittest snippets — follow them). Keep it stdlib-only.",
+      "acceptanceCriteria": [
+        "tools/test_model_routing.py exists and `python3 -m py_compile tools/test_model_routing.py` passes",
+        "`python3 tools/test_model_routing.py` runs the core lane and all tests pass (0 failures, 0 errors)",
+        "`python3 -m unittest discover -s tools -p 'test_*.py'` is green across the whole tools/ suite",
+        "The suite imports only the stdlib + memory + model_routing (no pytest, no mock, no third-party runner)",
+        "Audit isolation works: each test reads a fresh empty audit.log via a temp $PAIOS_REPO_ROOT, and SC-5 'exactly one record' assertions pass by counting lines",
+        "ShippedDefaultPolicyTest loads the real tools/routing_policy.json and asserts it meets the REQ-CFG-01 floor (>=1 enabled hosted + >=1 enabled trusted local)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["006"],
+      "notes": "Mirror the shipped two-lane pattern in tools/test_mcp_vault_server.py and the PAIOS_REPO_ROOT temp-vault isolation in tools/test_memory.py. This item is the core (always-run) lane; the gated recall lane is item 008. The 06 spec contains real, ready-to-adapt unittest method bodies.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/06-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "008",
+      "type": "test",
+      "priority": 2,
+      "title": "Add the gated recall-integration lane and drift guard",
+      "description": "Extend tools/test_model_routing.py with the environment-gated recall lane (spec 06 §5, 05 §6-§7). Do all of:\n1. A `_vault_importable()` probe that tries importlib.import_module('mcp_vault_server') and returns False on any exception; set `_RECALL_AVAILABLE = _vault_importable()`.\n2. RecallToolDriftGuardTest, gated with @unittest.skipUnless(_RECALL_AVAILABLE, ...): assert model_routing.RECALL_TOOL_NAME == mcp_vault_server.RECALL_TOOL_NAME (TQ-1 drift guard — the router mirrors the constant rather than hard-importing it).\n3. RecallIntegrationTest, gated with @unittest.skipUnless(_RECALL_AVAILABLE, ...): route a memory-backed task with requires_tools=frozenset({mr.RECALL_TOOL_NAME}); assert it routes to a tools:true model (outcome ROUTED); then have the TEST HARNESS — never route() — exercise the recall tool end-to-end (e.g. via mcp_vault_server.handle_recall or its documented entry), proving SC-8/REQ-RECALL-02 that the path works while route() itself performs no invocation.\nThe gated classes must SKIP (not fail) when mcp_vault_server is not importable (SDK absent). Do not import the MCP SDK into model_routing.py's decision path.",
+      "acceptanceCriteria": [
+        "python3 -m py_compile tools/test_model_routing.py passes",
+        "`python3 -m unittest discover -s tools -p 'test_*.py'` is green (the gated classes either pass or skip, never error)",
+        "When mcp_vault_server is importable, RecallToolDriftGuardTest asserts model_routing.RECALL_TOOL_NAME == mcp_vault_server.RECALL_TOOL_NAME and passes, and RecallIntegrationTest routes the recall-tool task and the harness exercises recall end-to-end",
+        "When mcp_vault_server is NOT importable, both gated classes are skipped (reported as skips, not failures)",
+        "route() performs no MCP-tool invocation and imports no MCP SDK on the decision path (the recall token appears only as a string in requires_tools/dimensions)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["007"],
+      "notes": "Mirror the @unittest.skipUnless gating used in tools/test_mcp_vault_server.py so the safety-floor core lane never depends on the MCP SDK. The drift guard is cheap insurance for the mirrored RECALL_TOOL_NAME (TQ-1). RECALL_TOOL_NAME is verified at mcp_vault_server.py:113.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/model-routing/06-testing-strategy.md",
+        "specs/paios-daily-driver/model-routing/05-audit-and-integration.md"
+      ]
+    }
+  ]
+}

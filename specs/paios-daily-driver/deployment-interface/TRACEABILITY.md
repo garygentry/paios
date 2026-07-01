@@ -16,7 +16,7 @@
 | REQ-OP-06 | Caller-declared tier, never inferred; missing/unknown rejected (§4.2) | `02-operator-flow.md` §2, §3.1 | `01-architecture-layout.md` §5; `03-model-invocation.md` §3; `04-integration-points.md` |
 | REQ-OP-07 | HITL approval on durable write before persistence (§4.2) | `02-operator-flow.md` §4.6, §7 | `00-core-definitions.md` §3.2/§4.1; `06-testing-strategy.md` §5.5 |
 | REQ-INV-01 | Thin model-invocation client actually calls a hosted model (§4.3) | `03-model-invocation.md` §2, §4 | `00-core-definitions.md` §3.1; `02-operator-flow.md` |
-| REQ-INV-02 | Client invokes the model chosen by `route`; never overrides (§4.3) | `03-model-invocation.md` §2, §3 | `04-integration-points.md` §2.2/§2.3 |
+| REQ-INV-02 | Client invokes the model chosen by `route`; never overrides (§4.3) | `03-model-invocation.md` §2, §4 | `04-integration-points.md` §2.2/§2.3 |
 | REQ-INV-03 | Gate re-checked at call site, fail closed before egress (§4.3) | `03-model-invocation.md` §3 | `04-integration-points.md` §2.3; `06-testing-strategy.md` §4.1 |
 | REQ-INV-04 | Injectable (non-network) transport seam (§4.3) | `03-model-invocation.md` §4 | `00-core-definitions.md` §4.2; `06-testing-strategy.md` §3 |
 | REQ-INV-05 | Approval before live `sensitive`-tier egress (§4.3) | `02-operator-flow.md` §4.4, §5 | `03-model-invocation.md` §3; `00-core-definitions.md` §4.1 |
@@ -47,8 +47,8 @@ feature *consumes*; they are not `deployment-interface` requirements:
 
 | Ref ID | Owner | Where referenced | Why |
 |--------|-------|------------------|-----|
-| REQ-DIM-02 | model-routing | `01-architecture-layout.md` §5, `02-operator-flow.md` §4.3 | `TaskType` is a fixed closed enum drawn from `model_routing.TaskType` for `--task-type` choices. |
-| REQ-ROUTE-03 | model-routing | `02-operator-flow.md` §4 (PRD §4.2 REQ-OP-06) | Tier is caller-declared, never content-inferred — the router's no-auto-classification rule the flow honors. |
+| REQ-DIM-02 | model-routing | `01-architecture-layout.md` §3.1 | `TaskType` is a fixed closed enum drawn from `model_routing.TaskType` for `--task-type` choices. |
+| REQ-ROUTE-03 | model-routing | `02-operator-flow.md` §3.1 (PRD §4.2 REQ-OP-06) | Tier is caller-declared, never content-inferred — the router's no-auto-classification rule the flow honors. |
 
 ## Coverage summary
 

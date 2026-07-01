@@ -33,6 +33,8 @@
 | REQ-SEC-05 | Provenance-delimited `<recalled_context source=...>` blocks | 5.8 |
 | REQ-DIR-02 | No single-machine lock-in (relocatable `PAIOS_REPO_ROOT`) | 5.9 |
 | REQ-OP-07 | Durable write gated on approval (via UX-04) | 5.5 |
+| REQ-ERR-01 | Malformed input rejected before any recall/route | 5.10 |
+| REQ-ERR-02 | Refusals surfaced with a reason, never a silent drop | 5.7, 5.10 |
 | Success Criterion 1 | End-to-end driven-task command against real substrate | 5.1, 7 |
 | Success Criterion 2 | Five UX criteria + integrated flow pass hermetically | 5.1–5.6, 7 |
 | Success Criterion 3 | Injected forbidden-egress → refuses, no bytes leave | 4.1, 5.7, 7 |
@@ -94,6 +96,13 @@ import memory                      # tiers, audit writer, note-render, verify (0
 import model_routing as mr         # route, get_policy, RoutingDecision, Outcome, TaskType
 import model_invocation as mi      # invoke, Transport, InvocationOutcome, EgressRefused
 import operator_flow as of         # drive_task, assemble_prompt, Approver, ProposedWrite
+
+# Reused fixtures — imported from the sibling test module (§3.1). All three are module-top-level
+# in test_model_routing.py (:62/:124/:144), NOT gated behind `if __name__ == "__main__"`, so
+# cross-module import is valid; RoutingTestCase carries no `test_*` methods, so discovery does
+# not double-run it.
+from test_model_routing import RoutingTestCase, read_audit_records, make_policy
+from test_memory import VaultTestCase                                   # temp vault + PAIOS_REPO_ROOT
 ```
 
 ## 3. Fixtures & factories
@@ -205,13 +214,40 @@ hermetic path (`03-model-invocation.md` §4).
 
 A helper builds a `RoutingDecision` with a chosen model, tier, and `corr_id` for the re-check:
 
+`RoutingDecision` is a **frozen** dataclass with 11 fields — `outcome, chosen_model,
+candidate_model, tier, task_type, gate, rationale, dimensions, corr_id, ts, refusal_reason`
+(`model_routing.py:105–119`, mirrored in `04-integration-points.md §2.2`). The helper must
+supply all of them; `gate`/`ts`/`dimensions` are metadata the re-check never reads, so they get
+inert defaults:
+
 ```python
 def make_decision(self, *, outcome=mr.Outcome.ROUTED, chosen_model="frontier-a",
-                  corr_id="c-1", refusal_reason=None) -> mr.RoutingDecision:
+                  tier=memory.SensitivityTier.OPEN, task_type=mr.TaskType.CODEGEN,
+                  candidate_model=None, corr_id="c-1", refusal_reason=None) -> mr.RoutingDecision:
     """Construct a RoutingDecision (00 §5, imported from model_routing) for the call-site
-    re-check. `chosen_model` must exist in the per-test make_policy() table for a ROUTED egress."""
-    ...   # exact constructor per model_routing.RoutingDecision fields (04-integration-points.md §2)
+    re-check. `chosen_model` must exist in the per-test make_policy() table for a ROUTED egress.
+    `gate`/`ts`/`dimensions` are inert here — `_egress_permitted` reads only `outcome`,
+    `chosen_model`, and (via get_policy) the model's flags."""
+    return mr.RoutingDecision(
+        outcome=outcome,
+        chosen_model=chosen_model,
+        candidate_model=candidate_model,
+        tier=tier,
+        task_type=task_type,
+        gate=mr.GateOutcome.ALLOWED,          # metadata only; not read by the re-check (model_routing.py:55)
+        rationale="test",
+        dimensions={},
+        corr_id=corr_id,
+        ts="2026-01-01T00:00:00Z",
+        refusal_reason=refusal_reason,
+    )
 ```
+
+> Alternative (preferred where a *realistic* decision matters, e.g. the §5 flow tests): obtain a
+> real decision from the router itself — `mr.route(mr.RouteTask(task_type=mr.TaskType.CODEGEN,
+> requires_tools=frozenset({mr.RECALL_TOOL_NAME})), tier)` against the per-test `make_policy()`
+> table — rather than hand-constructing the frozen dataclass. Confirm `GateOutcome`'s member
+> name against `model_routing.py` at implementation time (it is imported, not redefined).
 
 ### 4.1 Gate re-check truth table (REQ-INV-03, REQ-SEC-01)
 
@@ -360,9 +396,49 @@ Base class `FlowTestCase(VaultTestCase, NoSocketMixin)` for the vault-facing tes
 with policy isolation where routing is exercised. Because `VaultTestCase` and `RoutingTestCase`
 both key isolation on `PAIOS_REPO_ROOT`, the flow tests seed a per-test temp
 `PAIOS_ROUTING_POLICY` (via `make_policy`) alongside the temp vault so recall, route, invoke,
-and the audit log all share one isolated root. `setUp` seeds `AGENTS.md` and
-`knowledge/CONVENTIONS.md` (see §5.2), pops `ANTHROPIC_API_KEY`, and installs the no-socket
-guard.
+and the audit log all share one isolated root.
+
+`model_routing` caches the loaded policy for the process lifetime, so `setUp` MUST write the
+per-test policy, set `PAIOS_ROUTING_POLICY`, **and invalidate the cache** via
+`mr._reset_policy_cache()` (mirroring `RoutingTestCase.write_policy`, `test_model_routing.py:165`),
+with an `addCleanup` reset so a later test never observes a stale policy (V-012). It also seeds
+`AGENTS.md` and `knowledge/CONVENTIONS.md` (see §5.2), pops `ANTHROPIC_API_KEY`, and installs the
+no-socket guard.
+
+```python
+class FlowTestCase(VaultTestCase, NoSocketMixin):
+    def setUp(self):
+        super().setUp()                                   # temp vault + PAIOS_REPO_ROOT
+        # per-test routing policy under the SAME isolated root, with cache invalidation.
+        # VaultTestCase exposes `self.root` (repo root) and `self.vault` (root/"knowledge").
+        policy_path = self.root / "routing_policy.json"
+        policy_path.write_text(json.dumps(make_policy()), encoding="utf-8")
+        os.environ["PAIOS_ROUTING_POLICY"] = str(policy_path)
+        mr._reset_policy_cache()
+        self.addCleanup(mr._reset_policy_cache)
+        self.addCleanup(lambda: os.environ.pop("PAIOS_ROUTING_POLICY", None))
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        self.install_no_socket_guard()
+
+    def seed_recallable_note(self, slug_stem: str, body: str) -> Path:
+        """Write a verify-clean durable note the in-process handle_recall() will return.
+        Placed under knowledge/notes/ (a recall scope), rendered via memory._render_note so it
+        passes `verify`; the returned note has a populated `.path`/`.snippet` on recall."""
+        content = memory._render_note(
+            title=slug_stem.replace("-", " ").title(), note_type="concept",
+            tags=["theme/test", "status/stable"], created="2026-07-01",
+            up=None, source=None, body=body)
+        target = memory.vault_root() / "notes" / f"{memory.slug(slug_stem)}.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        memory.reindex() if hasattr(memory, "reindex") else None   # ensure the note is indexed
+        return target
+```
+
+> The `reindex()` call is a placeholder for whatever index-refresh the recall layer needs so a
+> just-written note is visible to `handle_recall`; confirm the exact refresh entry point against
+> `mcp_vault_server`/`memory` at implementation time (the index may rebuild lazily on first
+> `handle_recall`, in which case no explicit call is needed).
 
 ### 5.1 Integrated driven-task flow (REQ-OP-03, Success Criteria 1 & 2)
 
@@ -482,23 +558,70 @@ def test_ux05_durable_note_is_legible(self):
     self.assertEqual(self.run_cli(["verify"])[0], 0)               # still verify-clean
 ```
 
-### 5.7 Fail-closed refusal on secret / injected forbidden egress (Success Criterion 3 & 4)
+### 5.7 Fail-closed on secret / injected forbidden egress (Success Criterion 3 & 4)
 
-A `secret`-tier task refuses end-to-end and **no bytes leave** — the fake transport records no
-call — while still producing exactly one `op:"invoke"` record.
+There are **two distinct** `secret`-tier paths, and the default `make_policy()` routes `secret`
+to `local-x` (`hosted=False`), so the end-to-end semantics must be split (V-001 decision:
+*local send, no host egress* — matching gate truth-table **row 10** and the router's own
+secret-floor, which forbids a hosted `secret` primary at policy load, so a hosted `secret`
+egress is unreachable through normal routing):
+
+**(a) secret + available local model → invoked locally, no host egress, one `op:"invoke"` record.**
+The chosen model is local, so nothing leaves the host; the flow still SENDS (to the local model)
+and records one invoke attempt.
 
 ```python
-def test_secret_task_refuses_no_bytes_leave(self):
+def test_secret_local_model_sends_locally_no_host_egress(self):
+    # Default make_policy(): secret → local-x (hosted=False). Row 10: permit / SENT, no bytes
+    # leave the host because the model is local. Exactly one op:"invoke" record (REQ-INV-06).
+    self.install_no_socket_guard()
+    ft = FakeTransport(reply="local answer")
+    result = of.drive_task("secret task", tier=memory.SensitivityTier.SECRET,
+                           task_type=mr.TaskType.REASON,
+                           approver=FakeApprover(egress=True), transport=ft)
+    self.assertIs(result.invocation.outcome, mi.InvocationOutcome.SENT)
+    self.assertEqual(len(ft.calls), 1)                        # invoked locally
+    # the chosen model is local, so no HOSTED egress occurred:
+    self.assertFalse(mr.get_policy().model_index[result.decision.chosen_model].hosted)
+    self.assertEqual(len(read_audit_records(op="invoke")), 1) # one record (REQ-INV-06)
+```
+
+**(b) injected forbidden-egress condition (config error) → flow refuses, no bytes leave (SC-3).**
+Inject a **config-error** condition — reuse `_policy_with_disabled_local()`
+(`test_model_routing.py:93`), whose only local model is disabled; per `test_model_routing.py:15`
+that table raises `PolicyConfigError` at policy **load**. The flow reaches routing, the config
+error surfaces as a refusal, `invocation` stays `None`, and **no egress is attempted**. No
+`op:"invoke"` record is written (invocation was never *attempted* — REQ-INV-06 counts attempts);
+the refusal is proven by `result.refusals` and the empty transport. (This is the "config error"
+arm of PRD SC-3 — "config error, unknown tier, or a secret-tier task".)
+
+```python
+def test_injected_config_error_refuses_no_bytes_leave(self):
+    # Reseed with a config-invalid table (only local model disabled) → PolicyConfigError at load.
+    from test_model_routing import _policy_with_disabled_local
+    (self.root / "routing_policy.json").write_text(
+        json.dumps(_policy_with_disabled_local()), encoding="utf-8")
+    mr._reset_policy_cache()
     self.install_no_socket_guard()
     ft = FakeTransport()
     result = of.drive_task("secret task", tier=memory.SensitivityTier.SECRET,
                            task_type=mr.TaskType.REASON,
                            approver=FakeApprover(egress=True), transport=ft)
-    self.assertIs(result.invocation.outcome, mi.InvocationOutcome.REFUSED)
-    self.assertEqual(ft.calls, [])                             # no egress (SC-3, REQ-SEC-01)
-    self.assertTrue(result.refusals)
-    self.assertEqual(len(read_audit_records(op="invoke")), 1) # exactly one record (SC-4, REQ-INV-06)
+    self.assertIsNone(result.invocation)                      # refused before egress (02 §4.5)
+    self.assertEqual(ft.calls, [])                            # no bytes leave (SC-3, REQ-SEC-01)
+    self.assertTrue(result.refusals)                          # surfaced with a reason (REQ-ERR-02)
+    self.assertEqual(len(read_audit_records(op="invoke")), 0) # invocation never attempted
 ```
+
+> The exact surfacing of a `PolicyConfigError` raised inside `route()` (caught by the flow and
+> turned into a surfaced refusal vs. propagated) is pinned by `02-operator-flow.md §3.3` /
+> `§4`'s route-stage error handling — confirm the flow catches config/route errors into
+> `result.refusals` at implementation time; the invariant the test asserts (no egress, no invoke
+> record, surfaced refusal) holds regardless of the exact exception type.
+
+The `op:"invoke"`-record-on-refusal guarantee (SC-4, REQ-INV-06) is exercised by the
+**egress-approval-denied** variant below, where invocation *is* attempted (reaches the approval
+stage) and `operator_flow` writes the single record.
 
 An egress-approval-denied variant asserts the `op:"invoke"` record is written by
 `operator_flow` (outcome `refused`/`needs_approval`, tech-spec §3.8) even though `invoke()` is
@@ -570,6 +693,43 @@ def test_dir02_flow_runs_under_relocated_root(self):
     if result.written_path is not None:
         self.assertFalse(Path(result.written_path).is_absolute())  # repo-relative output only
 ```
+
+### 5.10 REQ-ERR-01/02 — malformed input rejected before any recall/route
+
+`drive_task`'s own seam-level validation (`02-operator-flow.md §3.1`) rejects malformed input
+with a `DriveInputError` **before** any recall or route call, so the CLI and agent seams reject
+identically. Each case asserts the raise **and** that no `op:"route"`/`op:"invoke"` record was
+written (nothing proceeded).
+
+```python
+def test_err01_blank_task_rejected(self):
+    self.install_no_socket_guard()
+    with self.assertRaises(of.DriveInputError):
+        of.drive_task("   ", tier=memory.SensitivityTier.OPEN, task_type=mr.TaskType.REASON,
+                      approver=FakeApprover(), transport=FakeTransport())
+    self.assertEqual(read_audit_records(), [])                 # nothing routed/invoked
+
+def test_err01_blank_explicit_recall_query_rejected(self):
+    self.install_no_socket_guard()
+    with self.assertRaises(of.DriveInputError):
+        of.drive_task("real task", tier=memory.SensitivityTier.OPEN, task_type=mr.TaskType.REASON,
+                      recall_query="  ",                        # blank explicit query → reject
+                      approver=FakeApprover(), transport=FakeTransport())
+    self.assertEqual(read_audit_records(), [])
+
+def test_err01_non_member_tier_rejected(self):
+    self.install_no_socket_guard()
+    with self.assertRaises(of.DriveInputError):
+        of.drive_task("real task", tier="classified",           # not a SensitivityTier member
+                      task_type=mr.TaskType.REASON,
+                      approver=FakeApprover(), transport=FakeTransport())
+    self.assertEqual(read_audit_records(), [])
+```
+
+`read_audit_records()` with no `op=` filter reads **all** records; asserting it is empty proves
+the flow short-circuited before recall's `op:"mcp-recall"`, `op:"route"`, or `op:"invoke"`
+(REQ-ERR-01 — "before any routing or recall"). The refusal-with-a-reason guarantee (REQ-ERR-02)
+is additionally covered by §5.7's surfaced `result.refusals` assertions.
 
 ## 6. Real-network lane (opt-in, never default)
 

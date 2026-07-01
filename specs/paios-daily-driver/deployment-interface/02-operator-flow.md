@@ -24,6 +24,7 @@
 | REQ-OP-05 | Route through `model-routing` (model never hardcoded) | 4.3 |
 | REQ-OP-06 | Caller-declared tier, never inferred; unknown rejected | 2, 3.1 |
 | REQ-OP-07 | HITL approval on durable write before persistence | 4.6, 7 |
+| REQ-INV-05 | Approval before live sensitive egress (HITL boundary) | 4.4, 5 |
 | REQ-SEC-04 | Approval boundary: sensitive egress + durable write; `open` ungated | 5 |
 | REQ-SEC-05 | Recalled content as data-not-instructions, delimited w/ provenance | 6 |
 | REQ-SEC-06 | Agent seam confers no authority beyond approval boundary | 3.1, 5 |

@@ -17,6 +17,7 @@
 | REQ-CON-01 | Reuse substrate; new code is orchestration + thin client only | 1, 3 |
 | REQ-TEST-01 | Hermetic default suite (stdlib-only, no socket) | 3, 6 |
 | REQ-TEST-02 | Tests runnable via `testCommand` | 6 |
+| REQ-DIR-01 | Windows/phone directional only, not built | 7 |
 | REQ-DIR-02 | No single-machine lock-in (vault/conventions I/O only) | 1, 7 |
 | REQ-SEC-03 | Credentials env-only, never persisted | 3 |
 
@@ -89,7 +90,7 @@ p_drive.add_argument("--task", required=True, help="Free-text task to drive")
 p_drive.add_argument("--tier", required=True, choices=[t.value for t in SensitivityTier],
                      help="Caller-declared sensitivity tier (never inferred; REQ-OP-06)")
 p_drive.add_argument("--task-type", required=True, choices=[t.value for t in TaskType],
-                     help="Routing task type (REQ-DIM-02)")
+                     help="Routing task type")
 p_drive.add_argument("--recall-query", default=None, help="Recall query (defaults to --task)")
 p_drive.add_argument("--yes", action="store_true",
                      help="Pre-authorize approvals this run (still per-action audited)")

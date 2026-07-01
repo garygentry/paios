@@ -327,7 +327,7 @@ class RecallResult(TypedDict):
     created: str | None
     score: float
     markers: list[str]   # zero or more raw MARKER_* strings
-    origin: str          # "lexical" | "semantic" | "both"
+    origin: Origin       # Literal["lexical","semantic","both"] — memory.Origin alias (memory.py:373)
 ```
 
 **Data flow.** `assemble_prompt(task, results)` reads `result["path"]` for the provenance label and

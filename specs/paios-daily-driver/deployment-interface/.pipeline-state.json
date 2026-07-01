@@ -1,8 +1,17 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-1-prd",
+  "currentStage": "forge-2-tech",
   "branch": "forge/paios-daily-driver",
+  "notes": "Deliverable = operator integration path extending tools/memory.py: one driven-task flow (recall via MCP -> route via model-routing -> HITL approval -> tier-safe real model invocation -> approval-gated durable write). This feature OWNS a new thin, injectable model-invocation client (first real egress in the epic); gate re-checked at call site, fail closed, secret-tier credentials, approval before live sensitive egress, one audit record per invocation. All five REQ-UX-01 criteria must be automated + hermetic (no network in default suite). Windows/phone directional only.",
   "stages": {
-    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" }
+    "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
+    "forge-1-prd": {
+      "status": "complete",
+      "version": 1,
+      "completedAt": "2026-07-01T00:00:00Z",
+      "basedOnVersions": {},
+      "artifacts": ["PRD.md"],
+      "commit": "dd34c57"
+    }
   }
 }

@@ -43,8 +43,8 @@
         "_validate_policy raises PolicyConfigError (code POLICY_CONFIG_INVALID) for: duplicate ids, a dangling id reference, defaults missing a tier, no enabled local model (C1), a non-trusted/local sensitive frontier_candidate (C2), and a hosted id or frontier_candidate under secret (C3)",
         "python3 -m unittest discover -s tools -p 'test_*.py' still passes (no regression)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:04:11.605Z",
       "dependsOn": [
         "001"
       ],

@@ -1,0 +1,15 @@
+{
+  "models": [
+    {"id": "frontier-sonnet", "hosted": true,  "trusted": true,  "tools": true, "enabled": true},
+    {"id": "frontier-flash",  "hosted": true,  "trusted": false, "tools": true, "enabled": true},
+    {"id": "local-llama",     "hosted": false, "trusted": true,  "tools": true, "enabled": true}
+  ],
+  "defaults": {
+    "open":      {"primary": "frontier-sonnet", "fallback": ["frontier-flash", "local-llama"]},
+    "sensitive": {"primary": "local-llama",     "frontier_candidate": "frontier-sonnet"},
+    "secret":    {"primary": "local-llama",     "fallback": []}
+  },
+  "by_task_type": {
+    "codegen": {"open": {"primary": "frontier-sonnet", "fallback": ["local-llama"]}}
+  }
+}

@@ -140,6 +140,42 @@ class RouteAuditRecord:
 
 
 # ---------------------------------------------------------------------------
+# Policy dataclasses (02 §1.4) — internal, not part of the public surface
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class ModelEntry:
+    """One entry of the policy ``models`` array (02 §1.1). Frozen/hashable so the cached
+    ``Policy`` is immutable for the process lifetime and deterministic to iterate."""
+    id: str
+    hosted: bool
+    trusted: bool
+    tools: bool
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class TierRoute:
+    """A per-tier route proposal (02 §1.2). ``fallback`` is a tuple preserving declared order.
+    ``frontier_candidate`` is set only for the ``sensitive`` tier (REQ-GATE-03)."""
+    primary: str
+    fallback: tuple[str, ...] = ()
+    frontier_candidate: str | None = None
+
+
+@dataclass(frozen=True)
+class Policy:
+    """The fully-parsed, validated, immutable policy table (02 §5). Held in the
+    process-lifetime cache (02 §4). ``models`` preserves declared array order — the
+    deterministic tie-break for candidate resolution. ``model_index`` / ``model_order``
+    are derived at load for O(1) lookup on the hot path (REQ-PERF-01)."""
+    models: tuple[ModelEntry, ...]
+    defaults: dict[str, TierRoute]
+    by_task_type: dict[str, dict[str, TierRoute]]
+    model_index: dict[str, ModelEntry]
+    model_order: dict[str, int]
+
+
+# ---------------------------------------------------------------------------
 # Constants (00 §8)
 # ---------------------------------------------------------------------------
 DEFAULT_POLICY_FILENAME: str = "routing_policy.json"   # alongside model_routing.py in tools/
@@ -152,6 +188,240 @@ RECALL_TOOL_NAME: str = "vault_recall"
 REFUSAL_NO_ELIGIBLE_LOCAL: str = "no_eligible_local"      # REQ-GATE-02
 REFUSAL_FALLBACK_EXHAUSTED: str = "fallback_exhausted"    # REQ-FALL-02
 REFUSAL_FAIL_CLOSED: str = "fail_closed_no_local"         # REQ-GATE-05
+
+
+# ---------------------------------------------------------------------------
+# Policy loader / validator / cache (02 §3–§5)
+# ---------------------------------------------------------------------------
+_TIER_VALUES: tuple[str, ...] = tuple(t.value for t in SensitivityTier)
+_TASK_TYPE_VALUES: frozenset[str] = frozenset(t.value for t in TaskType)
+
+
+def _policy_path() -> Path:
+    """Resolve the policy file path (02 §3.1, REQ-CFG-01).
+
+    Precedence: ``$PAIOS_ROUTING_POLICY`` (when set and non-empty) else
+    ``DEFAULT_POLICY_FILENAME`` alongside this module. Does NOT read the file.
+    """
+    override = os.environ.get(POLICY_ENV_VAR)
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parent / DEFAULT_POLICY_FILENAME
+
+
+def _load_policy_file(path: Path) -> dict:
+    """Read and JSON-parse the policy file (02 §3.2).
+
+    EVERY failure — missing/unreadable file, bad encoding, malformed JSON, or a
+    non-object top-level — raises ``PolicyConfigError`` with a leak-free message naming
+    the path. Never returns a partial or defaulted policy.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PolicyConfigError(f"routing policy not readable at {path}: {exc}") from exc
+    try:
+        raw = json.loads(text)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise PolicyConfigError(f"routing policy at {path} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise PolicyConfigError(
+            f"routing policy at {path} must be a JSON object, got {type(raw).__name__}"
+        )
+    return raw
+
+
+def _parse_tier_route(obj: object, path: Path, where: str) -> TierRoute:
+    """Parse+shape-check one tier-route object into a ``TierRoute`` (02 §1.2)."""
+    if not isinstance(obj, dict):
+        raise PolicyConfigError(f"routing policy at {path}: {where} must be an object")
+    primary = obj.get("primary")
+    if not isinstance(primary, str) or not primary:
+        raise PolicyConfigError(
+            f"routing policy at {path}: {where} must have a non-empty string 'primary'"
+        )
+    fallback_raw = obj.get("fallback", [])
+    if not isinstance(fallback_raw, list) or not all(
+        isinstance(x, str) and x for x in fallback_raw
+    ):
+        raise PolicyConfigError(
+            f"routing policy at {path}: {where}.fallback must be a list of non-empty strings"
+        )
+    fc = obj.get("frontier_candidate")
+    if fc is not None and (not isinstance(fc, str) or not fc):
+        raise PolicyConfigError(
+            f"routing policy at {path}: {where}.frontier_candidate must be a non-empty string"
+        )
+    return TierRoute(primary=primary, fallback=tuple(fallback_raw), frontier_candidate=fc)
+
+
+def _validate_policy(raw: dict, path: Path) -> Policy:
+    """Validate raw policy JSON (structure S1–S5 + consistency C1–C3) and return a frozen
+    ``Policy`` (02 §5). All failures raise ``PolicyConfigError`` (code POLICY_CONFIG_INVALID)."""
+    # S1: models is a non-empty list of well-typed entries.
+    models_raw = raw.get("models")
+    if not isinstance(models_raw, list) or not models_raw:
+        raise PolicyConfigError(f"routing policy at {path}: 'models' must be a non-empty list")
+    models: list[ModelEntry] = []
+    for i, m in enumerate(models_raw):
+        if not isinstance(m, dict):
+            raise PolicyConfigError(f"routing policy at {path}: models[{i}] must be an object")
+        mid = m.get("id")
+        if not isinstance(mid, str) or not mid:
+            raise PolicyConfigError(
+                f"routing policy at {path}: models[{i}].id must be a non-empty string"
+            )
+        for flag in ("hosted", "trusted", "tools", "enabled"):
+            if not isinstance(m.get(flag), bool):
+                raise PolicyConfigError(
+                    f"routing policy at {path}: models[{i}].{flag} must be a bool"
+                )
+        models.append(
+            ModelEntry(
+                id=mid,
+                hosted=m["hosted"],
+                trusted=m["trusted"],
+                tools=m["tools"],
+                enabled=m["enabled"],
+            )
+        )
+
+    # S2: unique ids.
+    model_index: dict[str, ModelEntry] = {}
+    for m in models:
+        if m.id in model_index:
+            raise PolicyConfigError(
+                f"routing policy at {path}: duplicate model id '{m.id}'"
+            )
+        model_index[m.id] = m
+    model_order = {m.id: i for i, m in enumerate(models)}
+
+    # S3: defaults has all three tiers, each a tier-route.
+    defaults_raw = raw.get("defaults")
+    if not isinstance(defaults_raw, dict):
+        raise PolicyConfigError(f"routing policy at {path}: 'defaults' must be an object")
+    defaults: dict[str, TierRoute] = {}
+    for tier in _TIER_VALUES:
+        if tier not in defaults_raw:
+            raise PolicyConfigError(
+                f"routing policy at {path}: defaults missing tier '{tier}'"
+            )
+        defaults[tier] = _parse_tier_route(defaults_raw[tier], path, f"defaults.{tier}")
+
+    # S4: by_task_type keyed by TaskType values -> {tier -> tier-route}.
+    by_task_type: dict[str, dict[str, TierRoute]] = {}
+    btt_raw = raw.get("by_task_type", {})
+    if not isinstance(btt_raw, dict):
+        raise PolicyConfigError(f"routing policy at {path}: 'by_task_type' must be an object")
+    for tt, tier_map in btt_raw.items():
+        if tt not in _TASK_TYPE_VALUES:
+            raise PolicyConfigError(
+                f"routing policy at {path}: by_task_type has unknown task_type '{tt}'"
+            )
+        if not isinstance(tier_map, dict):
+            raise PolicyConfigError(
+                f"routing policy at {path}: by_task_type.{tt} must be an object"
+            )
+        parsed: dict[str, TierRoute] = {}
+        for tier, route in tier_map.items():
+            if tier not in _TIER_VALUES:
+                raise PolicyConfigError(
+                    f"routing policy at {path}: by_task_type.{tt} has unknown tier '{tier}'"
+                )
+            parsed[tier] = _parse_tier_route(route, path, f"by_task_type.{tt}.{tier}")
+        by_task_type[tt] = parsed
+
+    # S5: every referenced id exists in models.
+    def _check_refs(route: TierRoute, where: str) -> None:
+        ids = [route.primary, *route.fallback]
+        if route.frontier_candidate is not None:
+            ids.append(route.frontier_candidate)
+        for mid in ids:
+            if mid not in model_index:
+                raise PolicyConfigError(
+                    f"routing policy at {path}: {where} references unknown model id '{mid}'"
+                )
+
+    for tier, route in defaults.items():
+        _check_refs(route, f"defaults.{tier}")
+    for tt, tier_map in by_task_type.items():
+        for tier, route in tier_map.items():
+            _check_refs(route, f"by_task_type.{tt}.{tier}")
+
+    # C1: >=1 enabled local (hosted==false) model, else secret is unsatisfiable.
+    if not any((not m.hosted) and m.enabled for m in models):
+        raise PolicyConfigError(
+            f"routing policy at {path}: no enabled local (hosted=false) model — "
+            f"secret-tier work is unsatisfiable"
+        )
+
+    # C2: a sensitive frontier_candidate must be hosted AND trusted (across defaults+overrides).
+    def _check_sensitive_fc(route: TierRoute, where: str) -> None:
+        if route.frontier_candidate is None:
+            return
+        entry = model_index[route.frontier_candidate]
+        if not (entry.hosted and entry.trusted):
+            raise PolicyConfigError(
+                f"routing policy at {path}: {where}.frontier_candidate '{entry.id}' must be "
+                f"hosted and trusted"
+            )
+
+    _check_sensitive_fc(defaults[SensitivityTier.SENSITIVE.value], "defaults.sensitive")
+    for tt, tier_map in by_task_type.items():
+        if SensitivityTier.SENSITIVE.value in tier_map:
+            _check_sensitive_fc(
+                tier_map[SensitivityTier.SENSITIVE.value],
+                f"by_task_type.{tt}.sensitive",
+            )
+
+    # C3: no frontier_candidate and no hosted primary/fallback under secret.
+    def _check_secret(route: TierRoute, where: str) -> None:
+        if route.frontier_candidate is not None:
+            raise PolicyConfigError(
+                f"routing policy at {path}: {where} may not name a frontier_candidate under secret"
+            )
+        for mid in (route.primary, *route.fallback):
+            if model_index[mid].hosted:
+                raise PolicyConfigError(
+                    f"routing policy at {path}: {where} names hosted model '{mid}' under secret"
+                )
+
+    _check_secret(defaults[SensitivityTier.SECRET.value], "defaults.secret")
+    for tt, tier_map in by_task_type.items():
+        if SensitivityTier.SECRET.value in tier_map:
+            _check_secret(tier_map[SensitivityTier.SECRET.value], f"by_task_type.{tt}.secret")
+
+    return Policy(
+        models=tuple(models),
+        defaults=defaults,
+        by_task_type=by_task_type,
+        model_index=model_index,
+        model_order=model_order,
+    )
+
+
+# Process-lifetime cache (02 §4, TQ-4). Module-global; frozen Policy so readers see no tear.
+_POLICY_CACHE: Policy | None = None
+
+
+def get_policy(*, force_reload: bool = False) -> Policy:
+    """Return the validated ``Policy``, loading + validating once per process (02 §4).
+
+    Subsequent calls return the cached instance with no file I/O (REQ-PERF-01). A
+    ``PolicyConfigError`` leaves the cache unset so a corrected reload can succeed.
+    ``force_reload`` re-reads and re-validates in place (tests only).
+    """
+    global _POLICY_CACHE
+    if _POLICY_CACHE is None or force_reload:
+        path = _policy_path()
+        _POLICY_CACHE = _validate_policy(_load_policy_file(path), path)
+    return _POLICY_CACHE
+
+
+def _reset_policy_cache() -> None:
+    """Clear the process-lifetime policy cache (02 §4.1). Test seam; idempotent."""
+    global _POLICY_CACHE
+    _POLICY_CACHE = None
 
 
 # Public surface. ``route`` is added in item 006; do not list undefined names.

@@ -115,7 +115,14 @@
       "artifacts": [
         "specs/paios-daily-driver/model-routing/.rauf/state.json"
       ]
+    },
+    "forge-verify-impl": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/model-routing/.verification/VERIFY-impl-2026-06-30.md",
+      "findingsCount": 5,
+      "verifiedAt": "2026-07-01T03:28:14Z",
+      "appliedAt": "2026-07-01T03:34:16Z"
     }
   },
-  "updatedAt": "2026-07-01T03:23:10Z"
+  "updatedAt": "2026-07-01T03:34:16Z"
 }

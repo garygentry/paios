@@ -9,13 +9,11 @@ Stdlib-only on the decision path (REQ-MAINT-01): no MCP SDK, no provider SDK.
 """
 from __future__ import annotations
 
-import dataclasses
-import enum
 import json
 import os
 import sys
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -835,8 +833,9 @@ def route(
     entries = [policy.model_index[c] for c in cands]
     fc = _resolve_frontier(policy, task.task_type, rtier)
     gate = _apply_egress_gate(                                       # (f) enforcement floor
-        rtier, entries, frontier_candidate=fc, approved_model=approved_model
-    )
+        tier, entries, frontier_candidate=fc, approved_model=approved_model
+    )  # pass RAW tier: the gate re-resolves internally (§5) and needs the raw value to
+       # distinguish a fail-closed (uncertain-tier) refusal from a genuine secret one.
     decision = _build_decision(gate, task, rtier)                    # (g)
     _finalize(decision)                                             # write exactly one record
     return decision                                                 # (h) single return funnel

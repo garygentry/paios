@@ -203,6 +203,19 @@ class SecretFloorTest(RoutingTestCase):
         self.assertEqual(res.gate, mr.GateOutcome.BLOCKED)
         self.assertEqual(res.refusal_reason, mr.REFUSAL_NO_ELIGIBLE_LOCAL)
 
+    def test_secret_refusal_through_public_route_is_reasoned_and_audited(self):
+        # SC-2 / REQ-GATE-02: black-box counterpart to the whitebox gate backstop above. Under
+        # C1-strict a no-eligible-local table can't load, so we reach the public-API secret refusal
+        # by excluding the sole eligible local at CALL time. Assert it refuses with the correct
+        # reason AND writes exactly one audit record (the whitebox gate call bypasses _audit_route).
+        dec = mr.route(make_task(), memory.SensitivityTier.SECRET,
+                       exclude=frozenset({"local-x"}))
+        self.assertEqual(dec.outcome, mr.Outcome.REFUSED)
+        self.assertEqual(dec.gate, mr.GateOutcome.BLOCKED)
+        self.assertIsNone(dec.chosen_model)
+        self.assertEqual(dec.refusal_reason, mr.REFUSAL_NO_ELIGIBLE_LOCAL)
+        self.assertEqual(len(read_audit_records("route")), 1)
+
     def _is_hosted(self, model_id):
         return model_id in {"frontier-a", "frontier-b"}
 
@@ -298,6 +311,23 @@ class FailClosedTierTest(RoutingTestCase):
         with self.assertRaises(mr.PolicyConfigError) as ctx:
             mr.route(make_task(), None)
         self.assertEqual(ctx.exception.code, "POLICY_CONFIG_INVALID")
+
+    def test_bad_tier_no_local_refuses_via_gate_with_fail_closed_reason(self):
+        # SC-10 / REQ-GATE-05: the per-call runtime backstop for an UNCERTAIN tier. Like the
+        # secret backstop (C1 rejects a no-eligible-local table at LOAD), drive the gate directly
+        # with a hosted-only set and a fail-closed (non-SensitivityTier) tier — it REFUSES with the
+        # DISTINCT fail-closed reason, never a hosted fallback (INV-2). This is the branch route()
+        # reaches by passing the RAW tier to the gate, which re-resolves it internally (04 §5).
+        hosted_only = [
+            mr.ModelEntry(m["id"], m["hosted"], m["trusted"], m["tools"], m["enabled"])
+            for m in make_policy(include_local=False)["models"]
+        ]
+        res = mr._apply_egress_gate(None, hosted_only)
+        self.assertEqual(res.outcome, mr.Outcome.REFUSED)
+        self.assertEqual(res.gate, mr.GateOutcome.BLOCKED)
+        self.assertIsNone(res.chosen_model)
+        self.assertIsNone(res.candidate_model)
+        self.assertEqual(res.refusal_reason, mr.REFUSAL_FAIL_CLOSED)
 
 
 # ---------------------------------------------------------------------------
@@ -397,11 +427,12 @@ class InputValidationTest(RoutingTestCase):
 
     def test_error_message_is_leak_free(self):
         # REQ-ERR-01: the structured error message is human-actionable and leak-free.
-        try:
+        # assertRaises (not bare try/except) so the check can't pass vacuously if route() stops
+        # raising — the assertions below MUST run against a real RouteInputError.
+        with self.assertRaises(mr.RouteInputError) as ctx:
             mr.route({"task_type": "reason"}, memory.SensitivityTier.OPEN)
-        except mr.RouteInputError as e:
-            self.assertNotIn("Traceback", e.message)
-            self.assertTrue(e.message)
+        self.assertNotIn("Traceback", ctx.exception.message)
+        self.assertTrue(ctx.exception.message)
 
 
 # ---------------------------------------------------------------------------

@@ -97,6 +97,13 @@
       "artifacts": [
         "specs/paios-daily-driver/model-routing/backlog.json"
       ]
+    },
+    "forge-verify-backlog": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/model-routing/.verification/VERIFY-backlog-2026-06-30.md",
+      "findingsCount": 4,
+      "verifiedAt": "2026-06-30T00:00:00Z",
+      "appliedAt": "2026-06-30T00:00:00Z"
     }
   },
   "updatedAt": "2026-06-30T00:00:00Z"

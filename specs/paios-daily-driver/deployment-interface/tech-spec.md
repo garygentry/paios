@@ -74,6 +74,15 @@ python3 tools/memory.py drive \
 - `--tier` and `--task-type` are **required** `argparse` `choices=` drawn from
   `SensitivityTier` / `TaskType`; an unknown/missing value is rejected by argparse before any
   routing or recall (REQ-ERR-01, REQ-OP-06 caller-declared, never inferred).
+- **Seam-level validation (independent of argparse).** Because agents call `drive_task(...)`
+  directly (REQ-OP-02) and bypass argparse entirely, `drive_task` performs its own up-front
+  validation so the CLI and agent seams reject malformed input **identically** before any recall
+  or route call: it rejects a blank/whitespace-only `task` and a blank `recall_query` (when
+  explicitly passed), and validates that `tier` / `task_type` are members of `SensitivityTier` /
+  `TaskType` (coercing a bare string via the enum, raising on an unknown value — never inferring
+  a default). Failures raise an `OperatorFlowError` subclass carrying `.code` (REQ-ERR-01,
+  REQ-OP-06). This makes argparse `choices=` a redundant first line of defense for the CLI, not
+  the sole guard.
 - The importable seam mirrors the CLI exactly:
 
 ```python
@@ -110,7 +119,12 @@ substrate (not four stubs):
 2. assemble   → assemble_prompt(task, envelope.results)      # REQ-SEC-05 delimited data
 3. route      → route(RouteTask(task_type, requires_tools={RECALL_TOOL_NAME}), tier)
 4. approve?   → if decision.outcome is NEEDS_APPROVAL: approver.approve(EgressApproval(...))
-                 → on approve, re-call route(..., approved_model=decision.candidate_model)
+                 → on approve, re-call route(..., approved_model=decision.candidate_model);
+                     if the re-call does not return ROUTED (model disabled, policy reloaded,
+                     NEEDS_APPROVAL/REFUSED again) → surfaced RouteRefusedError, no invocation (§3.3)
+                 → on deny (or a still-non-ROUTED re-route), operator_flow writes the single
+                     op:"invoke" record with outcome ∈ {needs_approval, refused} itself
+                     (invoke() is never reached on this path) — see §3.8
 5. invoke     → model_invocation.invoke(decision, prompt, tier, transport=..., approved=...)
 6. write?     → if the invocation proposes a durable note:
                  approver.approve(WriteApproval(ProposedWrite)) → persist to knowledge/notes/
@@ -161,7 +175,7 @@ record. Outcomes:
 | `decision.outcome` | Flow action |
 |---|---|
 | `ROUTED` | proceed to invocation with `decision.chosen_model` |
-| `NEEDS_APPROVAL` | request egress approval (§3.4); on approve, re-call `route(task, tier, approved_model=decision.candidate_model)` → expect `ROUTED`; on deny → surfaced refusal |
+| `NEEDS_APPROVAL` | request egress approval (§3.4); on approve, re-call `route(task, tier, approved_model=decision.candidate_model)`. If the re-call returns `ROUTED` → proceed to invocation. If it returns `REFUSED` **or `NEEDS_APPROVAL` again** (e.g. the approved model was disabled or policy reloaded between calls) → treat as a surfaced refusal: raise `RouteRefusedError` carrying `decision.refusal_reason`, record per REQ-ERR-02 (§3.8 write locus), and do **not** invoke. On deny → surfaced refusal (no invocation) |
 | `REFUSED` | surface `decision.refusal_reason`; no invocation (REQ-ERR-02) |
 
 `route` never raises for a tier problem (fails closed to SECRET + records); it raises
@@ -202,6 +216,12 @@ obtained **before** the action; rejection blocks it (OQ-A floor). REQ-SEC-06: th
 grants no authority beyond these boundaries — sensitive egress and durable writes require an
 approving `Approver` regardless of human vs agent caller.
 
+When an **egress** approval is denied or cannot be resolved (no approver wired / non-interactive),
+`operator_flow` short-circuits before invocation **and itself writes the single `op:"invoke"`
+audit record** (`outcome` `refused` / `needs_approval`) so REQ-INV-06 holds even though
+`invoke()` is never called — see the write-locus table in §3.8. (A denied **write** approval
+gates persistence only and is surfaced/recorded per REQ-ERR-02; it is not an `op:"invoke"` event.)
+
 ### 3.5 Call-site egress re-check — fail closed (REQ-INV-03, REQ-SEC-01)
 
 `model_invocation.invoke()` does **not** trust the passed `RoutingDecision` blindly. Before
@@ -229,8 +249,9 @@ def _egress_permitted(decision: RoutingDecision, tier: SensitivityTier, *, appro
 
 Any uncertainty (non-`ROUTED`, unknown model, missing/disabled entry, unexpected tier) yields
 `False` → refusal, never egress (REQ-SEC-01). This uses only `get_policy()` /
-`Policy.model_index[id].{hosted,trusted,enabled}` (verified public in `model_routing.py:144`),
-never the `_apply_egress_gate` internal.
+`Policy.model_index` (verified public on `class Policy`, `model_routing.py:172`) indexed to a
+`ModelEntry` whose `{hosted,trusted,enabled}` flags are public fields (`class ModelEntry`,
+`model_routing.py:144`, fields `:148–151`), never the `_apply_egress_gate` internal.
 
 ### 3.6 Prompt assembly & injection control (REQ-SEC-05)
 
@@ -279,9 +300,17 @@ def invoke(
 
 - **Injectable transport (REQ-INV-04):** the default suite always injects a fake; the client
   never opens a socket in the default suite (REQ-TEST-01).
+- **Credential sourcing (lazy, egress-only).** `invoke()` reads `ANTHROPIC_API_KEY` (env only)
+  **lazily — only after the §3.5 re-check has passed and only for an actual-egress (`hosted`)
+  transport**, immediately before calling `transport.send(...)`. It is never read for a
+  non-egress verdict (fail-closed refusal, local/`hosted=False` model) or for an injected fake
+  transport, so the default hermetic suite (REQ-TEST-01) runs with **no** `ANTHROPIC_API_KEY`
+  set — the fake transport receives `api_key=""` and ignores it. A missing key on the live path
+  raises a generic `InvocationError` whose message names neither the key value nor the env
+  var contents (REQ-SEC-03).
 - **Reference real transport (`AnthropicHttpTransport`):** stdlib `urllib.request` POST to the
-  Anthropic Messages API. `decision.chosen_model` is the request model id; the API key is read
-  from `ANTHROPIC_API_KEY` (env only). Exercised only opt-in/manually — never in the default
+  Anthropic Messages API. `decision.chosen_model` is the request model id; the API key is the
+  one sourced lazily above. Exercised only opt-in/manually — never in the default
   suite. Chosen because paios defaults to Claude and the repo is stdlib-only (no SDK).
 - The client honors the routing decision (REQ-INV-02): it invokes `decision.chosen_model` and
   never selects or overrides it.
@@ -302,6 +331,24 @@ Written via the reused `memory._rotate_audit()` + `memory._audit_path()` pattern
 **no** prompt text, recalled content, credentials, or task body (REQ-SEC-03/05). `outcome` ∈
 `{sent, refused, needs_approval}`; `refusal_reason` names the fail-closed cause on refusal.
 This keeps the router's `op:"route"` record intact and joinable by `corr_id`.
+
+**Write locus — exactly one `op:"invoke"` record per attempt (REQ-INV-06, Success Criterion 4).**
+The record is written by whichever component actually resolves the attempt, so every attempt —
+including approval-stage refusals `invoke()` never sees — yields exactly one record:
+
+| Attempt resolution | Writer | `outcome` |
+|---|---|---|
+| Egress sent | `model_invocation.invoke()` | `sent` |
+| Fail-closed re-check inside `invoke()` (§3.5) | `model_invocation.invoke()` | `refused` |
+| Sensitive-egress approval **denied** at step 4 (before `invoke()`) | `operator_flow` | `refused` |
+| Egress approval **required but unresolved** (no approver wired / non-interactive) | `operator_flow` | `needs_approval` |
+
+Both writers use the same `memory._rotate_audit`/`_audit_path` writer and the same
+`decision.corr_id`, so the record shape and join key are identical regardless of locus. Because
+approval is resolved in `operator_flow` **before** step 5, `invoke()` never itself observes a
+`needs_approval` state — that outcome is produced only by `operator_flow`. The flow guarantees
+that a given attempt is resolved by exactly one of these paths (an approval-denied/unresolved
+attempt short-circuits before `invoke()`), so no attempt produces zero records and none produces two.
 
 ### 3.9 Durable write persistence (REQ-OP-07, REQ-UX-04, REQ-UX-05)
 
@@ -383,10 +430,10 @@ class DriveResult:
 |---|---|---|---|
 | Recall tool | `mcp_vault_server.handle_recall` (`mcp_vault_server.py:485`) | REQ-OP-04 recall w/ provenance + `op:"mcp-recall"` audit | Returns `RecallEnvelope`; raises `VaultServerError` subclasses; scope must be ⊆ `{inbox,notes,archive}` |
 | Router | `model_routing.route` (`model_routing.py:807`) | REQ-OP-05 decision + `op:"route"` audit | Writes exactly one route record; `chosen_model` usable only when `outcome is ROUTED`; approval hand-back via `approved_model=` |
-| Router policy | `model_routing.get_policy` (`model_routing.py:405`) | REQ-INV-03 call-site re-check | `Policy.model_index[id].{hosted,trusted,enabled}` are public (`model_routing.py:144`) |
+| Router policy | `model_routing.get_policy` (`model_routing.py:405`) | REQ-INV-03 call-site re-check | `Policy.model_index` public (`model_routing.py:172`); `ModelEntry.{hosted,trusted,enabled}` public fields (`model_routing.py:144`, `:148–151`) |
 | Sensitivity tiers | `memory.SensitivityTier` (`memory.py:56`) | REQ-SEC-02 canonical reuse | **Do not redefine** |
 | Recall shape | `memory.RecallResult` (`memory.py:377`) | provenance (`.path`) into prompt | 9-key TypedDict; **no** `sensitivity` field — do not rely on one |
-| Audit writer | `memory._audit_path`, `memory._rotate_audit` (`memory.py:544`,`1653`) | REQ-INV-06 `op:"invoke"` record | Shared `.cache/fts5/audit.log`; rotate-then-append; catch `OSError` |
+| Audit writer | `memory._audit_path`, `memory._rotate_audit` (`memory.py:543`,`1653`) | REQ-INV-06 `op:"invoke"` record | Shared `.cache/fts5/audit.log`; rotate-then-append; catch `OSError` |
 | Note render | `memory._render_note`, `memory.slug`, `memory.vault_root` (`memory.py:833`,`565`,`508`) | REQ-OP-07 durable write | Renderer is folder-agnostic; compose `vault_root()/"notes"` |
 | CLI parser | `memory.build_parser` (`memory.py:3081`) | REQ-OP-01 subcommand | Add one `sub.add_parser("drive").set_defaults(func=cmd_drive)`; lazy-import `operator_flow` |
 | Enums/token | `model_routing.TaskType`, `Outcome`, `RECALL_TOOL_NAME` | task construction, outcome branching | `RECALL_TOOL_NAME == "vault_recall"` |
@@ -415,12 +462,17 @@ to a stderr warning):
 - `model_invocation.InvocationError` (base) → `EgressRefused` (fail-closed refusal; carries
   the reason).
 - **REQ-ERR-01:** malformed input (missing `--task`, unknown `--tier`/`--task-type`, missing
-  required recall/route inputs) is rejected up front — argparse `choices=` for enums, explicit
-  guards for empties — never silently proceeding.
+  required recall/route inputs) is rejected up front — argparse `choices=` for enums on the CLI,
+  **plus `drive_task`'s own seam-level validation** (blank `task`/`recall_query`, non-member
+  `tier`/`task_type`; §2.3) so agent callers that bypass argparse are guarded identically —
+  never silently proceeding.
 - **REQ-ERR-02 / REQ-SEC-01:** every refusal (secret-egress attempt, router `REFUSED`,
   exhausted fallback, denied approval, fail-closed re-check) is surfaced to the operator **with
-  its reason** and recorded as an `op:"invoke"` audit record (for egress-stage refusals); never
-  a silent drop. On any uncertainty the most-restrictive outcome (no egress / no write) is taken.
+  its reason** and recorded; never a silent drop. Every **egress-stage** refusal — whether it
+  fails the §3.5 re-check inside `invoke()` or is denied/unresolved at the approval boundary
+  before `invoke()` — produces exactly one `op:"invoke"` audit record per the write-locus table
+  in §3.8 (`invoke()` for re-check refusals, `operator_flow` for approval-stage refusals). On any
+  uncertainty the most-restrictive outcome (no egress / no write) is taken.
 - **REQ-SEC-03:** credentials never appear in exceptions, audit records, or the assembled prompt.
 
 ## 8. Testing Approach

@@ -26,6 +26,13 @@
       "basedOnVersions": { "forge-1-prd": 2 },
       "artifacts": ["tech-spec.md"],
       "commit": "7a1442b"
+    },
+    "forge-verify-tech": {
+      "status": "findings-applied",
+      "findingsFile": ".verification/VERIFY-tech-2026-07-01.md",
+      "findingsCount": 5,
+      "verifiedAt": "2026-07-01T00:00:00Z",
+      "fixedAt": "2026-07-01T00:00:00Z"
     }
   },
   "updatedAt": "2026-07-01T00:00:00Z"

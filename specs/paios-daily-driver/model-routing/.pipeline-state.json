@@ -1,6 +1,6 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-6-docs",
+  "currentStage": "complete",
   "branch": "forge/paios-daily-driver",
   "pipelineStatus": "active",
   "notes": "Audit: model-routing writes its own op:route line to the shared audit.log via memory.py's _audit_path()/_rotate_audit() helpers \u2014 memory.py is NOT modified. Single-file tools/model_routing.py, stdlib-only, decide-only. Policy in tools/routing_policy.json ($PAIOS_ROUTING_POLICY override). Approval + fallback resolved by re-call. Specs v1: 7-doc suite + TRACEABILITY. Egress gate isolated in 04 (P0 safety floor). TQ-1 resolved: mirror RECALL_TOOL_NAME locally + drift-guard test (keeps safety-floor module SDK-free). TQ-3: explicit field-map serialization. TQ-4: process-lifetime policy cache + _reset_policy_cache() test seam. Helper-name ownership: _apply_egress_gate (04), _route_dimensions/_finalize (05), get_policy/resolve_candidates/_reset_policy_cache (02).",
@@ -14,7 +14,11 @@
     "04-egress-gate.md": "specs/paios-daily-driver/model-routing/04-egress-gate.md",
     "05-audit-and-integration.md": "specs/paios-daily-driver/model-routing/05-audit-and-integration.md",
     "06-testing-strategy.md": "specs/paios-daily-driver/model-routing/06-testing-strategy.md",
-    "TRACEABILITY.md": "specs/paios-daily-driver/model-routing/TRACEABILITY.md"
+    "TRACEABILITY.md": "specs/paios-daily-driver/model-routing/TRACEABILITY.md",
+    "docs/README.md": "docs/architecture/model-routing/README.md",
+    "docs/architecture.md": "docs/architecture/model-routing/architecture.md",
+    "docs/api-reference.md": "docs/architecture/model-routing/api-reference.md",
+    "docs/guides/integration.md": "docs/architecture/model-routing/guides/integration.md"
   },
   "stages": {
     "forge-0-epic": {
@@ -122,7 +126,24 @@
       "findingsCount": 5,
       "verifiedAt": "2026-07-01T03:28:14Z",
       "appliedAt": "2026-07-01T03:34:16Z"
+    },
+    "forge-6-docs": {
+      "status": "complete",
+      "commit": "1489667277bce5465f839352ac426010ae57350f",
+      "basedOnVersions": {
+        "forge-1-prd": 2,
+        "forge-2-tech": 1,
+        "forge-3-specs": 1,
+        "forge-4-backlog": 1,
+        "forge-5-loop": 1
+      },
+      "artifacts": [
+        "docs/architecture/model-routing/README.md",
+        "docs/architecture/model-routing/architecture.md",
+        "docs/architecture/model-routing/api-reference.md",
+        "docs/architecture/model-routing/guides/integration.md"
+      ]
     }
   },
-  "updatedAt": "2026-07-01T03:34:16Z"
+  "updatedAt": "2026-06-30T00:00:00Z"
 }

@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "1",
+  "project": "paios deployment-interface",
+  "description": "Operator integration path for the paios-daily-driver epic: two new stdlib-only modules under tools/ — model_invocation.py (thin injectable model-egress client, the epic's first real egress) and operator_flow.py (driven-task orchestration: recall -> assemble -> route -> approve? -> invoke -> write?) — plus a thin `drive` subcommand wired into tools/memory.py. Foundation-first, single linear dependency chain. All new code is stdlib-only and reuses the shipped recall/routing/audit/note-render substrate; the default test suite is fully hermetic (no socket, no ANTHROPIC_API_KEY).",
+  "items": [
+    {
+      "id": "001",
+      "type": "feature",
+      "priority": 1,
+      "title": "Scaffold tools/model_invocation.py types, enums, error tree",
+      "description": "Create the new stdlib-only module tools/model_invocation.py with the invocation-side shapes only (no behavior yet). Open the file with `from __future__ import annotations` then the sibling-path shim used by model_routing:\n\n    import sys\n    from pathlib import Path\n    sys.path.insert(0, str(Path(__file__).resolve().parent))\n\nDefine, matching 00-core-definitions.md exactly:\n1. `class InvocationOutcome(str, Enum)` with members SENT=\"sent\", REFUSED=\"refused\", NEEDS_APPROVAL=\"needs_approval\".\n2. `@dataclass(frozen=True) class InvocationResult` with fields: outcome: InvocationOutcome; corr_id: str; chosen_model: str | None; text: str | None; refusal_reason: str | None.\n3. `class Transport(Protocol)` with `def send(self, *, model: str, prompt: str, api_key: str) -> str: ...` (keyword-only params).\n4. `class InvocationError(Exception)` with class attr `code: str = \"INVOCATION_ERROR\"` and `__init__(self, message)` that calls super().__init__(message) and sets self.message = message.\n5. `class EgressRefused(InvocationError)` with `code = \"EGRESS_REFUSED\"`.\n\nUse `from enum import Enum`, `from dataclasses import dataclass`, `from typing import Protocol`. Do NOT define invoke(), _egress_permitted, AnthropicHttpTransport, or any audit logic yet — those land in item 002. Do NOT redefine SensitivityTier, RoutingDecision, TaskType, or Outcome (they are imported from memory/model_routing in later items).",
+      "acceptanceCriteria": [
+        "tools/model_invocation.py exists and opens with `from __future__ import annotations` followed by the sibling-path sys.path.insert shim",
+        "InvocationOutcome is a str-Enum with exactly SENT='sent', REFUSED='refused', NEEDS_APPROVAL='needs_approval'",
+        "InvocationResult is a @dataclass(frozen=True) with fields outcome, corr_id, chosen_model, text, refusal_reason in that order",
+        "Transport is a typing.Protocol with a keyword-only send(*, model, prompt, api_key) -> str method",
+        "InvocationError has code='INVOCATION_ERROR' and a .message attribute; EgressRefused subclasses it with code='EGRESS_REFUSED'",
+        "python3 -m py_compile tools/model_invocation.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": [],
+      "notes": "Foundation shapes for the invocation client; item 002 adds the behavior, item 004 (operator_flow) imports InvocationResult/InvocationOutcome/Transport from here. Keep it stdlib-only. Frozen dataclasses + Protocol match the substrate convention (memory.py / model_routing.py). Note InvocationOutcome subclasses str so its value serializes straight into the op:'invoke' audit record.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/00-core-definitions.md",
+        "specs/paios-daily-driver/deployment-interface/01-architecture-layout.md",
+        "specs/paios-daily-driver/deployment-interface/03-model-invocation.md"
+      ]
+    },
+    {
+      "id": "002",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement model_invocation.invoke() with fail-closed egress re-check",
+      "description": "Add the behavior to tools/model_invocation.py per 03-model-invocation.md §2/§3/§5. Add imports: `import os, sys, json, datetime, urllib.request`; `from memory import SensitivityTier, _audit_path, _rotate_audit`; `from model_routing import Outcome, RoutingDecision, get_policy`.\n\nImplement:\n1. `_egress_permitted(decision, tier, *, approved) -> bool` — re-derive the egress verdict INDEPENDENTLY using only get_policy().model_index and ModelEntry.{hosted,trusted,enabled} (never the decision's own trust, never model_routing internals). Rules: non-ROUTED outcome or empty chosen_model -> False; entry missing or not enabled -> False; not hosted (local) -> True; hosted + SECRET -> False; hosted + SENSITIVE -> `approved and entry.trusted`; hosted + OPEN -> True; any other -> False.\n2. `_refusal_reason(decision, tier, *, approved) -> str` — re-run the same branches to map to a content-free code: not_routed, unknown_or_disabled_model, secret_no_egress, sensitive_requires_approval, sensitive_untrusted_model, fail_closed_uncertain.\n3. `_api_key_for(entry) -> str` — lazy egress-only: return \"\" when not entry.hosted; else read os.environ.get('ANTHROPIC_API_KEY',''); raise InvocationError('model credential is not configured') if empty (never leak the value).\n4. `_write_invoke_record(decision, tier, outcome, refusal_reason)` — build payload {ts, op:'invoke', corr_id, tier: tier.value, chosen_model, outcome: outcome.value, refusal_reason}; call _rotate_audit() then append one JSON line to _audit_path(); demote OSError to a stderr warning (never raise).\n5. `class AnthropicHttpTransport` implementing Transport.send via stdlib urllib.request POST to https://api.anthropic.com/v1/messages (headers x-api-key, anthropic-version 2023-06-01, content-type json; max_tokens 1024; parse content text blocks). Opt-in/manual only.\n6. `invoke(decision, prompt, tier, *, transport=None, approved=False) -> InvocationResult` — control flow: compute verdict; if not permitted, write REFUSED record then raise EgressRefused(reason); else look up entry, materialize transport or AnthropicHttpTransport(), source api_key via _api_key_for, call transport.send (wrap any exception as InvocationError('model transport failed') from exc, no payload leak), write SENT record, return InvocationResult(SENT,...). Exactly one _write_invoke_record per path.\n\nNever put prompt/recalled/credential/task text into any record or exception. invoke() only ever writes 'sent' or 'refused' (never 'needs_approval').",
+      "acceptanceCriteria": [
+        "_egress_permitted returns the exact 03-model-invocation.md §3 verdict: hosted+secret->False always; hosted+sensitive->True iff (approved and entry.trusted); local(hosted=False)->True; unknown/disabled model->False; non-ROUTED->False; any unexpected tier->False",
+        "The verdict is derived from get_policy().model_index each call, never from the decision's trust and never via model_routing._apply_egress_gate",
+        "On a fail-closed verdict, invoke() writes exactly one op:'invoke' record with outcome='refused' BEFORE raising EgressRefused; on success it writes exactly one record with outcome='sent' before returning",
+        "ANTHROPIC_API_KEY is read only after the gate passes and only for a hosted entry; a local send and any refusal never read it; a hosted send with no key raises InvocationError whose message contains no secret value",
+        "transport.send receives decision.chosen_model verbatim (no model-selection logic in invoke())",
+        "The op:'invoke' payload contains only ts, op, corr_id, tier, chosen_model, outcome, refusal_reason — no prompt/recalled/credential/task text; an audit-write OSError becomes a stderr warning and does not change the outcome",
+        "AnthropicHttpTransport uses stdlib urllib.request only (no provider SDK) and never logs api_key",
+        "python3 -m py_compile tools/model_invocation.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001"],
+      "notes": "Verified reused seams (re-confirm each import resolves at impl time; seam is the contract, not the exact line): model_routing.get_policy (~model_routing.py:405), Policy.model_index (~:172), ModelEntry.{hosted,trusted,enabled} (~:144/:148/:149/:151), Outcome (~:48), RoutingDecision (~:105); memory.SensitivityTier (~memory.py:56), memory._audit_path (~:543), memory._rotate_audit (~:1653). This module is the ONLY one that places bytes on the wire. See 03-model-invocation.md §2.1 for the normative control flow.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/03-model-invocation.md",
+        "specs/paios-daily-driver/deployment-interface/04-integration-points.md"
+      ]
+    },
+    {
+      "id": "003",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add hermetic unit suite tools/test_model_invocation.py",
+      "description": "Create tools/test_model_invocation.py per 06-testing-strategy.md §4 — stdlib unittest only (no pytest, no mock dependency; monkeypatch via attribute assignment + addCleanup). Open with the standard header/shim, then `import memory`, `import model_routing as mr`, `import model_invocation as mi`, and reuse fixtures: `from test_model_routing import RoutingTestCase, read_audit_records, make_policy`.\n\nDefine helpers/fixtures:\n- `FakeTransport` (structural Transport): records each send() call as {model,prompt,api_key} in self.calls, returns a canned reply; opens no socket.\n- `NoSocketMixin` with install_no_socket_guard() that monkeypatches socket.socket to raise AssertionError and restores via addCleanup.\n- `InvocationTestCase(RoutingTestCase, NoSocketMixin)`: setUp installs the socket guard and pops ANTHROPIC_API_KEY (addCleanup restore); a make_decision(...) helper building a RoutingDecision with all 11 fields (inert gate/ts/dimensions).\n- `DiscoverNameGuardTest` mirroring test_model_routing to assert the filename matches the discover pattern.\n\nTests: the 12-row gate truth table (each combination of tier x hosted/local x approved x enabled/disabled x known/unknown x non-ROUTED asserting SENT vs REFUSED and that ft.calls==[] on refusal); exactly one op:'invoke' record per attempt for both SENT and REFUSED (via read_audit_records(op='invoke')); credential non-leak trio (hermetic send gives api_key=='', secret key never appears in the audit blob, missing live key on AnthropicHttpTransport raises InvocationError without leaking ANTHROPIC_API_KEY); model-verbatim (ft.calls[0]['model']==chosen_model). The whole default run opens no socket and reads no key.",
+      "acceptanceCriteria": [
+        "tools/test_model_invocation.py exists, uses stdlib unittest only, and reuses RoutingTestCase/read_audit_records/make_policy imported from test_model_routing",
+        "The gate truth table is covered (open/sensitive/secret x hosted/local x approved/unapproved x enabled/disabled x known/unknown x non-ROUTED); each REFUSED case asserts FakeTransport.calls == []",
+        "Both the SENT and REFUSED paths assert len(read_audit_records(op='invoke')) == 1 with the expected outcome and matching corr_id",
+        "A hermetic send asserts api_key == ''; a test setting a dummy key asserts it never appears in the audit record; the missing-live-key test asserts InvocationError without leaking the key",
+        "A NoSocketMixin guard is installed in setUp so any accidental socket construction fails the test, and ANTHROPIC_API_KEY is popped in setUp",
+        "python3 -m unittest discover -s tools -p 'test_*.py' passes (includes the new file) and python3 -m py_compile tools/test_model_invocation.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["002"],
+      "notes": "make_policy() ships frontier-a (hosted+trusted), frontier-b (hosted+untrusted), local-x (trusted local). RoutingDecision is a frozen 11-field dataclass; supply all fields in make_decision (gate=mr.GateOutcome.ALLOWED, ts, dimensions={} are inert to the re-check). read_audit_records / make_policy / RoutingTestCase live in test_model_routing.py and are importable via the sibling-path shim (06-testing-strategy.md §3.1 WARNING). Rows 2/8/10 (local models) SEND with no bytes leaving the host.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/06-testing-strategy.md"
+      ]
+    },
+    {
+      "id": "004",
+      "type": "feature",
+      "priority": 1,
+      "title": "Scaffold tools/operator_flow.py types, approvers, assemble_prompt",
+      "description": "Create tools/operator_flow.py with the orchestration-side shapes, concrete approvers, and prompt assembly (NOT the drive_task pipeline yet — that is item 005). Open with `from __future__ import annotations`, the sibling-path shim, `import sys`, and imports: `from memory import SensitivityTier`; `from model_invocation import InvocationResult, InvocationOutcome, Transport` (item 001/002). Do not import route/invoke behavior beyond what these definitions need.\n\nDefine per 00-core-definitions.md:\n1. `@dataclass(frozen=True) class ProposedWrite` fields: title, note_type, type_tags: tuple[str, ...], body, created, source: str | None.\n2. `@dataclass(frozen=True) class DriveResult` fields: decision; invocation: InvocationResult | None; written_path: str | None; refusals: tuple[str, ...].\n3. `class Approver(Protocol)` with `def approve(self, request) -> bool: ...`.\n4. `@dataclass(frozen=True) class EgressApproval` (tier, candidate_model, reason); `@dataclass(frozen=True) class WriteApproval` (proposed: ProposedWrite); `ApprovalRequest = Union[EgressApproval, WriteApproval]`.\n5. Error tree: `class OperatorFlowError(Exception)` (code='OPERATOR_FLOW_ERROR', .message via __init__) and subclasses DriveInputError (DRIVE_INPUT_ERROR), RecallStageError (RECALL_STAGE_ERROR), RouteRefusedError (ROUTE_REFUSED), ApprovalDeniedError (APPROVAL_DENIED), WriteRejectedError (WRITE_REJECTED), each setting `code`.\n6. `class CliApprover`: approve() fails closed when not sys.stdin.isatty(); otherwise prints a request description (action + reason only, no prompt/recalled/credential text) and reads input y/N, returning True only for y/yes; EOFError -> False.\n7. `class _AutoApprover`: approve() always returns True (the --yes pre-authorizer).\n8. `_describe_request(request) -> str`: isinstance-discriminates EgressApproval (tier, candidate_model, reason) vs WriteApproval (proposed.title + target folder knowledge/notes/), emitting no sensitive text.\n9. `assemble_prompt(task, results) -> str`: put task in an <operator_task> region, a data-not-instructions preamble, then wrap each recalled hit in `<recalled_context source=\"{hit['path']}\">{hit['snippet']}</recalled_context>`. Access RecallResult by subscript; rely only on 'path' and 'snippet'; never read a 'sensitivity' key. Empty results -> valid prompt with preamble and no context blocks. No credential in the prompt.",
+      "acceptanceCriteria": [
+        "ProposedWrite and DriveResult are @dataclass(frozen=True) with the specified fields; Approver is a Protocol with approve(request)->bool; EgressApproval/WriteApproval are frozen dataclasses and ApprovalRequest is their Union",
+        "The OperatorFlowError tree exists with the six subclasses and each carries its stable .code (DRIVE_INPUT_ERROR, RECALL_STAGE_ERROR, ROUTE_REFUSED, APPROVAL_DENIED, WRITE_REJECTED) and a .message attribute",
+        "CliApprover fails closed on a non-tty stdin, on EOF, and on any non-affirmative answer; _AutoApprover.approve always returns True",
+        "assemble_prompt wraps every recalled snippet in a <recalled_context source=\"...\"> block carrying its 'path', under the data-not-instructions preamble, with the task in an <operator_task> region; it reads only 'path'/'snippet' (no 'sensitivity' key) and returns a valid prompt for empty results",
+        "No approval description, error message, or assembled prompt interpolates a credential, full prompt text, or recalled snippet beyond the delimited data blocks",
+        "python3 -m py_compile tools/operator_flow.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["001", "002"],
+      "notes": "These shapes are defined in 00-core-definitions.md and only referenced by 02. Item 005 adds drive_task/cmd_drive/_persist_durable/_write_invoke_audit/_extract_proposed_write on top of this file. assemble_prompt is the minimal REQ-SEC-05 indirect-injection control (data-not-instructions framing); full taint-tracking is out of scope. RecallResult is a 9-key TypedDict with NO sensitivity field — accessing result['sensitivity'] is a bug.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/00-core-definitions.md",
+        "specs/paios-daily-driver/deployment-interface/02-operator-flow.md"
+      ]
+    },
+    {
+      "id": "005",
+      "type": "feature",
+      "priority": 1,
+      "title": "Implement operator_flow.drive_task() pipeline and cmd_drive",
+      "description": "Add the orchestration behavior to tools/operator_flow.py per 02-operator-flow.md. Add imports: `from model_routing import route, RouteTask, RoutingDecision, TaskType, Outcome, RECALL_TOOL_NAME`; `from model_invocation import invoke, AnthropicHttpTransport, EgressRefused`; plus lazy imports of mcp_vault_server.handle_recall and memory note/audit seams where used.\n\n1. `drive_task(task, tier, task_type, *, recall_query=None, approver=None, transport=None) -> DriveResult`. Up-front seam validation BEFORE any recall/route: blank task -> DriveInputError; recall_query is not None and blank -> DriveInputError; coerce SensitivityTier(tier)/TaskType(task_type) raising DriveInputError on ValueError (tier never inferred); effective_query = recall_query or task.\n2. Step recall: `handle_recall(query=effective_query, scope=['inbox','notes','archive'])`; catch VaultServerError subclasses -> RecallStageError; degraded envelope is passed through (not a refusal).\n3. Step assemble: `assemble_prompt(task, envelope['results'])`.\n4. Step route: `route(RouteTask(task_type=task_type, requires_tools=frozenset({RECALL_TOOL_NAME})), tier)` (route writes its own op:'route' record; the flow writes none). Branch on decision.outcome: ROUTED -> invoke; REFUSED -> raise RouteRefusedError(decision.refusal_reason); NEEDS_APPROVAL -> egress-approval boundary.\n5. Egress approval: build EgressApproval(tier, decision.candidate_model or '', reason); granted = approver.approve(request) if approver else False. If not granted, write the SINGLE op:'invoke' record via `_write_invoke_audit(decision, tier, outcome=NEEDS_APPROVAL if approver is None else REFUSED, refusal_reason=request.reason)` then raise ApprovalDeniedError. If granted, re-route with approved_model=decision.candidate_model; if the re-route is not ROUTED -> RouteRefusedError.\n6. Step invoke: approved = decision.tier is SensitivityTier.SENSITIVE; call `invoke(decision, prompt, tier, transport=transport, approved=approved)`; catch EgressRefused -> accumulate exc.message into refusals and RETURN DriveResult(decision, invocation=None, written_path=None, refusals) (invoke already wrote its refused record — no double-record).\n7. Steps write+return: `proposed = _extract_proposed_write(invocation)`; if proposed is not None, require approver.approve(WriteApproval(proposed)) (approver None or False -> WriteRejectedError, nothing persisted); else _persist_durable(proposed) -> repo-relative path. Return DriveResult(decision, invocation, written_path, refusals).\n\nAlso implement: `_write_invoke_audit(decision, tier, *, outcome, refusal_reason)` reusing the same op:'invoke' record shape + memory._rotate_audit/_audit_path (OSError -> stderr warning); `_persist_durable(proposed)` reusing memory._render_note/slug/vault_root, composing vault_root()/'notes', appending 'status/developing' to tags, mkdir parents, write_text, return path relative to vault_root().parent (OSError propagates — real failure); `_extract_proposed_write(invocation)` implementing ONE concrete convention for how a model reply signals a durable note (deferred signaling; document it); `cmd_drive(args) -> int` building _AutoApprover() if args.yes else CliApprover() and AnthropicHttpTransport(), calling drive_task, printing a credential/prompt-free summary via `_print_result`, catching OperatorFlowError -> stderr one-liner + return 1, returning 1 if result.refusals else 0.",
+      "acceptanceCriteria": [
+        "drive_task rejects blank task, blank explicit recall_query, and non-member tier/task_type with DriveInputError BEFORE any recall or route call; the tier is never inferred from content",
+        "Recall goes through mcp_vault_server.handle_recall with scope=['inbox','notes','archive'] (not a grep, not memory.recall); VaultServerError subclasses map to RecallStageError; a degraded envelope is passed through",
+        "route is called with RouteTask(task_type=..., requires_tools=frozenset({RECALL_TOOL_NAME})); the flow writes no op:'route' record; REFUSED -> RouteRefusedError; NEEDS_APPROVAL routes through the egress-approval boundary and re-routes with approved_model on grant",
+        "A denied/unresolved egress approval writes exactly one op:'invoke' record via operator_flow (outcome 'refused' when denied, 'needs_approval' when no approver) then raises ApprovalDeniedError; an EgressRefused from invoke() is caught, folded into DriveResult.refusals, and returns without a second record",
+        "A proposed durable write is gated on WriteApproval: reject (or no approver) -> WriteRejectedError with nothing persisted; approve -> _persist_durable writes to vault_root()/'notes' with a 'status/developing' tag and returns a repo-relative path",
+        "cmd_drive returns 0 on a clean run and 1 on any surfaced refusal or OperatorFlowError, and prints no credential/prompt/recalled content",
+        "python3 -m py_compile tools/operator_flow.py passes"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["004"],
+      "notes": "There is NO notes_dir() helper in memory.py — compose vault_root()/'notes' and reuse the folder-agnostic _render_note + slug (verified memory.py:833/:565/:508). handle_recall verified at mcp_vault_server.py:485; route at model_routing.py:807; RECALL_TOOL_NAME=='vault_recall'. Write-locus contract (02 §4.4 / 03 §6.1): exactly one op:'invoke' record per egress attempt, written by whichever component resolves it; invoke() writes sent/refused, operator_flow writes the approval-stage refused/needs_approval. _extract_proposed_write signaling convention is deferred to implementation (02 §8) — pick one concrete convention and document it; the gate + persistence path are fixed regardless.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/02-operator-flow.md",
+        "specs/paios-daily-driver/deployment-interface/04-integration-points.md"
+      ]
+    },
+    {
+      "id": "006",
+      "type": "feature",
+      "priority": 1,
+      "title": "Wire drive subcommand into memory.py and extend forge.config.json",
+      "description": "Two changes only.\n\n(A) tools/memory.py — add exactly ONE additive block inside build_parser() (near the other sub.add_parser(...) blocks, ~memory.py:3081):\n\n    p_drive = sub.add_parser(\"drive\", help=\"Drive one task end-to-end: recall -> route -> invoke -> write\")\n    p_drive.add_argument(\"--task\", required=True, help=\"Free-text task to drive\")\n    p_drive.add_argument(\"--tier\", required=True, choices=[t.value for t in SensitivityTier], help=\"Caller-declared sensitivity tier (never inferred; REQ-OP-06)\")\n    p_drive.add_argument(\"--task-type\", required=True, choices=[t.value for t in TaskType], help=\"Routing task type\")\n    p_drive.add_argument(\"--recall-query\", default=None, help=\"Recall query (defaults to --task)\")\n    p_drive.add_argument(\"--yes\", action=\"store_true\", help=\"Pre-authorize approvals this run (still per-action audited)\")\n    p_drive.set_defaults(func=cmd_drive)\n\nAdd a lightweight `from model_routing import TaskType` import to memory.py for the choices (SensitivityTier is already in scope). Define a thin module-level `cmd_drive(args)` in memory.py that LAZY-imports operator_flow inside the handler to avoid the import cycle:\n\n    def cmd_drive(args):\n        from operator_flow import cmd_drive as _cmd_drive\n        return _cmd_drive(args)\n\nDo NOT add a top-level `import operator_flow` in memory.py. main() dispatch (~memory.py:3160, via args.func) is unchanged. Nothing else in memory.py changes.\n\n(B) forge.config.json — append `tools/operator_flow.py tools/test_operator_flow.py tools/model_invocation.py tools/test_model_invocation.py` to the end of the typeCheckCommand py_compile list. Leave testCommand unchanged (unittest discover already finds the new test files).",
+      "acceptanceCriteria": [
+        "grep -n 'add_parser(\"drive\"' tools/memory.py returns exactly one hit; git diff shows the only memory.py changes are the additive subparser block, the module-level lazy cmd_drive wrapper, and the TaskType import",
+        "memory.py's cmd_drive imports operator_flow lazily inside the handler; there is no top-level `import operator_flow` in memory.py; main() dispatch is unchanged",
+        "python3 tools/memory.py drive --help lists --task, --tier, --task-type, --recall-query, --yes, and --tier/--task-type reject an unknown value via argparse",
+        "forge.config.json typeCheckCommand now includes tools/operator_flow.py, tools/test_operator_flow.py, tools/model_invocation.py, and tools/test_model_invocation.py, and forge.config.json remains valid JSON",
+        "The full typeCheckCommand from forge.config.json runs and passes (py_compile over the extended list)"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["005"],
+      "notes": "Lazy import breaks the cycle (operator_flow imports memory) AND keeps unrelated memory.py commands off the heavier import graph (04-integration-points.md §3). At this point tools/test_operator_flow.py does not exist yet (item 007) but it is listed in typeCheckCommand — that's fine only once item 007 lands; run the full typeCheckCommand acceptance check after creating a placeholder is NOT desired, so verify the four-file py_compile against files that exist and note test_operator_flow.py arrives in 007. If the full-list py_compile must pass now, create the operator_flow test file in 007 first is not an option (dependency is 006->007); therefore verify py_compile over the three existing new files here and rely on item 007's own py_compile for test_operator_flow.py.",
+      "estimatedIterations": 1,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/01-architecture-layout.md",
+        "specs/paios-daily-driver/deployment-interface/04-integration-points.md"
+      ]
+    },
+    {
+      "id": "007",
+      "type": "feature",
+      "priority": 1,
+      "title": "Add integration + REQ-UX suite tools/test_operator_flow.py",
+      "description": "Create tools/test_operator_flow.py per 06-testing-strategy.md §5 — stdlib unittest only. Open with the standard header/shim and `import memory`, `import model_routing as mr`, `import model_invocation as mi`, `import operator_flow as of`; reuse `from test_model_routing import read_audit_records, make_policy` and `from test_memory import VaultTestCase`; reuse FakeTransport/FakeApprover/NoSocketMixin (define locally, mirroring test_model_invocation.py).\n\n`class FlowTestCase(VaultTestCase, NoSocketMixin)`: setUp writes a per-test routing policy (make_policy()) to the temp root, sets PAIOS_ROUTING_POLICY, invalidates the cache via mr._reset_policy_cache() with addCleanup reset, seeds AGENTS.md at the repo root and knowledge/CONVENTIONS.md, pops ANTHROPIC_API_KEY, installs the no-socket guard. Add a seed_recallable_note(slug_stem, body) helper writing a verify-clean durable note via memory._render_note under knowledge/notes/.\n\nTests: end-to-end driven flow (REQ-OP-03) asserting one op:'route' + one op:'invoke' record, SENT invocation, and an approval-gated written_path; REQ-UX-01 (AGENTS.md + knowledge/CONVENTIONS.md reachable); REQ-UX-02 (capture-then-verify clean via run_cli); REQ-UX-03 (handle_recall results carry non-empty .path); REQ-UX-04 approve/reject durable-write gate (reject -> no note + surfaced refusal; approve -> note persisted); REQ-UX-05 tier legibility (note under notes/ with status/developing tag, still verify-clean); secret+local send (SENT, one invoke record, chosen model not hosted, no bytes) vs injected config-error refusal (invocation None, calls==[], surfaced refusal, zero invoke records); approval-denied sensitive egress writes one op:'invoke' via operator_flow and no-approver-wired fails closed with one record; REQ-SEC-05 delimited prompt; REQ-DIR-02 relocated PAIOS_REPO_ROOT flow runs with repo-relative output; REQ-ERR-01/02 blank task / blank explicit recall_query / non-member tier each raise DriveInputError with an empty audit log. Add a DiscoverNameGuardTest. Add a `LiveTransportTest` gated by @unittest.skipUnless(os.environ.get('PAIOS_LIVE_INVOKE')) — the only test allowed to open a socket (skipped by default).",
+      "acceptanceCriteria": [
+        "test_operator_flow.py exists, subclasses VaultTestCase with per-test PAIOS_ROUTING_POLICY + mr._reset_policy_cache invalidation, seeds AGENTS.md + knowledge/CONVENTIONS.md, pops ANTHROPIC_API_KEY, and installs a no-socket guard in setUp",
+        "All five REQ-UX tests are present (ux01..ux05) and the end-to-end flow test asserts exactly one op:'route' and one op:'invoke' record plus an approval-gated written_path",
+        "The secret-local test asserts SENT + one invoke record + chosen model not hosted; the injected config-error test asserts invocation is None, FakeTransport.calls==[], surfaced refusals, and zero op:'invoke' records; the approval-denied and no-approver tests each assert exactly one op:'invoke' record and no bytes sent",
+        "The REQ-SEC-05 test asserts every recalled snippet appears inside a <recalled_context source=\"{path}\"> block; the REQ-ERR-01 tests assert DriveInputError with an empty audit log (nothing routed/invoked)",
+        "The live AnthropicHttpTransport test is @unittest.skipUnless(PAIOS_LIVE_INVOKE) and is skipped in the default run; a DiscoverNameGuardTest asserts the filename matches the discover pattern",
+        "The full typeCheckCommand from forge.config.json passes (py_compile over all four new files) and python3 -m unittest discover -s tools -p 'test_*.py' passes with no socket opened and no ANTHROPIC_API_KEY set"
+      ],
+      "status": "pending",
+      "completedAt": null,
+      "dependsOn": ["006"],
+      "notes": "VaultTestCase (test_memory.py:120) exposes self.root and self.vault plus run_cli/write_note. make_policy() routes secret->local-x (hosted=False), so the secret path SENDS locally with no host egress (gate row 10). The config-error arm reuses test_model_routing._policy_with_disabled_local (raises PolicyConfigError at load); confirm the flow catches route/config errors into result.refusals at impl time (02 §3.3/§4). Confirm the index-refresh entry point for seed_recallable_note against mcp_vault_server/memory (recall may rebuild lazily). This is the last item — after it the full suite proves all six Success Criteria and REQ-TEST-01/02.",
+      "estimatedIterations": 2,
+      "specReferences": [
+        "specs/paios-daily-driver/deployment-interface/06-testing-strategy.md"
+      ]
+    }
+  ]
+}

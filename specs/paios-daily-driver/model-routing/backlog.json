@@ -69,8 +69,8 @@
         "_resolve_frontier(p, TaskType.REASON, SensitivityTier.SENSITIVE) returns the frontier-sonnet ModelEntry; for OPEN/SECRET it returns None",
         "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:06:18.548Z",
       "dependsOn": [
         "002"
       ],

@@ -424,6 +424,79 @@ def _reset_policy_cache() -> None:
     _POLICY_CACHE = None
 
 
+# ---------------------------------------------------------------------------
+# Deterministic candidate resolution (02 §6, ordering per 03 §6.1)
+# ---------------------------------------------------------------------------
+def _merged_route(
+    policy: Policy, task_type: TaskType, tier: SensitivityTier
+) -> TierRoute:
+    """Shallow-merge the ``by_task_type[task_type][tier]`` override over
+    ``defaults[tier]`` key-by-key (02 §1.3/§6).
+
+    A key present in the override replaces the same key from ``defaults``; an absent
+    key falls through. ``primary`` is always present (required) so it comes from the
+    override when one exists. ``frontier_candidate`` falls through to the default when
+    the override does not name one. PURE — no I/O, no randomness, no wall-clock.
+    """
+    base = policy.defaults[tier.value]
+    override = policy.by_task_type.get(task_type.value, {}).get(tier.value)
+    if override is None:
+        return base
+    fc = override.frontier_candidate
+    if fc is None:
+        fc = base.frontier_candidate
+    return TierRoute(
+        primary=override.primary,
+        fallback=override.fallback,
+        frontier_candidate=fc,
+    )
+
+
+def resolve_candidates(
+    policy: Policy, task_type: TaskType, tier: SensitivityTier
+) -> list[str]:
+    """Return the deterministically-ordered list of eligible candidate model ids
+    for ``(task_type, tier)`` (02 §6, 03 §6.1).
+
+    Order = merged ``primary`` -> merged ``fallback`` (declared order) -> merged
+    ``frontier_candidate`` (if any). Duplicates are dropped preserving the FIRST
+    occurrence. Only ids that exist in ``policy.model_index`` AND are ``enabled`` are
+    emitted. This is a total order — ``policy.model_order`` is the tie-break implicit in
+    the declared array order. PURE: no file I/O, no randomness, no wall-clock. The gate
+    (item 004) is applied afterward by the engine; this layer only proposes.
+    """
+    route = _merged_route(policy, task_type, tier)
+    ordered = [route.primary, *route.fallback]
+    if route.frontier_candidate is not None:
+        ordered.append(route.frontier_candidate)
+    result: list[str] = []
+    seen: set[str] = set()
+    for mid in ordered:
+        if mid in seen:
+            continue
+        seen.add(mid)
+        entry = policy.model_index.get(mid)
+        if entry is not None and entry.enabled:
+            result.append(mid)
+    return result
+
+
+def _resolve_frontier(
+    policy: Policy, task_type: TaskType, tier: SensitivityTier
+) -> ModelEntry | None:
+    """Resolve the EFFECTIVE ``frontier_candidate`` ModelEntry for ``(task_type, tier)``
+    using the same shallow merge as ``resolve_candidates`` (02 §6).
+
+    Returns the ``ModelEntry`` named by the merged route's ``frontier_candidate``, or
+    ``None`` when the route names none (only the ``sensitive`` tier sets one). The gate
+    (item 004) is the last word on whether it is offered. PURE — no I/O, no randomness.
+    """
+    route = _merged_route(policy, task_type, tier)
+    if route.frontier_candidate is None:
+        return None
+    return policy.model_index.get(route.frontier_candidate)
+
+
 # Public surface. ``route`` is added in item 006; do not list undefined names.
 __all__ = [
     "SensitivityTier",

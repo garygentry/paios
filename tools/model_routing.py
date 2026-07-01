@@ -497,6 +497,141 @@ def _resolve_frontier(
     return policy.model_index.get(route.frontier_candidate)
 
 
+# ---------------------------------------------------------------------------
+# Egress gate — the P0 enforcement floor (04-egress-gate.md)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class GateResult:
+    """The egress gate's verdict over a resolved candidate set (04 §2).
+
+    A pure value object: the gate computes it from (effective tier, candidate set,
+    frontier proposal, approved_model) with NO I/O and NO mutation. ``route()`` maps it
+    onto the shared ``RoutingDecision`` (00 §4). Gate-local — NOT a public export."""
+    gate: GateOutcome
+    outcome: Outcome
+    chosen_model: str | None
+    candidate_model: str | None
+    refusal_reason: str | None
+    rationale: str
+
+
+def _resolve_effective_tier(tier: object) -> SensitivityTier:
+    """Resolve a caller-supplied tier to the tier the gate enforces, failing CLOSED (04 §5).
+
+    A ``SensitivityTier`` member -> as-is; a bare str equal to a member VALUE -> that
+    member; anything else (None, wrong type, out-of-enum string) -> ``SECRET`` (most
+    restrictive — REQ-GATE-05, REQ-SEC-01). Run FIRST so hosted branches are unreachable
+    for uncertain tiers."""
+    if isinstance(tier, SensitivityTier):
+        return tier
+    if isinstance(tier, str):
+        try:
+            return SensitivityTier(tier)          # exact member VALUE match only
+        except ValueError:
+            return SensitivityTier.SECRET          # out-of-enum string -> fail closed
+    return SensitivityTier.SECRET                  # None / wrong type -> fail closed
+
+
+def _eligible_frontier(fc: ModelEntry | None) -> ModelEntry | None:
+    """Return the frontier candidate IFF offerable for a sensitive-tier route, else None (04 §7).
+
+    Offerable only when hosted AND trusted/no-retention AND enabled (REQ-GATE-03). The single
+    point enforcing "a non-trusted frontier candidate for sensitive is NEVER offered"."""
+    if fc is None:
+        return None
+    if fc.hosted and fc.trusted and fc.enabled:
+        return fc
+    return None
+
+
+def _refuse(reason: str, rationale: str) -> GateResult:
+    """Build a BLOCKED/REFUSED GateResult — the only refusal constructor (04 §6, INV-3)."""
+    return GateResult(
+        gate=GateOutcome.BLOCKED, outcome=Outcome.REFUSED,
+        chosen_model=None, candidate_model=None,
+        refusal_reason=reason, rationale=rationale,
+    )
+
+
+def _apply_egress_gate(
+    tier: object,
+    candidates: list[ModelEntry],
+    *,
+    frontier_candidate: ModelEntry | None = None,
+    approved_model: str | None = None,
+) -> GateResult:
+    """Apply the sensitivity-gated egress floor to a resolved candidate set (04 §6).
+
+    THE enforcement choke point (REQ-GATE-01..05, REQ-SEC-01). Pure: no I/O, no mutation,
+    deterministic. Raises nothing — every no-eligible case is a ``GateResult`` refusal.
+    NEVER returns a hosted chosen_model/candidate_model when the effective tier is SECRET or
+    fail-closed (INV-2, REQ-GATE-01)."""
+    effective = _resolve_effective_tier(tier)             # STEP 1 — fail closed FIRST (§5)
+    enabled = [m for m in candidates if m.enabled]        # defense-in-depth re-check (§3)
+
+    # ---- open: route freely per policy (REQ-GATE-04, REQ-ROUTE-04) -----------------------
+    if effective is SensitivityTier.OPEN:
+        if enabled:
+            chosen = enabled[0]                            # best-fit per policy order
+            return GateResult(
+                gate=GateOutcome.ALLOWED, outcome=Outcome.ROUTED,
+                chosen_model=chosen.id, candidate_model=None, refusal_reason=None,
+                rationale=f"open-tier: routed to best-fit '{chosen.id}' per policy "
+                          f"({'hosted' if chosen.hosted else 'local'}); no approval gate",
+            )
+        return _refuse(REFUSAL_FALLBACK_EXHAUSTED,
+                       "open-tier: no eligible candidate within policy/exclude set")
+
+    # ---- sensitive: trusted-local default; trusted-frontier opt-in via approval ----------
+    if effective is SensitivityTier.SENSITIVE:
+        local = next((m for m in enabled if not m.hosted), None)
+        if local is not None:
+            return GateResult(                            # REQ-ROUTE-06 default
+                gate=GateOutcome.ALLOWED, outcome=Outcome.ROUTED,
+                chosen_model=local.id, candidate_model=None, refusal_reason=None,
+                rationale=f"sensitive-tier: routed to trusted-local '{local.id}'; "
+                          f"no approval required (local-default)",
+            )
+        # No local route — consider the designated frontier candidate (REQ-GATE-03).
+        fc = _eligible_frontier(frontier_candidate)       # None unless hosted∧trusted∧enabled
+        if fc is None:
+            return _refuse(REFUSAL_NO_ELIGIBLE_LOCAL,
+                           "sensitive-tier: no eligible local route and no trusted "
+                           "frontier candidate; a non-trusted frontier is never offered")
+        if approved_model is not None and approved_model == fc.id:
+            return GateResult(                            # approval hand-back honored
+                gate=GateOutcome.ALLOWED, outcome=Outcome.ROUTED,
+                chosen_model=fc.id, candidate_model=None, refusal_reason=None,
+                rationale=f"sensitive-tier: approved trusted-frontier '{fc.id}' "
+                          f"(human-approved egress)",
+            )
+        return GateResult(                                # REQ-GATE-03 verdict
+            gate=GateOutcome.NEEDS_APPROVAL, outcome=Outcome.NEEDS_APPROVAL,
+            chosen_model=None, candidate_model=fc.id, refusal_reason=None,
+            rationale=f"sensitive-tier: best route is trusted-frontier '{fc.id}' — "
+                      f"human approval required before egress",
+        )
+
+    # ---- secret (and EVERY fail-closed collapse): local-only floor (REQ-GATE-01/02) ------
+    # `effective` is SECRET here — either a real secret tier, or a None/unknown/wrong-type
+    # tier that `_resolve_effective_tier` collapsed to SECRET (§5). Hosted is NEVER reached.
+    local = next((m for m in enabled if not m.hosted), None)
+    failed_closed = not isinstance(tier, SensitivityTier) or tier is not SensitivityTier.SECRET
+    if local is not None:
+        return GateResult(
+            gate=GateOutcome.ALLOWED, outcome=Outcome.ROUTED,
+            chosen_model=local.id, candidate_model=None, refusal_reason=None,
+            rationale=("fail-closed (unknown/uncertain tier): " if failed_closed
+                       else "secret-tier: ")
+                      + f"routed local-only to '{local.id}'",
+        )
+    return _refuse(
+        REFUSAL_FAIL_CLOSED if failed_closed else REFUSAL_NO_ELIGIBLE_LOCAL,
+        ("fail-closed (unknown/uncertain tier): " if failed_closed else "secret-tier: ")
+        + "no eligible local model; refusing — never a hosted fallback",
+    )
+
+
 # Public surface. ``route`` is added in item 006; do not list undefined names.
 __all__ = [
     "SensitivityTier",

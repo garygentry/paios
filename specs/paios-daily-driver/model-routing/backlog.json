@@ -96,8 +96,8 @@
         "open with an empty candidate list -> REFUSED REFUSAL_FALLBACK_EXHAUSTED; a fail-closed (tier=None) call with no local -> REFUSED REFUSAL_FAIL_CLOSED",
         "python3 -m unittest discover -s tools -p 'test_*.py' still passes"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:07:43.084Z",
       "dependsOn": [
         "002"
       ],

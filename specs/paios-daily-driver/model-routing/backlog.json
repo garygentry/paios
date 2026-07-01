@@ -205,8 +205,8 @@
         "ShippedDefaultPolicyTest loads the real tools/routing_policy.json and asserts the REQ-CFG-01 floor (>=1 enabled hosted + >=1 enabled trusted local)",
         "The suite remains stdlib-only (no pytest, no mock, no third-party runner)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:18:31.747Z",
       "dependsOn": [
         "007"
       ],

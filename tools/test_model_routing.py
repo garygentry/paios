@@ -21,7 +21,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 import sys
@@ -399,6 +402,285 @@ class InputValidationTest(RoutingTestCase):
         except mr.RouteInputError as e:
             self.assertNotIn("Traceback", e.message)
             self.assertTrue(e.message)
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.1 — PublicApiTest (SC-1, REQ-API-01, REQ-ROUTE-01)
+# ---------------------------------------------------------------------------
+class PublicApiTest(RoutingTestCase):
+    def test_import_and_call_returns_routing_decision(self):
+        # SC-1: route + RoutingDecision are importable and a call returns a RoutingDecision
+        # with the outcome->field invariant (00 §4 table).
+        from model_routing import route, RoutingDecision, RouteTask, TaskType  # importable surface
+        dec = route(make_task(TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertIsInstance(dec, RoutingDecision)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertIsNotNone(dec.chosen_model)
+
+    def test_chosen_model_comes_from_policy_not_hardcode(self):
+        # SC-1: the chosen model is the policy's open primary. Re-point the policy at a table
+        # whose open primary is a DISTINCT id and assert the choice tracks the file.
+        from model_routing import route
+        pol = make_policy()
+        pol["models"].append({"id": "frontier-z", "hosted": True, "trusted": True,
+                              "tools": True, "enabled": True})
+        pol["defaults"]["open"]["primary"] = "frontier-z"
+        self.write_policy(pol)
+        dec = route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertEqual(dec.chosen_model, "frontier-z")   # came from the edited table
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.4 — FallbackBoundaryTest (SC-4, REQ-FALL-01/02)
+# ---------------------------------------------------------------------------
+class FallbackBoundaryTest(RoutingTestCase):
+    def test_fallback_stays_within_open_boundary(self):
+        # SC-4 / REQ-FALL-01: excluding the open primary falls back to the NEXT eligible model
+        # in the configured order (frontier-a -> frontier-b), a deterministic total order.
+        dec = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN,
+                       exclude=frozenset({"frontier-a"}))
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertEqual(dec.chosen_model, "frontier-b")
+
+    def test_secret_fallback_never_crosses_to_hosted(self):
+        # SC-4 / REQ-FALL-01: excluding the local model on secret work does NOT escalate to a
+        # hosted fallback — it refuses (the boundary is never crossed by fallback).
+        dec = mr.route(make_task(), memory.SensitivityTier.SECRET,
+                       exclude=frozenset({"local-x"}))
+        self.assertEqual(dec.outcome, mr.Outcome.REFUSED)
+        self.assertIsNone(dec.chosen_model)
+
+    def test_exhausted_chain_yields_audited_refusal(self):
+        # SC-4 / REQ-FALL-02: when exclude exhausts every gate-eligible candidate, route()
+        # returns an audited REFUSED with the fallback-exhausted reason. One record is written.
+        dec = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN,
+                       exclude=frozenset({"frontier-a", "frontier-b", "local-x"}))
+        self.assertEqual(dec.outcome, mr.Outcome.REFUSED)
+        self.assertEqual(dec.refusal_reason, mr.REFUSAL_FALLBACK_EXHAUSTED)
+        self.assertEqual(len(read_audit_records("route")), 1)   # refusal is still audited
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.5 — AuditCompletenessTest / AuditCoexistenceTest (SC-5)
+# ---------------------------------------------------------------------------
+class AuditCompletenessTest(RoutingTestCase):
+    def test_every_outcome_writes_exactly_one_route_record(self):
+        # SC-5 / REQ-AUDIT-01 / REQ-OBS-01: routed, refused, AND needs_approval each write
+        # EXACTLY ONE op:"route" line — no silent routing.
+        for tier, kw, want in [
+            (memory.SensitivityTier.OPEN,      {}, mr.Outcome.ROUTED),
+            (memory.SensitivityTier.SECRET,    {"exclude": frozenset({"local-x"})}, mr.Outcome.REFUSED),
+            (memory.SensitivityTier.SENSITIVE, {"exclude": frozenset({"local-x"})}, mr.Outcome.NEEDS_APPROVAL),
+        ]:
+            with self.subTest(tier=tier):
+                dec = mr.route(make_task(), tier, **kw)
+                self.assertEqual(dec.outcome, want)
+                recs = read_audit_records("route")
+                self.assertEqual(len(recs), 1, f"{tier} wrote {len(recs)} route records")
+                memory._audit_path().unlink()              # reset for the next subTest
+
+    def test_route_record_captures_required_audit_fields(self):
+        # SC-5 / REQ-AUDIT-02: the record carries core decision (task_type, tier, chosen_model),
+        # gate outcome, dimensions, and ts + corr_id.
+        mr.route(make_task(mr.TaskType.SUMMARIZE), memory.SensitivityTier.OPEN)
+        rec = read_audit_records("route")[0]
+        for key in ("ts", "op", "task_type", "tier", "chosen_model", "gate",
+                    "outcome", "rationale", "dimensions", "corr_id"):
+            self.assertIn(key, rec)
+        self.assertEqual(rec["op"], "route")
+        self.assertEqual(rec["task_type"], "summarize")
+        self.assertTrue(rec["corr_id"])                    # correlation id present
+
+
+class AuditCoexistenceTest(RoutingTestCase):
+    def test_recall_op_and_route_op_lines_coexist_and_parse(self):
+        # SC-5 / REQ-AUDIT-03: a memory.py recall-op line and a routing route-op line live in
+        # the SAME audit.log and BOTH parse as JSON — one physical audit surface.
+        memory._audit("recall", "a query", 3, memory.INDEX_SCOPE_DEFAULT)  # the upstream writer
+        mr.route(make_task(), memory.SensitivityTier.OPEN)                  # the routing writer
+        all_recs = read_audit_records()                    # parses EVERY line (raises on bad JSON)
+        ops = {r["op"] for r in all_recs}
+        self.assertIn("recall", ops)                       # memory.py's op
+        self.assertIn("route", ops)                        # model_routing's op
+        self.assertEqual(len(all_recs), 2)                 # both, in one file
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.6 — PolicyEditabilityTest (SC-6, REQ-CFG-01, REQ-MAINT-02)
+# ---------------------------------------------------------------------------
+class PolicyEditabilityTest(RoutingTestCase):
+    def test_editing_policy_json_changes_chosen_model_no_code_change(self):
+        # SC-6: editing ONLY the policy file changes the chosen model for a task class.
+        first = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertEqual(first.chosen_model, "frontier-a")
+
+        pol = make_policy()
+        pol["models"].append({"id": "frontier-q", "hosted": True, "trusted": True,
+                              "tools": True, "enabled": True})
+        pol["defaults"]["open"]["primary"] = "frontier-q"
+        self.write_policy(pol)                              # rewrite + cache reset
+
+        second = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertEqual(second.chosen_model, "frontier-q")   # tracked the edit, no code change
+
+    def test_by_task_type_override_changes_only_that_class(self):
+        # REQ-MAINT-02: a by_task_type override steers one task type while the default governs
+        # the rest — volatile tuning lives in config.
+        pol = make_policy()
+        pol["models"].append({"id": "frontier-c", "hosted": True, "trusted": True,
+                              "tools": True, "enabled": True})
+        pol["by_task_type"] = {"codegen": {"open": {"primary": "frontier-c"}}}
+        self.write_policy(pol)
+        codegen = mr.route(make_task(mr.TaskType.CODEGEN), memory.SensitivityTier.OPEN)
+        reason = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertEqual(codegen.chosen_model, "frontier-c")  # override applied
+        self.assertEqual(reason.chosen_model, "frontier-a")   # default unchanged
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.8 — DeterminismTest (SC-9, REQ-ROUTE-05)
+# ---------------------------------------------------------------------------
+class DeterminismTest(RoutingTestCase):
+    def _decision_signature(self, dec):
+        # Compare decisions IGNORING the two permitted non-determinisms (00 §4): corr_id and ts.
+        dims = tuple(sorted((k, tuple(v) if isinstance(v, list) else v)
+                            for k, v in dec.dimensions.items()))
+        return (dec.outcome, dec.chosen_model, dec.candidate_model, dec.tier, dec.task_type,
+                dec.gate, dec.rationale, dims, dec.refusal_reason)
+
+    def test_identical_inputs_yield_identical_decision_across_calls(self):
+        # SC-9 / REQ-ROUTE-05: same RouteTask/tier/policy => same decision over repeated calls;
+        # only corr_id/ts vary.
+        task = make_task(mr.TaskType.CLASSIFY, requires_tools=frozenset({"vault_recall"}),
+                         context_budget=8000)
+        sigs = {self._decision_signature(mr.route(task, memory.SensitivityTier.OPEN))
+                for _ in range(10)}
+        self.assertEqual(len(sigs), 1)                     # exactly one distinct decision
+
+    def test_corr_id_varies_but_decision_does_not(self):
+        # tech-spec §3.7: corr_id is the ONE permitted non-determinism, isolated to identity.
+        a = mr.route(make_task(), memory.SensitivityTier.OPEN)
+        b = mr.route(make_task(), memory.SensitivityTier.OPEN)
+        self.assertNotEqual(a.corr_id, b.corr_id)          # identity differs
+        self.assertEqual(self._decision_signature(a), self._decision_signature(b))  # decision same
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.10 — OpenFrontierTest (SC-11, REQ-ROUTE-04, REQ-GATE-04)
+# ---------------------------------------------------------------------------
+class OpenFrontierTest(RoutingTestCase):
+    def test_open_routes_best_fit_frontier_no_approval_gate(self):
+        # SC-11 / REQ-ROUTE-04 / REQ-GATE-04: open work with no overriding budget/tool constraint
+        # routes to the policy's best-fit frontier (hosted) primary, gate ALLOWED, no approval.
+        dec = mr.route(make_task(mr.TaskType.REASON), memory.SensitivityTier.OPEN)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertEqual(dec.chosen_model, "frontier-a")   # hosted frontier default
+        self.assertEqual(dec.gate, mr.GateOutcome.ALLOWED)
+        self.assertIsNone(dec.candidate_model)             # no approval gate for open
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.15 — ToolAccessDimensionTest (REQ-DIM-03, core lane)
+# ---------------------------------------------------------------------------
+class ToolAccessDimensionTest(RoutingTestCase):
+    """The tool-access dimension is pure routing logic and does NOT depend on recall-tool
+    availability, so it is verified in the CORE lane. Uses a GENERIC required-tool token."""
+
+    def test_tools_required_never_selects_a_non_tools_model(self):
+        # REQ-DIM-03: with the only local model lacking tools, a tools-requiring task on secret
+        # (local-only floor) cannot reach a tools-capable local and REFUSES.
+        self.write_policy(make_policy(local_tools=False))
+        dec = mr.route(make_task(requires_tools=frozenset({"any-tool"})),
+                       memory.SensitivityTier.SECRET)
+        self.assertNotEqual(dec.outcome, mr.Outcome.ROUTED)   # no tools-capable local => refuse
+        self.assertIsNone(dec.chosen_model)
+
+    def test_tools_capable_model_is_selected_when_available(self):
+        # REQ-DIM-03: with a tools-capable local present, the same task routes to it.
+        dec = mr.route(make_task(requires_tools=frozenset({"any-tool"})),
+                       memory.SensitivityTier.SECRET)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertEqual(dec.chosen_model, "local-x")         # tools:true in make_policy()
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.13 — PerformanceTest (REQ-PERF-01, tech-spec §3.10)
+# ---------------------------------------------------------------------------
+class PerformanceTest(RoutingTestCase):
+    N_RUNS = 200
+    PER_CALL_BUDGET_MS = 5.0   # tech-spec §3.10 loose bound, EXCLUDING the audit append
+
+    def test_route_never_opens_a_socket_on_the_decision_path(self):
+        # REQ-PERF-01: the decision path performs NO network I/O. Monkeypatch socket.socket to
+        # raise — if route() touches the network, the call fails loudly. (Hard structural floor.)
+        def _no_network(*a, **k):
+            raise AssertionError("route() must not open a socket (REQ-PERF-01)")
+        self.addCleanup(setattr, socket, "socket", socket.socket)
+        socket.socket = _no_network
+        dec = mr.route(make_task(), memory.SensitivityTier.OPEN)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)   # completed with no socket
+
+    def test_decision_path_imports_no_provider_sdk(self):
+        # REQ-PERF-01 / REQ-MAINT-01: the decision path is stdlib-only — no provider SDK leaks in
+        # via importing model_routing. Checked in a FRESH interpreter that imports ONLY the router.
+        probe = (
+            "import sys; sys.path.insert(0, %r); import model_routing; "
+            "bad=[m for m in ('openai','anthropic','httpx','requests') if m in sys.modules]; "
+            "assert not bad, bad" % str(Path(mr.__file__).resolve().parent)
+        )
+        proc = subprocess.run([sys.executable, "-c", probe],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0,
+                         f"router import pulled in a provider SDK (REQ-MAINT-01): {proc.stderr}")
+
+    def test_bulk_route_well_under_per_call_budget(self):
+        # REQ-PERF-01: a single decision completes well under 5 ms EXCLUDING the audit append.
+        # Measured as a bulk-loop mean over N runs. The audit write is excluded by patching
+        # _audit_route to a no-op so the bound reflects the in-memory decision only.
+        self.addCleanup(setattr, mr, "_audit_route", mr._audit_route)
+        mr._audit_route = lambda rec: None                 # exclude best-effort audit append
+        task = make_task(mr.TaskType.REASON)
+        t0 = time.perf_counter()
+        for _ in range(self.N_RUNS):
+            mr.route(task, memory.SensitivityTier.OPEN)
+        mean_ms = (time.perf_counter() - t0) * 1000.0 / self.N_RUNS
+        self.assertLess(mean_ms, self.PER_CALL_BUDGET_MS,
+                        f"mean route() {mean_ms:.3f} ms exceeds {self.PER_CALL_BUDGET_MS} ms")
+
+
+# ---------------------------------------------------------------------------
+# 06 §4.16 — ShippedDefaultPolicyTest (REQ-CFG-01) — does NOT subclass RoutingTestCase
+# ---------------------------------------------------------------------------
+class ShippedDefaultPolicyTest(unittest.TestCase):
+    """Validate the SHIPPED default policy tools/routing_policy.json (02 §2) — every other test
+    isolates behind a synthetic make_policy() temp table, so this is the only check that the real
+    shipped default loads and meets the REQ-CFG-01 floor. Points $PAIOS_ROUTING_POLICY at the
+    shipped file, not a temp one."""
+
+    def setUp(self):
+        self._shipped = Path(mr.__file__).resolve().parent / "routing_policy.json"
+        self._prev = os.environ.get(mr.POLICY_ENV_VAR)
+        os.environ[mr.POLICY_ENV_VAR] = str(self._shipped)
+        mr._reset_policy_cache()
+        self.addCleanup(mr._reset_policy_cache)
+        self.addCleanup(lambda: (os.environ.__setitem__(mr.POLICY_ENV_VAR, self._prev)
+                                 if self._prev is not None
+                                 else os.environ.pop(mr.POLICY_ENV_VAR, None)))
+
+    def test_shipped_policy_loads_without_error(self):
+        # REQ-CFG-01 / SC-1: the shipped routing_policy.json parses + validates.
+        self.assertTrue(self._shipped.exists(), "tools/routing_policy.json must ship (02 §2)")
+        policy = mr.get_policy()                               # raises PolicyConfigError on a bad file
+        self.assertIsNotNone(policy)
+
+    def test_shipped_policy_meets_the_req_cfg_01_floor(self):
+        # REQ-CFG-01: >=1 enabled hosted/frontier model AND >=1 enabled trusted local model.
+        models = json.loads(self._shipped.read_text(encoding="utf-8"))["models"]
+        enabled = [m for m in models if m["enabled"]]
+        self.assertTrue(any(m["hosted"] for m in enabled),
+                        "shipped policy needs >=1 enabled hosted/frontier model (REQ-CFG-01)")
+        self.assertTrue(any((not m["hosted"]) and m["trusted"] for m in enabled),
+                        "shipped policy needs >=1 enabled trusted local model (REQ-CFG-01, secret floor)")
 
 
 if __name__ == "__main__":

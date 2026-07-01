@@ -43,3 +43,14 @@
 - Dropped "open" from FailClosedTierTest.BAD_TIERS: a bare str equal to a member VALUE is a
   LEGITIMATE coercion per _resolve_tier, not fail-closed. Kept None/42/"sekret"/object().
 - Full suite green: 195 tests, 4 skipped (pre-existing).
+
+## Item 008 — remaining core-lane SC/REQ classes
+- Added to tools/test_model_routing.py: PublicApiTest, FallbackBoundaryTest,
+  AuditCompletenessTest, AuditCoexistenceTest, PolicyEditabilityTest, DeterminismTest,
+  OpenFrontierTest, ToolAccessDimensionTest, ShippedDefaultPolicyTest (does NOT subclass
+  RoutingTestCase — points at real routing_policy.json), PerformanceTest. Added top-level
+  imports socket/subprocess/time.
+- FIX vs spec §4.8: DeterminismTest._decision_signature put dec.dimensions.items() into a
+  set; requires_tools is a LIST (unhashable) -> TypeError. Coerce list values to tuple
+  before building the signature tuple.
+- Full suite green: 215 tests, 4 skipped (pre-existing).

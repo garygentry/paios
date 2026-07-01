@@ -35,8 +35,10 @@
       "fixedAt": "2026-07-01T00:00:00Z"
     },
     "forge-3-specs": {
-      "status": "in-progress",
+      "status": "complete",
       "version": 1,
+      "completedAt": "2026-07-01T17:20:00Z",
+      "commit": "a2463f9",
       "basedOnVersions": { "forge-1-prd": 2, "forge-2-tech": 1 },
       "artifacts": [
         "specs/paios-daily-driver/deployment-interface/00-core-definitions.md",

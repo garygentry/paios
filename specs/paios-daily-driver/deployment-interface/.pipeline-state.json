@@ -1,8 +1,8 @@
 {
   "epic": "paios-daily-driver",
-  "currentStage": "forge-2-tech",
+  "currentStage": "forge-3-specs",
   "branch": "forge/paios-daily-driver",
-  "notes": "Deliverable = operator integration path extending tools/memory.py: one driven-task flow (recall via MCP -> route via model-routing -> HITL approval -> tier-safe real model invocation -> approval-gated durable write). This feature OWNS a new thin, injectable model-invocation client (first real egress in the epic); gate re-checked at call site, fail closed, secret-tier credentials, approval before live sensitive egress, one audit record per invocation. All five REQ-UX-01 criteria must be automated + hermetic (no network in default suite). Windows/phone directional only.",
+  "notes": "Deliverable = operator integration path extending tools/memory.py: one driven-task flow (recall via MCP -> route via model-routing -> HITL approval -> tier-safe real model invocation -> approval-gated durable write). This feature OWNS a new thin, injectable model-invocation client (first real egress in the epic); gate re-checked at call site, fail closed, secret-tier credentials, approval before live sensitive egress, one audit record per invocation. All five REQ-UX-01 criteria must be automated + hermetic (no network in default suite). Windows/phone directional only. Tech-spec decisions: two new stdlib modules tools/operator_flow.py (orchestration + drive_task() seam + Approver Protocol) and tools/model_invocation.py (injectable Transport, independent fail-closed egress re-check via get_policy().model_index, op:'invoke' audit joined by corr_id, opt-in urllib->Anthropic transport); thin `drive` subcommand added to memory.build_parser(); recall via in-process mcp_vault_server.handle_recall(); prompt assembler delimits recalled content as data (REQ-SEC-05). IMPLEMENTATION FLAGS: no notes_dir() helper exists -- compose vault_root()/'notes' and reuse _render_note/slug for durable writes; rely on memory._audit_path/_rotate_audit and model_routing.get_policy as stable seams (verify importable at impl time); the ProposedWrite signaling convention (how a model response marks a durable-note proposal) is deferred to the worked flow in forge-3-specs.",
   "stages": {
     "forge-0-epic": { "status": "complete", "version": 1, "completedAt": "2026-06-25T22:15:03Z" },
     "forge-1-prd": {
@@ -18,6 +18,14 @@
       "findingsFile": ".verification/VERIFY-prd-2026-07-01.md",
       "findingsCount": 6,
       "verifiedAt": "2026-07-01T00:00:00Z"
+    },
+    "forge-2-tech": {
+      "status": "in-progress",
+      "version": 1,
+      "completedAt": "2026-07-01T00:00:00Z",
+      "basedOnVersions": { "forge-1-prd": 2 },
+      "artifacts": ["tech-spec.md"]
     }
-  }
+  },
+  "updatedAt": "2026-07-01T00:00:00Z"
 }

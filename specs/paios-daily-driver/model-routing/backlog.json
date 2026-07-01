@@ -17,8 +17,8 @@
         "RouteTask and RoutingDecision are frozen dataclasses (assigning an attribute raises FrozenInstanceError); SensitivityTier is imported from memory, not redefined in the module",
         "forge.config.json typeCheckCommand now includes tools/model_routing.py (but NOT tools/test_model_routing.py yet — that is added in item 007); testCommand is unchanged; memory.py and mcp_vault_server.py are byte-for-byte unchanged (git diff clean)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:01:46.322Z",
       "dependsOn": [],
       "notes": "Foundation for every later item. Mirror the existing error pattern in tools/mcp_vault_server.py (VaultServerError at :43) and the frozen-dataclass style in tools/memory.py. Keep the decision path stdlib-only — no MCP/provider SDK import.",
       "estimatedIterations": 1,
@@ -45,7 +45,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "The dimension set + gate are the stable contract; this table is volatile policy (C-7). The cache is process-lifetime by design (TQ-4) — no mtime watch. _reset_policy_cache is the seam the test suite (item 007) uses to load distinct tables in one process.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -69,7 +71,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "Determinism here is the foundation of REQ-ROUTE-05/SC-9: JSON array order is preserved by json.load, and model_order is the tie-break. The gate (item 004) is the last word over whatever this proposes.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -94,7 +98,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["002"],
+      "dependsOn": [
+        "002"
+      ],
       "notes": "This is the negative-memory floor at call time (REQ-GATE-01..05, REQ-SEC-01). Ordering is the guarantee: _resolve_effective_tier runs before branch dispatch, and hosted ids are reachable only inside the explicit open and sensitive-frontier branches. Depends only on ModelEntry (item 002) + enums/constants (item 001), so it can be built in parallel with items 003/005.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -119,7 +125,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["001"],
+      "dependsOn": [
+        "001"
+      ],
       "notes": "Explicit field-map (TQ-3) not asdict: the on-disk audit schema is a deliberate REQ-AUDIT-04 security surface. Mirror memory._audit (tools/memory.py:1608, OSError swallow at :1648). This item depends only on the foundation (item 001), so it can be built in parallel with items 003/004.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -145,7 +153,11 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["003", "004", "005"],
+      "dependsOn": [
+        "003",
+        "004",
+        "005"
+      ],
       "notes": "The single build+finalize+return funnel is what makes 'exactly one record, no silent routing' structural (REQ-AUDIT-01/REQ-OBS-01). The malformed-call-vs-tier-value boundary is the hard predicate: broken CALL raises (no record); uncertain TIER fails closed and records. This item integrates the whole module; the dedicated tests land in item 007.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -169,7 +181,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["006"],
+      "dependsOn": [
+        "006"
+      ],
       "notes": "Split from the original single test item to keep each iteration inside budget (verify V-004). This item owns the base harness + helpers + the P0/safety classes; item 008 adds the remaining SC/REQ classes to the SAME file. Mirror the two-lane pattern in tools/test_mcp_vault_server.py and the PAIOS_REPO_ROOT temp-vault isolation in tools/test_memory.py. C1-strict reconciliation resolves verify finding V-003.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -193,7 +207,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["007"],
+      "dependsOn": [
+        "007"
+      ],
       "notes": "Second half of the split core lane (verify V-004). Reuses item 007's harness in the same file. The 06 spec contains real, ready-to-adapt unittest method bodies for every class here.",
       "estimatedIterations": 1,
       "specReferences": [
@@ -216,7 +232,9 @@
       ],
       "status": "pending",
       "completedAt": null,
-      "dependsOn": ["008"],
+      "dependsOn": [
+        "008"
+      ],
       "notes": "Mirror the @unittest.skipUnless gating used in tools/test_mcp_vault_server.py so the safety-floor core lane never depends on the MCP SDK. The drift guard is cheap insurance for the mirrored RECALL_TOOL_NAME (TQ-1). RECALL_TOOL_NAME is verified at mcp_vault_server.py:113. Harness uses memory.recall per verify finding V-002 (resolves specs V-010).",
       "estimatedIterations": 1,
       "specReferences": [

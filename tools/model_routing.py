@@ -632,6 +632,103 @@ def _apply_egress_gate(
     )
 
 
+# ---------------------------------------------------------------------------
+# Audit writer & dimensions projection (05-audit-and-integration.md §3–§5)
+# ---------------------------------------------------------------------------
+def _eval_score(eval_history: dict | None) -> float | None:
+    """Extract ONE bounded numeric scalar from the free-form ``eval_history`` snapshot, or None.
+
+    The only value from ``eval_history`` permitted into the audit record (REQ-AUDIT-04). Reads a
+    single conventional scalar key — ``score`` preferred, else ``reliability`` — and coerces it
+    to ``float``. Anything else (key absent, value a nested dict/list, value not number-coercible,
+    or ``eval_history`` is None) yields ``None``. NEVER copies nested structure, NEVER returns a
+    container, NEVER raises (a malformed snapshot degrades to None, it does not break routing).
+    """
+    if not isinstance(eval_history, dict):
+        return None
+    for key in ("score", "reliability"):
+        if key in eval_history:
+            value = eval_history[key]
+            if isinstance(value, bool):          # bool is an int subclass — reject explicitly
+                return None
+            if isinstance(value, (int, float)):
+                return float(value)
+            if isinstance(value, str):
+                try:
+                    return float(value)          # tolerate a numeric string
+                except ValueError:
+                    return None
+            return None                          # nested dict/list/other → no content leaks
+    return None
+
+
+def _route_dimensions(task: RouteTask) -> dict:
+    """Project a ``RouteTask`` onto the FIXED scalar allow-list recorded in the audit
+    (00-core-definitions.md §5, REQ-AUDIT-04). Pure (no I/O, no mutation of ``task``).
+
+    Returns a NEW dict with exactly five keys — ``context_budget``, ``cost_budget``,
+    ``latency_budget_ms``, ``requires_tools`` (sorted ``list[str]``), ``eval_score``
+    (``float | None`` from ``_eval_score``). The free-form ``task.eval_history`` dict is NEVER
+    copied in. Tier-independent by construction — mandatory for the secret no-content floor
+    (SC-13)."""
+    return {
+        "context_budget": task.context_budget,
+        "cost_budget": task.cost_budget,
+        "latency_budget_ms": task.latency_budget_ms,
+        "requires_tools": sorted(task.requires_tools),
+        "eval_score": _eval_score(task.eval_history),
+    }
+
+
+def _audit_route(rec: RouteAuditRecord) -> None:
+    """Append exactly one ``op:"route"`` JSONL line to the shared paios ``audit.log`` (05 §3).
+
+    Mirrors ``memory._audit`` (tools/memory.py:1608) move-for-move: build an EXPLICIT field-map
+    payload dict (TQ-3 — NOT ``dataclasses.asdict``, so the on-disk schema stays a deliberate
+    REQ-AUDIT-04 surface), call ``_rotate_audit()`` first, append one JSONL line, swallow
+    ``OSError`` with a stderr warning. Persistence is best-effort (REQ-OBS-01); no network call
+    occurs. ``rec.dimensions`` MUST already be the ``_route_dimensions`` scalar allow-list."""
+    payload = {
+        "ts": rec.ts,
+        "op": rec.op,                       # always "route" — the op discriminator
+        "task_type": rec.task_type,
+        "tier": rec.tier,
+        "chosen_model": rec.chosen_model,
+        "candidate_model": rec.candidate_model,
+        "gate": rec.gate,                   # allowed | blocked | needs_approval
+        "outcome": rec.outcome,             # routed | refused | needs_approval
+        "rationale": rec.rationale,
+        "dimensions": rec.dimensions,       # the §5 scalar allow-list, never raw eval_history
+        "corr_id": rec.corr_id,
+    }
+    try:
+        _rotate_audit()
+        with _audit_path().open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except OSError as exc:                   # best-effort persistence — see 05 §4
+        print(f"warning: could not write routing audit log: {exc}", file=sys.stderr)
+
+
+def _finalize(decision: RoutingDecision) -> RoutingDecision:
+    """Build the audit record from a completed ``RoutingDecision``, write it, return the decision
+    unchanged. The SINGLE return funnel for ``route()`` (05 §4): exactly one ``RouteAuditRecord``
+    per outcome is what makes REQ-AUDIT-01 / REQ-OBS-01 structural rather than convention."""
+    rec = RouteAuditRecord(
+        ts=decision.ts,
+        task_type=decision.task_type.value,
+        tier=decision.tier.value,
+        chosen_model=decision.chosen_model,
+        candidate_model=decision.candidate_model,
+        gate=decision.gate.value,
+        outcome=decision.outcome.value,
+        rationale=decision.rationale,
+        dimensions=decision.dimensions,   # already the §5 scalar allow-list
+        corr_id=decision.corr_id,
+    )
+    _audit_route(rec)
+    return decision
+
+
 # Public surface. ``route`` is added in item 006; do not list undefined names.
 __all__ = [
     "SensitivityTier",

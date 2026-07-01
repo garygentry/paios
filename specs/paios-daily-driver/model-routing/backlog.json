@@ -123,8 +123,8 @@
         "An OSError during the audit write is caught and warned to stderr and does not propagate",
         "memory.py is byte-for-byte unchanged; python3 -m unittest discover -s tools -p 'test_*.py' still passes"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:09:49.136Z",
       "dependsOn": [
         "001"
       ],

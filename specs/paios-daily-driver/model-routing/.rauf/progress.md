@@ -15,3 +15,12 @@
   post-parse, so an override's fallback always replaces. Fine for shipped policy + all
   acceptance criteria.
 - Verified against shipped policy; full tools/ suite green (175 tests, 4 skipped).
+
+## Item 005 — audit writer & dimensions projection
+- Added _eval_score (score→reliability, bool rejected, numeric-str tolerated, nested/other→None,
+  never raises), _route_dimensions (fixed 5-key scalar allow-list, sorted requires_tools, never
+  copies eval_history), _audit_route (explicit 11-key field-map NOT asdict; _rotate_audit then
+  append; OSError swallowed to stderr — mirrors memory._audit), _finalize (single return funnel).
+- All private; __all__ untouched. memory.py byte-for-byte unchanged (import-only seam).
+- Note: _eval_score returns on FIRST present key (per spec code) — if 'score' present but
+  non-numeric it yields None rather than falling through to 'reliability'.

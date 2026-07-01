@@ -729,6 +729,119 @@ def _finalize(decision: RoutingDecision) -> RoutingDecision:
     return decision
 
 
+# ---------------------------------------------------------------------------
+# Public entry point — decide-only orchestration (03-routing-engine.md)
+# ---------------------------------------------------------------------------
+def _validate_call(task: object) -> None:
+    """Validate the structural shape of a ``route()`` CALL (03 §4, REQ-ERR-01).
+
+    Raises ``RouteInputError`` (code ROUTE_INPUT_INVALID) with a leak-free message when
+    ``task`` is not a ``RouteTask`` instance, or its ``task_type`` is not a ``TaskType``
+    member (absent / wrong type / out-of-enum). No audit record is written on this path — a
+    malformed CALL is a caller bug, distinct from a per-call ``refused`` outcome. A
+    tier-value problem is NOT handled here; that fails closed with a record (``_resolve_tier``).
+    """
+    if not isinstance(task, RouteTask):
+        raise RouteInputError("route(task) requires a RouteTask instance")
+    if not isinstance(task.task_type, TaskType):
+        raise RouteInputError("route(task) requires task.task_type to be a TaskType member")
+
+
+def _resolve_tier(tier: object) -> SensitivityTier:
+    """Resolve a caller-supplied tier for the engine, failing CLOSED (03 §4).
+
+    Mirrors ``_resolve_effective_tier`` exactly so the tier recorded in the audit is the
+    effective tier the gate enforced: a ``SensitivityTier`` member -> as-is; a bare str equal
+    to a member VALUE -> that member; anything else -> ``SECRET``. Never raises."""
+    return _resolve_effective_tier(tier)
+
+
+def _apply_budget_hooks(
+    candidates: list[str], task: RouteTask, policy: Policy
+) -> list[str]:
+    """Apply budget/latency/cost hooks to an ordered candidate list (03 §5).
+
+    v1 pass-through: returns ``candidates`` unchanged, order preserved. The seam exists so
+    later versions can prune by ``context_budget`` / ``cost_budget`` / ``latency_budget_ms``
+    without touching the pipeline shape. Order-preserving and pure."""
+    return candidates
+
+
+def _filter_by_dimensions(
+    candidates: list[str], task: RouteTask, policy: Policy
+) -> list[str]:
+    """Filter an ordered candidate list by the task's dimension requirements (03 §5).
+
+    Order-preserving. When ``task.requires_tools`` is non-empty, keep only ids whose
+    ``policy.model_index[id].tools`` is True (REQ-DIM-03) — a non-tool model is never offered
+    for a tool-requiring task. Then apply the (v1 pass-through) budget hooks. Returns the
+    still-ordered, possibly-empty list; an empty list makes the gate refuse rather than route
+    to an ineligible model."""
+    result = candidates
+    if task.requires_tools:
+        result = [c for c in result if policy.model_index[c].tools]
+    return _apply_budget_hooks(result, task, policy)
+
+
+def _build_decision(
+    gate: GateResult, task: RouteTask, rtier: SensitivityTier
+) -> RoutingDecision:
+    """Map a ``GateResult`` onto the shared ``RoutingDecision`` (00 §4, 03 §7).
+
+    The gate already pairs ``GateOutcome`` with ``Outcome`` per the 00 §4 table, so this
+    copies them across verbatim. ``dimensions`` is the ``_route_dimensions`` scalar allow-list;
+    ``corr_id`` / ``ts`` are the only impure fields (a fresh uuid + wall-clock timestamp)."""
+    return RoutingDecision(
+        outcome=gate.outcome,
+        chosen_model=gate.chosen_model,
+        candidate_model=gate.candidate_model,
+        tier=rtier,
+        task_type=task.task_type,
+        gate=gate.gate,
+        rationale=gate.rationale,
+        dimensions=_route_dimensions(task),
+        corr_id=uuid.uuid4().hex,
+        ts=datetime.now(timezone.utc).isoformat(),
+        refusal_reason=gate.refusal_reason,
+    )
+
+
+def route(
+    task: RouteTask,
+    tier: object,
+    *,
+    approved_model: str | None = None,
+    exclude: frozenset[str] = frozenset(),
+) -> RoutingDecision:
+    """Route ``task`` at sensitivity ``tier`` to a model decision — the public entry point.
+
+    Decide-only (REQ-ROUTE-01): selects a model, enforces the sensitivity-gated egress floor,
+    and writes exactly one audit record. NEVER invokes a model, opens a socket, or imports a
+    provider SDK. The pipeline is fixed and has a single build+finalize+return funnel so
+    "exactly one record, no silent routing" is structural (REQ-AUDIT-01 / REQ-OBS-01):
+
+    (a) validate the CALL (malformed -> RouteInputError, no record);
+    (b) resolve the effective tier, failing closed on an uncertain tier;
+    (c)-(e) resolve + dimension-filter + exclude candidates against the cached policy;
+    (f) apply the egress gate — the last word on egress;
+    (g)-(h) build the decision, finalize (write the audit record), return.
+    """
+    _validate_call(task)                                             # (a) may raise; no record
+    rtier = _resolve_tier(tier)                                      # (b) fail closed
+    policy = get_policy()                                            # (c) cached; no I/O on hit
+    cands = resolve_candidates(policy, task.task_type, rtier)        # (d)
+    cands = _filter_by_dimensions(cands, task, policy)               # (e)
+    cands = [c for c in cands if c not in exclude]
+    entries = [policy.model_index[c] for c in cands]
+    fc = _resolve_frontier(policy, task.task_type, rtier)
+    gate = _apply_egress_gate(                                       # (f) enforcement floor
+        rtier, entries, frontier_candidate=fc, approved_model=approved_model
+    )
+    decision = _build_decision(gate, task, rtier)                    # (g)
+    _finalize(decision)                                             # write exactly one record
+    return decision                                                 # (h) single return funnel
+
+
 # Public surface. ``route`` is added in item 006; do not list undefined names.
 __all__ = [
     "SensitivityTier",

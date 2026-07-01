@@ -24,3 +24,22 @@
 - All private; __all__ untouched. memory.py byte-for-byte unchanged (import-only seam).
 - Note: _eval_score returns on FIRST present key (per spec code) — if 'score' present but
   non-numeric it yields None rather than falling through to 'reliability'.
+
+## Item 007 — core-lane harness + safety-floor classes
+- Created tools/test_model_routing.py (stdlib unittest only): DiscoverNameGuardTest,
+  RoutingTestCase base (dual $PAIOS_REPO_ROOT audit + $PAIOS_ROUTING_POLICY policy isolation),
+  make_policy/make_task/read_audit_records/_policy_with_disabled_local helpers, and P0 classes
+  SecretFloor/SensitiveApproval/ConfigValidation/FailClosedTier/SensitiveTrustedLocal/
+  SecretNoContent/InputValidation. Appended test_model_routing.py to forge typeCheckCommand.
+- C1-strict reconciliation (V-003): BOTH include_local=False AND _policy_with_disabled_local()
+  are rejected at LOAD by item 002's C1. So ConfigValidationTest/FailClosedTierTest assert the
+  load-time PolicyConfigError for the disabled-local table; SecretFloorTest proves the per-call
+  SECRET backstop by driving mr._apply_egress_gate() DIRECTLY with a hosted-only ModelEntry list
+  (bypassing get_policy validation) — the only way to reach the runtime no-local refusal.
+- C2-strict tweak: make_policy(frontier_trusted=False) must DROP sensitive.frontier_candidate,
+  else C2 (frontier_candidate must be hosted AND trusted) rejects the table at load. The
+  "untrusted frontier never offered" property then manifests as a refusal, which is what the
+  SC-12/SC-3 negative tests assert.
+- Dropped "open" from FailClosedTierTest.BAD_TIERS: a bare str equal to a member VALUE is a
+  LEGITIMATE coercion per _resolve_tier, not fail-closed. Kept None/42/"sekret"/object().
+- Full suite green: 195 tests, 4 skipped (pre-existing).

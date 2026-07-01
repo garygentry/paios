@@ -179,8 +179,8 @@
         "Audit isolation works: each test reads a fresh empty audit.log via a temp $PAIOS_REPO_ROOT; the SC-2/SC-13 'exactly one record'/'no secret content' assertions hold by reading the file back",
         "forge.config.json typeCheckCommand now also includes tools/test_model_routing.py; testCommand unchanged; the suite imports only stdlib + memory + model_routing (no pytest/mock)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:16:15.299Z",
       "dependsOn": [
         "006"
       ],

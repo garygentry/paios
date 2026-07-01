@@ -3,6 +3,6 @@
   "commitPrefix": "forge",
   "gitCommitAfterStage": true,
   "stack": "markdown-docs+python",
-  "typeCheckCommand": "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py tools/model_routing.py",
+  "typeCheckCommand": "python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/semantic.py tools/test_semantic.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py tools/model_routing.py tools/test_model_routing.py",
   "testCommand": "python3 -m unittest discover -s tools -p 'test_*.py'"
 }

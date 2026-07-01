@@ -683,5 +683,102 @@ class ShippedDefaultPolicyTest(unittest.TestCase):
                         "shipped policy needs >=1 enabled trusted local model (REQ-CFG-01, secret floor)")
 
 
+# ===========================================================================
+# 06 §5 — GATED RECALL-INTEGRATION LANE (SC-8, REQ-RECALL-02, TQ-1)
+# ---------------------------------------------------------------------------
+# This lane proves the recall-tool path end-to-end and guards the mirrored
+# capability token (mr.RECALL_TOOL_NAME) against drift. It is gated on
+# recall-tool importability so the core lane stays green with NO optional dep —
+# mirroring the MCP suite's @skipUnless(MCP_AVAILABLE) gating. The MCP SDK is
+# NEVER imported into model_routing.py's decision path; the recall token appears
+# there only as a string in requires_tools/dimensions.
+# ===========================================================================
+import importlib
+
+
+def _vault_importable() -> bool:
+    """Probe mcp_vault_server importability WITHOUT importing the MCP SDK into the core lane.
+    mcp_vault_server.py wraps its SDK import in try/except (its own 00 §1), so importing it for
+    the RECALL_TOOL_NAME drift guard does NOT require the SDK. Returns False on ANY exception so
+    the gated classes SKIP (never error) when the sibling module is unimportable (SDK absent)."""
+    try:
+        importlib.import_module("mcp_vault_server")
+        return True
+    except Exception:
+        return False
+
+
+_RECALL_AVAILABLE = _vault_importable()
+
+
+@unittest.skipUnless(_RECALL_AVAILABLE, "mcp_vault_server / recall tool not importable")
+class RecallToolDriftGuardTest(unittest.TestCase):
+    def test_mirrored_recall_tool_name_matches_source_of_truth(self):
+        # TQ-1 (00 §8, 05 §3): model_routing MIRRORS RECALL_TOOL_NAME as a local constant to keep
+        # the safety-floor module free of mcp_vault_server's transitive SDK probe. This guard
+        # asserts the mirror has NOT drifted from the canonical value (mcp_vault_server.py:113 ==
+        # "vault_recall"). If the source renames the tool, this fails loudly so the mirror re-syncs.
+        import mcp_vault_server
+        self.assertEqual(mr.RECALL_TOOL_NAME, mcp_vault_server.RECALL_TOOL_NAME)
+
+
+@unittest.skipUnless(_RECALL_AVAILABLE, "mcp_vault_server / recall tool not importable")
+class RecallIntegrationTest(RoutingTestCase):
+    def test_memory_backed_task_routes_to_tools_capable_model_then_harness_recalls(self):
+        # SC-8 / REQ-RECALL-02 (PRD §3.7): end-to-end memory-backed path.
+        #  (1) route() DECIDES: a task requiring the recall tool routes ONLY to a tools-capable
+        #      model (REQ-DIM-03) — and route() performs NO invocation (decide-only, REQ-ROUTE-02).
+        #  (2) the TEST HARNESS (not route()) then exercises recall, proving the path end-to-end.
+        #      The two steps are deliberately separate — that separation IS the test.
+        task = make_task(mr.TaskType.REASON,
+                         requires_tools=frozenset({mr.RECALL_TOOL_NAME}))
+        dec = mr.route(task, memory.SensitivityTier.OPEN)
+
+        # (1) the decision restricts to a tools-capable model (frontier-a/local-x have tools:true)
+        self.assertEqual(dec.outcome, mr.Outcome.ROUTED)
+        self.assertIn(mr.RECALL_TOOL_NAME, dec.dimensions["requires_tools"])
+        self.assertTrue(self._model_has_tools(dec.chosen_model))   # only tools-capable chosen
+
+        # (2) the HARNESS exercises recall — route() never did. Drive memory.recall directly: the
+        # SDK-free, always-available memory-backed retrieval path (06 §5.1, resolves V-010). NOT
+        # mcp_vault_server.handle_recall — its scope re-check (mcp_vault_server.py:407) drops a
+        # freshly-written knowledge/ note, so SC-8 would see zero hits. Retrieval is OUTSIDE route().
+        self.write_note("notes", "routing.md", body="which engine serves a request")
+        hits = self._harness_recall("engine serves a request")
+        self.assertTrue(any("routing.md" in (h.get("path") or "") for h in hits))
+
+    def test_route_writes_no_recall_audit_op(self):
+        # REQ-ROUTE-02: route() decides only — it writes a "route" record but NEVER a recall-op
+        # record (it did not invoke recall). Asserts the decide-only boundary at the audit layer.
+        task = make_task(requires_tools=frozenset({mr.RECALL_TOOL_NAME}))
+        mr.route(task, memory.SensitivityTier.OPEN)
+        self.assertEqual(len(read_audit_records("route")), 1)
+        self.assertEqual(read_audit_records("recall"), [])  # route() invoked no recall
+
+    def test_tools_constraint_excludes_non_tool_models(self):
+        # REQ-DIM-03: when the only enabled model lacking tools would otherwise win, a recall task
+        # never selects it. With local lacking tools, a secret recall task that cannot reach a
+        # tools-capable local refuses rather than route to a non-tools model.
+        self.write_policy(make_policy(local_tools=False))
+        dec = mr.route(make_task(requires_tools=frozenset({mr.RECALL_TOOL_NAME})),
+                       memory.SensitivityTier.SECRET)
+        self.assertNotEqual(dec.outcome, mr.Outcome.ROUTED)  # no tools-capable local => refuse
+
+    def _model_has_tools(self, model_id):
+        return model_id in {"frontier-a", "frontier-b", "local-x"}  # per make_policy() defaults
+
+    def _harness_recall(self, query):
+        # The harness drives retrieval — NOT route(). memory.recall(query) is the SDK-free,
+        # always-available memory-backed retrieval path (06 §5.1) and returns the note this test
+        # just wrote under the temp vault. handle_recall is NOT used (see the class comment).
+        return memory.recall(query)
+
+    def write_note(self, folder, filename, *, body):
+        # Minimal note writer under the temp $PAIOS_REPO_ROOT vault so harness recall has content.
+        d = Path(self._repo) / "knowledge" / folder
+        d.mkdir(parents=True, exist_ok=True)
+        (d / filename).write_text(f"---\ntype: concept\n---\n{body}\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
     unittest.main()

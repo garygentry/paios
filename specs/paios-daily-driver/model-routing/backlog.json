@@ -230,8 +230,8 @@
         "When mcp_vault_server is NOT importable, both gated classes are skipped (reported as skips, not failures)",
         "route() performs no MCP-tool invocation and imports no MCP SDK on the decision path (the recall token appears only as a string in requires_tools/dimensions)"
       ],
-      "status": "pending",
-      "completedAt": null,
+      "status": "done",
+      "completedAt": "2026-07-01T03:20:45.526Z",
       "dependsOn": [
         "008"
       ],

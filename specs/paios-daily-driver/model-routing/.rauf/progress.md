@@ -54,3 +54,15 @@
   set; requires_tools is a LIST (unhashable) -> TypeError. Coerce list values to tuple
   before building the signature tuple.
 - Full suite green: 215 tests, 4 skipped (pre-existing).
+
+## Item 009 — gated recall-integration lane + drift guard
+- Appended to tools/test_model_routing.py: `_vault_importable()` (importlib.import_module,
+  False on any exception), `_RECALL_AVAILABLE`, and two @skipUnless-gated classes:
+  RecallToolDriftGuardTest (TQ-1: mr.RECALL_TOOL_NAME == mcp_vault_server.RECALL_TOOL_NAME)
+  and RecallIntegrationTest (SC-8/REQ-RECALL-02).
+- RecallIntegrationTest: route() a recall-tool task -> ROUTED to a tools:true model; then the
+  HARNESS (not route()) exercises retrieval via memory.recall(query) — NOT handle_recall (its
+  scope re-check at mcp_vault_server.py:407 drops the fresh knowledge/ note -> zero hits).
+- In this env mcp_vault_server IS importable (tools/ on sys.path), so the 4 new tests RUN and
+  pass; verified skip path by blocking the import via a meta_path finder -> _RECALL_AVAILABLE=False.
+- Full suite green: 219 tests, 4 skipped (pre-existing, unrelated).

@@ -460,12 +460,13 @@ class AuditRecord:
     """One local audit-log line (REQ-OBS-01, spec 02 §5). Serialized as a JSONL object.
 
     ``q_sha256`` is the SHA-256 of the normalized query (never the plaintext).
-    ``op`` is one of "recall" | "index" | "eval". ``q_sha256`` is None for ops
-    without a query (e.g. index).
+    ``op`` is one of "recall" | "index" | "eval" | "mcp-recall" (the last is the
+    marker written by the MCP vault server; ``op`` is a free-form str, not enforced).
+    ``q_sha256`` is None for ops without a query (e.g. index).
     """
 
     ts: str                 # ISO-8601 UTC timestamp
-    op: str                  # one of "recall" | "index" | "eval"
+    op: str                  # "recall" | "index" | "eval" | "mcp-recall" (free-form, unenforced)
     q_sha256: str | None     # SHA-256 of normalized query; None for query-less ops (e.g. index)
     hits: int                # result/affected count
     scope: tuple[str, ...]   # active scope folder tuple
@@ -1609,7 +1610,7 @@ def _audit(op: str, query: str | None, hits: int, scope: tuple[str, ...]) -> Non
     """Append one hashed ``AuditRecord`` JSONL line to ``_audit_path()`` (REQ-OBS-01, 02 §5).
 
     Builds and serializes one ``AuditRecord`` (00 §3): ``ts`` (ISO-8601 UTC), ``op`` (one of
-    "recall"|"index"|"eval"), ``q_sha256`` (SHA-256 hex of the normalized query, or None for
+    "recall"|"index"|"eval"|"mcp-recall"), ``q_sha256`` (SHA-256 hex of the normalized query, or None for
     query-less ops such as index/eval), ``hits`` (result count), ``scope`` (the active scope
     tuple, serialized as a list). **Never writes the plaintext query or any note content**
     (REQ-OBS-01 / REQ-SEC-02). Calls ``_rotate_audit()`` first so the file stays bounded.
@@ -1619,7 +1620,7 @@ def _audit(op: str, query: str | None, hits: int, scope: tuple[str, ...]) -> Non
     anywhere (REQ-SEC-01).
 
     Args:
-        op: "recall" | "index" | "eval".
+        op: "recall" | "index" | "eval" | "mcp-recall" (free-form str; not runtime-validated).
         query: The raw user query (recall), or None (index/eval / filter-only recall). Hashed,
             never stored verbatim.
         hits: Result/notes/criteria count, recorded as given.

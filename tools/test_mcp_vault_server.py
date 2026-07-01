@@ -56,7 +56,15 @@ def _inject_fake_recall(testcase, *, results, semantic_used):
 
 
 def _fake_hit(path):
-    """A minimal valid 9-key RecallResult (00 §2) for a given in-scope path."""
+    """A minimal valid 9-key RecallResult (00 §2) for a given lifecycle-relative path.
+
+    Real recall paths are repo-relative and rooted at the vault dir (e.g.
+    "knowledge/notes/x.md", memory.py:316), so the vault-root prefix is prepended here to
+    match production data — this is what actually exercises filter_hits_to_scope's prefix
+    stripping (04 §4). Callers pass the lifecycle-relative path, e.g. "notes/ok.md".
+    """
+    if path and not path.startswith("knowledge/"):
+        path = f"knowledge/{path}"
     return {"path": path, "title": "T", "snippet": "s", "type": "concept",
             "status": "seed", "created": "2026-06-01", "score": 1.0,
             "markers": [], "origin": "lexical"}
@@ -292,8 +300,8 @@ class PathRecheckTest(unittest.TestCase):
         off_scope = _fake_hit("sources/leak.md")  # exempt folder — must be dropped
         kept = mvs.filter_hits_to_scope([in_scope, off_scope], allowed)
         paths = [h["path"] for h in kept]
-        self.assertIn("notes/ok.md", paths)
-        self.assertNotIn("sources/leak.md", paths)
+        self.assertIn("knowledge/notes/ok.md", paths)
+        self.assertNotIn("knowledge/sources/leak.md", paths)
 
     def test_path_recheck_keeps_all_in_scope_hits_in_order(self):
         # 04 §4: every in-scope hit kept, original order preserved (no re-rank, no false positives).
@@ -301,13 +309,50 @@ class PathRecheckTest(unittest.TestCase):
         hits = [_fake_hit("notes/a.md"), _fake_hit("inbox/b.md"), _fake_hit("archive/c.md")]
         kept = mvs.filter_hits_to_scope(hits, allowed)
         self.assertEqual([h["path"] for h in kept],
-                         ["notes/a.md", "inbox/b.md", "archive/c.md"])
+                         ["knowledge/notes/a.md", "knowledge/inbox/b.md", "knowledge/archive/c.md"])
 
     def test_filter_never_raises_on_missing_path(self):
         # 04 §4: a hit with no usable path is dropped, not raised.
         allowed = tuple(memory.INDEX_SCOPE_DEFAULT)
         kept = mvs.filter_hits_to_scope([{"path": ""}], allowed)
         self.assertEqual(kept, [])
+
+
+class HandleRecallScopeDropTest(unittest.TestCase):
+    """End-to-end regression guard for VERIFY-impl V-001/V-004: an off-scope hit must be
+    dropped by the defense-in-depth re-check inside the FULL handle_recall pipeline (not just
+    filter_hits_to_scope in isolation), with count/audit reflecting the post-filter total."""
+
+    def test_off_scope_hit_dropped_through_handle_recall(self):
+        # 04 §4/§6: feed a mixed in-scope/off-scope result set through handle_recall; the
+        # off-scope hit is absent from the envelope, count is post-filter, audit hits match.
+        _inject_fake_recall(
+            self,
+            results=[_fake_hit("notes/ok.md"), _fake_hit("sources/leak.md")],
+            semantic_used=True,
+        )
+        spy = _spy_audit(self)
+        env = mvs.handle_recall(query="q")
+        paths = [h["path"] for h in env["results"]]
+        self.assertIn("knowledge/notes/ok.md", paths)
+        self.assertNotIn("knowledge/sources/leak.md", paths)  # would regress if V-001 returns
+        self.assertEqual(env["count"], 1)
+        self.assertEqual(spy.last["hits"], 1)  # audited count is post-filter (02 §8)
+
+    def test_filter_runs_before_limit_slice_no_under_serve(self):
+        # VERIFY-impl V-005: the re-check runs BEFORE the limit slice (04 §4), so a legitimate
+        # drop does not under-serve — an in-scope hit past a dropped one still fills the limit.
+        _inject_fake_recall(
+            self,
+            results=[_fake_hit("sources/leak.md"),   # off-scope — dropped
+                     _fake_hit("notes/a.md"),
+                     _fake_hit("notes/b.md")],
+            semantic_used=True,
+        )
+        env = mvs.handle_recall(query="q", limit=2)
+        self.assertEqual([h["path"] for h in env["results"]],
+                         ["knowledge/notes/a.md", "knowledge/notes/b.md"])
+        self.assertEqual(env["count"], 2)  # limit filled from in-scope hits, not under-served
 
 
 class HandlerIsolationTest(unittest.TestCase):
@@ -381,7 +426,7 @@ class LimitSliceTest(unittest.TestCase):
         _inject_fake_recall(self, results=ordered, semantic_used=True)
         env = mvs.handle_recall(query="q", limit=3)
         self.assertEqual([h["path"] for h in env["results"]],
-                         ["notes/n0.md", "notes/n1.md", "notes/n2.md"])
+                         ["knowledge/notes/n0.md", "knowledge/notes/n1.md", "knowledge/notes/n2.md"])
 
     def test_audit_records_post_slice_served_count(self):
         # OQ-T4 / tech-spec §3.6 (02): _audit logs the POST-slice served count (what the harness
@@ -460,9 +505,11 @@ class AuditMarkerTest(unittest.TestCase):
         self.assertEqual(spy.calls, 1)
         self.assertEqual(spy.last["scope"], ("notes",))
 
-    def test_audit_does_not_receive_raw_query(self):
-        # REQ-OBS-01 floor: the server passes the query to _audit, which HASHES it. Here we assert
-        # the server calls _audit with the op marker; the hashing is memory.py's job.
+    def test_audit_op_marker_on_secret_looking_query(self):
+        # SC-5 / REQ-OBS-01: a secret-looking query still audits under the "mcp-recall" marker.
+        # This does NOT assert the query is withheld — the spy discards the query arg, and
+        # hashing the query so plaintext is never stored is memory._audit's covered responsibility
+        # (see test_memory). Named for what it verifies (VERIFY-impl V-009).
         _inject_fake_recall(self, results=[], semantic_used=True)
         spy = _spy_audit(self)
         mvs.handle_recall(query="secret words")
@@ -576,6 +623,68 @@ class StatusSideEffectTest(unittest.TestCase):
         self.assertGreaterEqual(avail_spy.calls, 1)
         _spy(self, mvs.semantic, "is_available", returns=False)
         self.assertTrue(mvs.handle_status()["degraded"])
+
+
+class ServeWiringSmokeTest(unittest.TestCase):
+    """Default-lane smoke test (no MCP SDK) of serve()'s registration wiring (VERIFY-impl V-003).
+
+    Stubs mvs.FastMCP so the real serve() path runs with the SDK absent: it exercises
+    assert_descriptors_pinned(), the pinned-descriptor metadata, isolated_handler wrapping of
+    BOTH handlers, and the V-006 input-schema assertion. True wire framing/parity/secret-floor
+    is covered by the @skipUnless protocol lane under the real SDK.
+    """
+
+    class _StubTool:
+        def __init__(self, name, parameters):
+            self.name = name
+            self.parameters = parameters
+
+    def _install_stub(self, *, recall_schema):
+        registered: dict = {}
+        outer = self
+
+        class _StubFastMCP:
+            def __init__(self, name):
+                self.name = name
+                self.ran = False
+
+            def add_tool(self, fn, *, name, description):
+                params = recall_schema if name == mvs.RECALL_TOOL_NAME else None
+                tool = outer._StubTool(name, params)
+                registered[name] = {"fn": fn, "description": description, "tool": tool}
+                return tool
+
+            def run(self):
+                self.ran = True
+
+        self.addCleanup(setattr, mvs, "FastMCP", mvs.FastMCP)
+        self.addCleanup(setattr, mvs, "MCP_AVAILABLE", mvs.MCP_AVAILABLE)
+        mvs.FastMCP = _StubFastMCP
+        mvs.MCP_AVAILABLE = True
+        return registered
+
+    def test_serve_registers_both_tools_wrapped_and_asserts_schema(self):
+        # SC-1 wiring: serve() registers exactly vault_recall + vault_status with metadata from
+        # the pinned builders, each wrapped by isolated_handler (a raising body → structured
+        # error, not a crash), and the V-006 schema assertion passes for a matching schema.
+        registered = self._install_stub(
+            recall_schema=mvs.build_recall_descriptor()["inputSchema"])
+        mvs.serve()
+        self.assertEqual(set(registered), {mvs.RECALL_TOOL_NAME, mvs.STATUS_TOOL_NAME})
+        self.assertEqual(registered[mvs.RECALL_TOOL_NAME]["description"],
+                         mvs.build_recall_descriptor()["description"])
+        recall_fn = registered[mvs.RECALL_TOOL_NAME]["fn"]
+        result = recall_fn()                                  # no args → ToolInputError, wrapped
+        self.assertTrue(mvs._is_error_result(result))
+        self.assertEqual(mvs._error_code(result), "TOOL_INPUT_INVALID")
+
+    def test_serve_fails_closed_on_drifted_input_schema(self):
+        # V-006: if the derived recall input schema diverges from the pinned inputSchema,
+        # serve() fails closed with DescriptorDriftError.
+        self._install_stub(
+            recall_schema={"type": "object", "additionalProperties": True, "properties": {}})
+        with self.assertRaises(mvs.DescriptorDriftError):
+            mvs.serve()
 
 
 # ---------------------------------------------------------------------------
@@ -725,6 +834,24 @@ class ProtocolDegradedTest(MCPVaultTestCase):
         self.assertTrue(env["degraded"])                  # degraded flag set (REQ-TOOL-04)
         self.assertGreaterEqual(env["count"], 1)          # lexical hits still returned (no hard fail)
         self.assertIn("alpha.md", json.dumps(env["results"]))
+
+
+@unittest.skipUnless(MCP_AVAILABLE, "MCP SDK not installed (tools/requirements-mcp.txt)")
+class ProtocolSchemaPinTest(MCPVaultTestCase):
+    def test_derived_recall_schema_satisfies_pin_assertion(self):
+        # V-006: the input schema FastMCP DERIVES for vault_recall must satisfy
+        # assert_recall_input_schema_pinned so it cannot false-reject at production startup.
+        # Validates the assertion's normalization against the real SDK (mcp==1.9.4). If this
+        # fails, tune _schema_structural_core / build_recall_descriptor BEFORE relying on the
+        # startup guard — it is why the assertion is CI-gated.
+        server = mvs.FastMCP("paios-vault")
+        recall_descriptor = mvs.build_recall_descriptor()
+        tool = server.add_tool(
+            mvs.isolated_handler(mvs.handle_recall),
+            name=recall_descriptor["name"],
+            description=recall_descriptor["description"],
+        )
+        mvs.assert_recall_input_schema_pinned(tool)  # must not raise
 
 
 if __name__ == "__main__":

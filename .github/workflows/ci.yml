@@ -22,9 +22,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      # Mirrors forge.config.json typeCheckCommand (extended to the test file too).
+      # Mirrors forge.config.json typeCheckCommand (kept in sync — includes the
+      # mcp-vault-server files). Single source of truth is forge.config.json.
       - name: Type-check (py_compile)
-        run: python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py
+        run: python3 -m py_compile tools/memory.py tools/test_memory.py tools/test_recall.py tools/mcp_vault_server.py tools/test_mcp_vault_server.py
 
       # Mirrors forge.config.json testCommand. The suite is stdlib-only and runs
       # against a temp vault via PAIOS_REPO_ROOT, so it never touches knowledge/.
@@ -35,6 +36,28 @@ jobs:
       # shipped seed corpus, or CI fails (exit 1 on <7/7).
       - name: Eval gate (recall 7/7)
         run: python3 tools/memory.py eval
+
+  mcp-protocol-lane:
+    name: MCP protocol lane (SC-1/2/3 with the real SDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      # Install the pinned MCP SDK so MCP_AVAILABLE is True and the @skipUnless
+      # protocol-lane tests (ProtocolRecallParityTest / ProtocolSecretFloorTest /
+      # ProtocolDegradedTest) execute instead of skipping — the design's stated
+      # two-lane contract (05-testing-strategy.md §2/§6.2). Without this leg the
+      # protocol lane never runs (VERIFY-impl V-003).
+      - name: Install MCP SDK
+        run: python3 -m pip install -r tools/requirements-mcp.txt
+
+      - name: Unit tests (protocol lane executes)
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
 
   verify-vault:
     name: SC-3 convention gate (verify lifecycle notes)

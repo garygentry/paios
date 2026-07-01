@@ -104,7 +104,16 @@
       "artifacts": [
         "specs/paios-daily-driver/mcp-vault-server/.rauf/state.json"
       ]
+    },
+    "forge-verify-impl": {
+      "status": "findings-applied",
+      "findingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-impl-2026-07-01.md",
+      "findingsCount": 13,
+      "verifiedAt": "2026-07-01T00:00:00Z",
+      "fixedAt": "2026-07-01T00:00:00Z",
+      "previousFindingsFile": "specs/paios-daily-driver/mcp-vault-server/.verification/VERIFY-impl-2026-06-30.md",
+      "note": "Re-verification after prior blocking bug (V-001) fixed. Blocking bug CONFIRMED RESOLVED. 13 findings (2 error, 2 gap, 9 improvement) all applied 2026-07-01: ruff clean, 226 tests pass / 5 skipped. V-006 startup schema assertion is SDK-shape-tolerant (warns if unreadable); its normalization is validated by ProtocolSchemaPinTest in the new mcp-protocol-lane CI job before the fail-closed guard is relied upon."
     }
   },
-  "updatedAt": "2026-06-28T00:44:52Z"
+  "updatedAt": "2026-07-01T00:00:00Z"
 }

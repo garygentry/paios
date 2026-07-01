@@ -8,23 +8,28 @@ recall logic — it consumes the shipped contract in tools/memory.py (REQ-TOOL-0
 REQ-MAINT-02). See specs 00-core-definitions / 01-architecture-layout.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import sys
+from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, TypedDict, TypeVar
 
 # Upstream recall layer — stdlib-pure, always importable (flat tools/ run dir).
 from memory import (
     EXEMPT_FOLDERS,
     INDEX_SCOPE_DEFAULT,
+    IndexError_,            # base recall-layer error; central mapping to RECALL_UNAVAILABLE (§7)
+    IndexStats,             # status seam return type (03) — _derive_fresh annotation
     IndexUnavailableError,  # raised by the recall layer; mapped to ToolUnavailableError (§7)
-    Origin,                 # Literal["lexical","semantic","both"] — RecallResult.origin
     RecallResult,
     _audit,
     index_status,           # NEW read-only seam — 01-architecture-layout.md §3
     recall_with_meta,       # NEW public wrapper — 01-architecture-layout.md §3
+    vault_root,             # to strip the vault-root prefix in the scope re-check (04 §4)
 )
 import semantic              # for is_available() degraded probe (vault_status only)
 
@@ -210,10 +215,9 @@ class DescriptorDriftError(VaultServerError):
 # handler isolation. All read-only; the server's independent secret/exempt floor.
 # ---------------------------------------------------------------------------
 
-# Recall-layer error types caught and mapped to the structured RECALL_UNAVAILABLE error
-# (04 §7). IndexUnavailableError (memory.py:221) subclasses IndexError_ (memory.py:214);
-# catching the base IndexError_ already covers IndexUnavailableError.
-from memory import IndexError_, IndexUnavailableError  # noqa: E402,F811 (central mapping, 04 §7)
+# Recall-layer error types IndexError_ / IndexUnavailableError (imported at top) are caught
+# and mapped to the structured RECALL_UNAVAILABLE error (04 §7). IndexUnavailableError
+# subclasses IndexError_, so catching the base already covers IndexUnavailableError.
 
 
 def assert_descriptors_pinned() -> None:
@@ -236,6 +240,69 @@ def assert_descriptors_pinned() -> None:
             f"tool-descriptor drift: pinned={pinned!r} != live={DESCRIPTOR_HASH!r}; "
             f"a descriptor changed without re-pinning. If intentional, re-pin the .lock "
             f"as a reviewed change (04-security-boundary.md §2)."
+        )
+
+
+def _schema_structural_core(schema: "dict[str, Any] | None") -> "dict[str, Any]":
+    """Reduce a JSON input schema to the structural contract that governs client input (V-006).
+
+    Keeps the constraints that actually bind callers — top-level `type`, `additionalProperties`,
+    the sorted `required` set, and per-property `type` plus the enforcing keys we pin
+    (`minimum`, `items.type`, `enum`) — and DROPS presentation-only keys (`title`,
+    `description`, `default`) that FastMCP may add or omit when deriving the schema from the
+    handler signature. Comparing the cores (not raw bytes) lets the pin assert the enforced
+    contract without coupling to SDK presentation quirks.
+    """
+    schema = schema or {}
+    props = schema.get("properties", {}) or {}
+    core_props: dict[str, Any] = {}
+    for name, spec in sorted(props.items()):
+        spec = spec or {}
+        kept = {k: spec[k] for k in ("type", "minimum", "maximum", "enum") if k in spec}
+        items = spec.get("items")
+        if isinstance(items, dict) and "type" in items:
+            kept["items"] = {"type": items["type"]}
+        core_props[name] = kept
+    return {
+        "type": schema.get("type", "object"),
+        "additionalProperties": schema.get("additionalProperties", True),
+        "required": sorted(schema.get("required", []) or []),
+        "properties": core_props,
+    }
+
+
+def assert_recall_input_schema_pinned(recall_tool: Any) -> None:
+    """Assert FastMCP's derived vault_recall input schema matches the pinned inputSchema (V-006).
+
+    add_tool() derives the advertised wire schema from handle_recall's signature; the descriptor
+    pin (assert_descriptors_pinned) only covers name+description. This closes that gap: the
+    STRUCTURAL core (properties/type/required/additionalProperties + enforcing keys) advertised
+    to clients must equal build_recall_descriptor()["inputSchema"], else startup fails closed —
+    the same discipline as descriptor drift. Presentation-only keys (title/description) are
+    normalized out via _schema_structural_core so this couples to the enforced contract, not SDK
+    quirks. `recall_tool` is the Tool returned by FastMCP.add_tool; its derived schema is read
+    from `.parameters` (FastMCP) with a `.inputSchema` fallback for other SDK shapes.
+    """
+    pinned = build_recall_descriptor()["inputSchema"]
+    derived = getattr(recall_tool, "parameters", None)
+    if derived is None:
+        derived = getattr(recall_tool, "inputSchema", None)
+    if not isinstance(derived, dict):
+        # The SDK version did not expose the derived schema on the returned tool (or add_tool
+        # returned None). We cannot compare, so we do NOT fail closed on a value we never read —
+        # warn to stderr instead. ProtocolSchemaPinTest validates this path against the real SDK.
+        print(
+            "WARNING: mcp-vault could not read the derived vault_recall input schema from the "
+            "FastMCP tool; pinned-schema assertion skipped (V-006). Verify SDK compatibility.",
+            file=sys.stderr,
+        )
+        return
+    if _schema_structural_core(derived) != _schema_structural_core(pinned):
+        raise DescriptorDriftError(
+            "advertised vault_recall input schema drifted from the pinned inputSchema: the "
+            "FastMCP-derived schema no longer matches build_recall_descriptor() (V-006). "
+            "Re-align handle_recall's signature with the pinned descriptor, or re-pin as a "
+            "reviewed change (04-security-boundary.md §2)."
         )
 
 
@@ -288,16 +355,23 @@ def filter_hits_to_scope(
 ) -> "list[RecallResult]":
     """Drop any hit whose path is not under an allowed scope folder (04 §4, defense-in-depth).
 
-    A hit is KEPT only if its repo-relative path's first segment is a member of allowed_scope.
+    A hit is KEPT only if its lifecycle folder is a member of allowed_scope. RecallResult.path
+    is repo-relative and rooted at the vault dir (e.g. "knowledge/notes/x.md", memory.py:316),
+    so the vault-root prefix ("knowledge/") is stripped before the lifecycle folder is compared
+    — the prefix is derived from vault_root().name (honors PAIOS_REPO_ROOT), never hardcoded.
     Out-of-scope hits are DROPPED (order of kept hits preserved — no re-rank), and the drop is
     logged leak-free. Never raises — dropping is the safe action. RecallResult has no
     sensitivity field (memory.py:377); the floor is enforced structurally by path containment.
     """
     allowed = set(allowed_scope)
+    vault_prefix = vault_root().name
     kept: "list[RecallResult]" = []
     dropped: list[str] = []
     for hit in hits:
-        top = hit["path"].split("/", 1)[0] if hit.get("path") else ""
+        parts = hit["path"].split("/") if hit.get("path") else []
+        if parts and parts[0] == vault_prefix:   # strip the "knowledge/" vault-root prefix
+            parts = parts[1:]
+        top = parts[0] if parts else ""
         if top in allowed:
             kept.append(hit)
         else:
@@ -326,7 +400,10 @@ def _error_code(result: "dict[str, Any]") -> str:
     return result["code"]
 
 
-def isolated_handler(fn):
+_F = TypeVar("_F", bound="Callable[..., dict[str, Any]]")
+
+
+def isolated_handler(fn: _F) -> _F:
     """Wrap a tool handler so NO exception ever propagates out to FastMCP / the process (04 §7).
 
     Converts a raising handler into a STRUCTURED error result so the server stays available
@@ -350,7 +427,7 @@ def isolated_handler(fn):
                 VaultServerError.code,                        # "VAULT_SERVER_ERROR"
                 "an internal server error occurred handling the tool call",
             )
-    return wrapper
+    return wrapper  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------------------
@@ -369,8 +446,9 @@ def _validate_recall_input(
     """Normalize + validate the raw tool arguments into a RecallToolInput (02 §2.1).
 
     `query` is normalized via .strip(); an empty/whitespace-only string is treated as ABSENT.
-    At least one of {query, tag, type, status} must be present after normalization, else
-    ToolInputError. `scope`, if present, must be a list[str] (values validated by the scope
+    At least one of {query, tag, type, status} must be present, else ToolInputError. Note the
+    "after normalization" rule scopes to `query` only: tag/type/status are opaque match tokens
+    passed through verbatim (02 §2.1), so a non-empty-but-whitespace filter counts as present. `scope`, if present, must be a list[str] (values validated by the scope
     guard, not here); `limit`, if present, must be a positive int. The status string is passed
     through verbatim — normalization happens downstream in _recall_with_meta (REQ-TOOL-05).
     Messages are actionable and leak-free (00 §7).
@@ -442,9 +520,11 @@ def handle_recall(
             "run `python3 tools/memory.py index` and retry"
         ) from exc
     limit = parsed.get("limit")
-    served = results[:limit] if limit else results        # §4 head slice, order preserved
     degraded = not semantic_used                          # §5 — REQ-TOOL-04
-    served = filter_hits_to_scope(served, scope_tuple)    # §6 defense-in-depth path re-check
+    # 04 §4: the defense-in-depth re-check runs BEFORE the limit slice, so a legitimate drop
+    # cannot under-serve — filter the full result set first, THEN take the head slice.
+    filtered = filter_hits_to_scope(results, scope_tuple)  # §6 path re-check (pre-slice)
+    served = filtered[:limit] if limit else filtered       # §4 head slice, order preserved
     envelope: RecallEnvelope = {
         "results": served,
         "degraded": degraded,
@@ -458,7 +538,7 @@ def handle_recall(
 # vault_status handler (spec 03) — read-only operational signals, NO side
 # effects, NO note-derived content. Reads only index_status() + is_available().
 # ---------------------------------------------------------------------------
-def _derive_fresh(stats: "memory.IndexStats | None") -> bool:
+def _derive_fresh(stats: "IndexStats | None") -> bool:
     """Derive the `fresh` boolean from IndexStats WITHOUT refreshing (tech-spec §3.10, OQ-T2).
 
     `fresh` means: an index actually exists AND has been built (reconciled with the vault) —
@@ -516,7 +596,7 @@ def serve() -> None:
     server = FastMCP("paios-vault")
     recall_descriptor = build_recall_descriptor()    # 00 §3 — pinned metadata
     status_descriptor = build_status_descriptor()    # 00 §4 — pinned metadata
-    server.add_tool(
+    recall_tool = server.add_tool(
         isolated_handler(handle_recall),             # 02 + 04 §7 isolation
         name=recall_descriptor["name"],
         description=recall_descriptor["description"],
@@ -526,6 +606,10 @@ def serve() -> None:
         name=status_descriptor["name"],
         description=status_descriptor["description"],
     )
+    # V-006: add_tool derives the advertised input schema from handle_recall's signature;
+    # the descriptor pin only governs name+description. Assert the derived schema matches the
+    # pinned inputSchema so the served input contract cannot silently drift from the pin.
+    assert_recall_input_schema_pinned(recall_tool)
     server.run()                                     # stdio transport — no host/port/socket
 
 

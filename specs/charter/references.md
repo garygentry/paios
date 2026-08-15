@@ -58,6 +58,13 @@ Extending `dsh` (how we add "paios" as plugins):
 - `AGENTS.md`, `docs/AGENTS.md` — conventions for agents working in the repo.
 - `packages/acp/`, `packages/subagent/subagent-acp`, `packages/examples/acp-demo` — ACP, if/when federation matters.
 
+## Codex subscription provider (decision 2026-08-15)
+
+- Plugin: <https://github.com/WSL043/dsh-codex-subscription> — community dsh plugin exposing ChatGPT/Codex subscription models in dsh's model selector (OAuth login, local credential storage, quota display in sidebar).
+- **Pinned commit:** `e056db575c7de4c80c29c615717ad4908b160bf0` (2026-08-15). Targets dsh `0.1.0-rc.6` — same as our pin.
+- Install: `dsh plugin` command on Linux (see the repo README); configure via Settings → Codex Subscription in the web UI.
+- Risks and fallback recorded in [`decisions.md`](./decisions.md) (D5).
+
 ## Community
 
 - GitHub Discussions and the Discord (linked from the repo README). **Before building deep against a seam, check whether upstream is already shipping it** (e.g. external triggers, multi-host/connection UI) — cheap to ask, avoids duplicated churn.

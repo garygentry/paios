@@ -1,0 +1,11 @@
+packages:
+  - "packages/*"
+# dsh's native/build-script deps — required for the sandbox (koffi/landlock),
+# terminal (node-pty), and subprocess plumbing. Approved deliberately.
+allowBuilds:
+  '@deepseek-ai/dsh-subprocess-local': true
+  '@google/genai': true
+  esbuild: true
+  koffi: true
+  node-pty: true
+  protobufjs: true

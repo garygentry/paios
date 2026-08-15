@@ -1,6 +1,6 @@
 # paios — Charter
 
-> **Status:** charter / pre-POC. High-level intent for another agent (or human) to pick up and build an experimental proof of concept. This folder deliberately does **not** specify implementation detail — it frames the premise, records what we learned about the chosen foundation, and points at the primary sources.
+> **Status:** charter decided, repo scaffolded, pre-spike. Setup decisions are in [`decisions.md`](./decisions.md); the live plan is in the repo-root [`ROADMAP.md`](../../ROADMAP.md) and current state in [`HANDOFF.md`](../../HANDOFF.md). High-level intent for another agent (or human) to pick up and build an experimental proof of concept. This folder deliberately does **not** specify implementation detail — it frames the premise, records what we learned about the chosen foundation, and points at the primary sources.
 
 ## The premise
 
@@ -37,3 +37,4 @@ A single resident agent on one box that a **timer or an external event wakes to 
 | [`architecture-notes.md`](./architecture-notes.md) | What we learned about `dsh`'s architecture and why it fits (and where it doesn't). |
 | [`references.md`](./references.md) | Pointers into the `dsh` repo/docs, install notes, and the verified CLI facts. |
 | [`poc-wedge.md`](./poc-wedge.md) | The first experimental POC to build, kept high-level, with the open questions to resolve first. |
+| [`decisions.md`](./decisions.md) | Setup decisions recorded 2026-08-15 — repo shape, pinned versions, trigger seam, model provider, runtime. |

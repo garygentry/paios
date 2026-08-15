@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-15
+**Last updated:** 2026-08-15 (spike 00 complete)
 
 ## What this repo is
 
@@ -18,13 +18,22 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 0, not started.** Charter written and decided; repo scaffolded (pnpm workspace, spike briefs, findings convention). **No spike has run yet; `pnpm install` has not been verified.**
-- `packages/` is intentionally empty (decision D3 — spikes before plugin design).
-- No findings exist yet in `specs/findings/`.
+- **Phase 0 complete; Phase 1 next.** Baseline proven end to end — see [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
+- **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn completed on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate confirmed active** (Landlock in kernel LSM stack + approval prompt fired).
+- `packages/` still intentionally empty (decision D3 — spikes before plugin design).
+- Findings: `00-baseline.md` written. 01–04 still to do.
+
+### Live config landed by spike 00
+- `~/.dsh/` is `$DSH_HOME` (default). Web profile has `dsh-codex-subscription@0.2.6` (== pinned commit `e056db5`) in its bundle list.
+- `~/.dsh/.credentials.yaml` (0600): `OPENAI_CODEX_SUBSCRIPTION_OAUTH` + `OPENROUTER_API_KEY`. Default model `openai-codex/gpt-5.3-codex-spark` in `~/.dsh/settings.yaml`.
+- **Access from another host:** SSH tunnel from the client — `ssh -N -L 3080:127.0.0.1:3080 gary@grace` — never a LAN bind. Codex plugin **browser** login is broken over a tunnel (loopback callback to `localhost:1455` on the server); use **device-code** login. Plugin swallows real auth errors into `session.hostError` — see finding 00.
+- Two pin follow-ups noted in finding 00 (not yet acted on): the tarball `add` baked an *expiring* signed URL into the profile `package.json`; and references.md should note `v0.2.6 == e056db5`.
 
 ## Next action
 
-Run **spike 00** ([`spikes/00-baseline/README.md`](./spikes/00-baseline/README.md)): `pnpm install`, boot `pnpm dsh --profile web`, install the Codex subscription plugin, complete one turn, write `specs/findings/00-baseline.md`.
+Run **spike 01** ([`spikes/01-wakeup-ingress/README.md`](./spikes/01-wakeup-ingress/README.md)) — the thesis-critical seam: confirm a **host plugin can wake an idle agent from outside any turn** via `ctx.agents` + `send({wakeup})`. Read `docs/subsystems/core.md` and `docs/agent-lifecycle.md` first (verify against installed `node_modules`, not the rc.5 checkout). Exit: `specs/findings/01-wakeup-ingress.md`. Guardrail: if it needs patching dsh internals, stop and check upstream Discussions/Discord.
+
+> A `dsh --profile web` server is currently running in the background on `127.0.0.1:3080` (started this session).
 
 ## Key facts a new session needs
 

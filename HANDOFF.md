@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-15 (spike 00 complete)
+**Last updated:** 2026-08-15 (spikes 00–01 complete; dsh bet = GO)
 
 ## What this repo is
 
@@ -18,10 +18,14 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 0 complete; Phase 1 next.** Baseline proven end to end — see [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
-- **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn completed on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate confirmed active** (Landlock in kernel LSM stack + approval prompt fired).
+- **Phase 1 in progress (thesis validated).** Spikes 00 and 01 done; 02–04 remain.
+- **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate active**. → [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
+- **Spike 01 ✅ — the thesis-critical seam works. GO on the dsh bet** (2026-08-15): a throwaway host plugin resolved an idle agent via `ctx.agents.list()` and called `Agent.followup(...)` from `apply()` (outside any turn); the agent woke, ran a full turn, and wrote `/tmp/paios-spike-01.txt` with the exact wake timestamp — **no human prompt**, **no dsh internals touched**. → [`specs/findings/01-wakeup-ingress.md`](./specs/findings/01-wakeup-ingress.md), plugin in [`spikes/01-wakeup-ingress/`](./spikes/01-wakeup-ingress/).
+  - **Wake API (rc.6, verified):** `agent.followup(msg)` (wake + new turn) or `agent.send(msg, 'next-turn', true)` — positional, not object form. `msg` = plain `{ id: randomUUID(), role:'user', content:[{type:'text',text}], source:{kind:'plugin',plugin:name} }`.
+  - **Throwaway plugin loading:** ESM `.js` only (installed `dsh` has no TS loader); insert via `--patch <overlay.yml>` with an absolute `file://` name; keep it dependency-free (paios only has `@deepseek-ai/dsh` as a direct dep, so transitive imports like `dsh-llm` don't resolve from the repo path).
+  - **Sandbox signal:** the `/tmp` write forced coarse *session-wide* `danger-full-access` escalation, re-prompting per command — an unattended resident must target workspace-relative paths or configured write-roots, never depend on out-of-workspace writes (hard rule 3).
 - `packages/` still intentionally empty (decision D3 — spikes before plugin design).
-- Findings: `00-baseline.md` written. 01–04 still to do.
+- Findings: `00-baseline.md`, `01-wakeup-ingress.md` written. 02–04 to do.
 
 ### Live config landed by spike 00
 - `~/.dsh/` is `$DSH_HOME` (default). Web profile has `dsh-codex-subscription@0.2.6` (== pinned commit `e056db5`) in its bundle list.
@@ -31,9 +35,9 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-Run **spike 01** ([`spikes/01-wakeup-ingress/README.md`](./spikes/01-wakeup-ingress/README.md)) — the thesis-critical seam: confirm a **host plugin can wake an idle agent from outside any turn** via `ctx.agents` + `send({wakeup})`. Read `docs/subsystems/core.md` and `docs/agent-lifecycle.md` first (verify against installed `node_modules`, not the rc.5 checkout). Exit: `specs/findings/01-wakeup-ingress.md`. Guardrail: if it needs patching dsh internals, stop and check upstream Discussions/Discord.
+Run **spike 02** ([`spikes/02-schedule-jobs/README.md`](./spikes/02-schedule-jobs/README.md)): does dsh's own `schedule`/`jobs` fire the **same wake path** (finding 01) from its callbacks, so the `schedule` TriggerSource is a thin adapter over dsh rather than our own timer? Read `packages/schedule/` + `packages/jobs/` READMEs (verify against installed `node_modules`). Exit: `specs/findings/02-schedule-jobs.md`.
 
-> A `dsh --profile web` server is currently running in the background on `127.0.0.1:3080` (started this session).
+> A `dsh --profile web` server is running in the background on `127.0.0.1:3080` (started this session, **with the spike-01 `--patch` overlay loaded**). To run without the waker, restart without `--patch`. The spike-01 waker re-arms and wakes any idle agent ~30s after boot — expect an unsolicited turn if you leave a chat idle.
 
 ## Key facts a new session needs
 

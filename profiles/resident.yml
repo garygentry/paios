@@ -82,7 +82,7 @@
   config:
     agents:
       - id: resident
-        resumeSessionId: session-1af00a9e-106b-4a29-b995-67241eeb083e   # strict resume (see note above)
+        resumeSessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1   # strict resume (see note above)
         cwd: /home/gary/workspace/paios/web-site-workspace
         provider: openai-codex
         model: gpt-5.3-codex-spark
@@ -101,14 +101,19 @@
       name: '@paios/resident'
       config:
         preset: paios-resident
-        sessionId: session-1af00a9e-106b-4a29-b995-67241eeb083e
+        sessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1
     - id: paios-triggers
       name: '@paios/triggers'
       config:
         target:
-          sessionId: session-1af00a9e-106b-4a29-b995-67241eeb083e
+          sessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1
         schedule:
-          everyMs: 120000
+          # Heartbeat cadence. EVERY schedule wake burns a full LLM turn (quota +
+          # context growth), so keep it gentle until the Phase-4 per-wake budget
+          # guard exists — do NOT leave the resident running unattended at a fast
+          # cadence (a 2-min heartbeat over hours blew the context window at ~122
+          # wakes, finding 05). Event sources (fswatch/webhook) cost nothing idle.
+          everyMs: 600000       # 10 min
           text: >-
             Scheduled host-timer wake from @paios/triggers — no human sent this.
             Follow your standing journal directive: append one short dated line

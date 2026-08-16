@@ -19,7 +19,7 @@
 | 1 | Standing goal configured | **Met.** Persona directive is durable config, present in the system prompt, and the resident demonstrably acts on it. A `dsh-goal` goal was also created via the web UI matching the persona objective, `max_goal_rounds: 2` — `get_goal` → `phase: active` (`goal-98f0f5aa`). NB `create_goal` **requires a genuine human turn** (it rejects a trigger-driven turn: *"requires a direct human turn on a top-level agent"*), so it is a one-time UI action, not a trigger. |
 | 2 | Woken w/o human prompt → real action | **Met, end-to-end.** On a fresh boot the `schedule` timer self-fires (`[schedule] fired → woke 1`); `date +%s > …/trigger-inbox/ping` fires `[fswatch]`; `curl -XPOST -H 'x-paios-token: …'` fires `[webhook]` (no token → **401**, no wake). Each drove a real turn: the resident used `read`/`bash`/`write` tools (28 tool calls in the first wake) and appended dated lines to `web-site-workspace/resident-log.md`. **No sandbox escalation.** |
 | 3 | Survives restart | **Met, with `resumeSessionId` + graceful SIGTERM.** After a graceful stop, the resident resumes live+idle at boot with full history + the log intact, and a **post-restart trigger wakes+appends** (verified across two restarts). Goal *activation* is `disarmed` after resume by design (manual re-arm — `update_goal action resume`). |
-| 4 | Visible/steerable via web UI | **Not verified headless** — needs a browser over the SSH tunnel. Finding 04 already established the stock UI reattaches, renders unprompted turns as *"Context injection — paios-…"*, and stop/interrupt works. |
+| 4 | Visible/steerable via web UI | **Partly confirmed in the UI.** Unprompted turns render as *"Context injection — paios-schedule"* (attribution works, finding 04). Two caveats: stop-interrupt of a *running* turn still needs a clean re-check (the first attempt landed on turns that were already failing on the context window, see finding 6 below); and the stock UI **does not handle server loss gracefully** — cutting the SSH tunnel mid-turn leaves the composer stuck on "Deep diving…" with a running timer, and *Stop* returns "failed to fetch" without clearing. A stock-dsh-UI robustness nit, not paios; deferrable. |
 | 5 | All `@paios/*`, no fork, green | **Met.** Two `@paios/*` packages + config; no dsh internals touched. `pnpm build` / `typecheck` / `test` (17) green from root. |
 
 ## The demo script (reproducible)
@@ -69,6 +69,15 @@ Two further lessons from doing it live:
 ### 4. The persona correctly refuses untrusted trigger payloads
 
 When the webhook body carried an instruction ("create a goal…"), the resident treated it as **untrusted data** per its standing directive and did not blindly obey — the intended security posture (webhook/fswatch payloads are attacker-influenceable). Confirms the design: keep authority in the persona/goal, never in the trigger payload.
+
+### 6. An always-on resident needs compaction — and a gentle heartbeat
+
+Left running unattended with a **2-minute** schedule heartbeat, the resident hit `CONTEXT_WINDOW_EXCEEDED` at **~122 wakes**: each wake adds a turn, the full history replays into every request (`deriveMessages`), and the 128K window fills. My first `paios-resident` preset **omitted compaction** to stay minimal — the direct cause. Two fixes, both landed:
+
+- **Compaction is essential, not optional.** Added the `standard` preset's compaction group (`compaction-basic` — auto-compacts on context pressure, `auto` defaults true — plus `command-compact` and the tool-result pruner, in an `isolate` realm). A trimmed resident preset must still carry it.
+- **Gentle heartbeat + don't run unattended yet.** Slowed the `schedule` source to **10 min**. Every schedule wake still burns a full LLM turn (quota **and** context growth even with compaction), so until the Phase-4 per-wake budget guard exists, the resident should not be left running unattended at a fast cadence. Event sources (fswatch/webhook) cost nothing while idle — they are the cheap path. The context-window-poisoned session was retired for a fresh one.
+
+Operational note reinforced: **stop with SIGTERM**, and remember the web UI is a *tunnel* — cutting the SSH forward does **not** stop the server; the resident keeps waking (and, pre-fix, kept failing) on the box. Stop the dsh process itself.
 
 ## Deferred to Phase 4 (unchanged by this finding)
 

@@ -65,7 +65,15 @@ function handle(
   const url = new URL(req.url ?? '/', 'http://localhost')
   if (url.pathname !== opts.path) return end(res, 404, 'not found')
   if (req.method !== 'POST') return end(res, 405, 'method not allowed')
-  if (opts.token !== undefined && !tokenOk(req, url, opts.token)) return end(res, 401, 'unauthorized')
+  // CSRF guard: a browser sends Sec-Fetch-Site automatically and a page can't
+  // forge it. A cross-site POST (e.g. a malicious site hitting 127.0.0.1) is
+  // refused. Non-browser callers (curl, scripts, services) omit the header and
+  // are unaffected. Combined with the token, this closes the browser-CSRF vector
+  // even when no token is configured.
+  if (fetchSite(req) === 'cross-site') return end(res, 403, 'cross-site requests are refused')
+  // Token is header-only on purpose: a `?token=` query would leak the secret into
+  // URLs, proxy logs, and history (secret-in-url).
+  if (opts.token !== undefined && !tokenOk(req, opts.token)) return end(res, 401, 'unauthorized')
 
   readBody(req, (body) => {
     const text =
@@ -85,10 +93,16 @@ interface TriggerRuntimeLike {
   log(message: string, ...args: unknown[]): void
 }
 
-function tokenOk(req: IncomingMessage, url: URL, expected: string): boolean {
+function tokenOk(req: IncomingMessage, expected: string): boolean {
   const header = req.headers['x-paios-token']
   const headerVal = Array.isArray(header) ? header[0] : header
-  return headerVal === expected || url.searchParams.get('token') === expected
+  return headerVal === expected
+}
+
+/** The request's `Sec-Fetch-Site`, if the caller (a browser) sent one. */
+function fetchSite(req: IncomingMessage): string | undefined {
+  const header = req.headers['sec-fetch-site']
+  return Array.isArray(header) ? header[0] : header
 }
 
 function readBody(req: IncomingMessage, done: (body: string) => void): void {

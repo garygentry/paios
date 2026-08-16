@@ -75,8 +75,30 @@ describe('webhookSource', () => {
     expect(ok.status).toBe(200)
     expect(rt.fired).toHaveLength(1)
 
+    // A query-string token must NOT authenticate — header-only, so the secret
+    // never lands in a URL (secret-in-url).
     const viaQuery = await fetch(`http://127.0.0.1:${port}/trigger?token=s3cret`, { method: 'POST', body: 'go2' })
-    expect(viaQuery.status).toBe(200)
-    expect(rt.fired).toHaveLength(2)
+    expect(viaQuery.status).toBe(401)
+    expect(rt.fired).toHaveLength(1)
+  })
+
+  it('refuses a cross-site browser request (CSRF guard) but allows non-browser callers', async () => {
+    const rt = fakeRuntime()
+    const port = await freePort()
+    dispose = webhookSource({ port, path: '/trigger' }).start(rt)
+
+    // A browser cross-site POST (Sec-Fetch-Site the browser sets and a page can't forge).
+    const csrf = await fetch(`http://127.0.0.1:${port}/trigger`, {
+      method: 'POST',
+      headers: { 'sec-fetch-site': 'cross-site' },
+      body: 'forged',
+    })
+    expect(csrf.status).toBe(403)
+    expect(rt.fired).toHaveLength(0)
+
+    // A curl-style caller sends no Sec-Fetch-Site → allowed.
+    const direct = await fetch(`http://127.0.0.1:${port}/trigger`, { method: 'POST', body: 'legit' })
+    expect(direct.status).toBe(200)
+    expect(rt.fired).toHaveLength(1)
   })
 })

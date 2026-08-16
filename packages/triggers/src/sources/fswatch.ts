@@ -25,13 +25,16 @@ export function fsWatchSource(opts: FsWatchOptions): TriggerSource {
       const watcher = watch(opts.path, (eventType, filename) => {
         if (timer) clearTimeout(timer)
         timer = setTimeout(() => {
-          const where = filename ?? opts.path
+          // The changed filename is attacker-influenced (anyone who can write to
+          // the watched dir controls it), so it stays OUT of the agent-facing
+          // text — it goes only into the log `note`. The wake text names the
+          // configured (trusted) path and tells the agent to inspect for itself.
           rt.fire({
             text:
               opts.text ??
-              `Filesystem change at ${opts.path} (${eventType} ${where}): no human sent this. ` +
-                `Inspect what changed and take the next useful step, or reply briefly if nothing is needed.`,
-            note: `${eventType} ${where}`,
+              `Filesystem change under ${opts.path} (${eventType}): no human sent this. ` +
+                `Inspect what changed there and take the next useful step, or reply briefly if nothing is needed.`,
+            note: `${eventType} ${filename ?? opts.path}`,
           })
         }, debounceMs)
       })

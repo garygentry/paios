@@ -21,7 +21,7 @@ import { createWaker } from './wake.js'
 import { scheduleSource, type ScheduleOptions } from './sources/schedule.js'
 import { fsWatchSource, type FsWatchOptions } from './sources/fswatch.js'
 import { webhookSource, type WebhookOptions } from './sources/webhook.js'
-import type { AgentsView, TriggerRuntime, TriggerSource, WakeTarget } from './types.js'
+import type { AgentsView, TriggerRuntime, TriggerSource, WakeGate, WakeTarget } from './types.js'
 import type { Context } from '@deepseek-ai/cordis'
 // Type-only side-effect import: pulls in dsh-agent's `Context.agents` augmentation
 // (and, transitively, the SessionId brand) without a runtime import.
@@ -44,7 +44,26 @@ export interface TriggersConfig {
   fswatch?: FsWatchOptions | FsWatchOptions[]
   /** One or more loopback HTTP listeners. */
   webhook?: WebhookOptions | WebhookOptions[]
+  /**
+   * Cordis service name of the optional per-wake budget gate (`@paios/budget`,
+   * decision D8). Looked up lazily per firing; when the service is absent, every
+   * firing is allowed (original behavior). Default `paiosBudget`.
+   */
+  budgetService?: string
 }
+
+/** The gate service shape the waker consults (a superset of `@paios/budget`'s gate). */
+interface BudgetGateService {
+  tryConsume(sourceKind: string): { allowed: boolean; reason?: string }
+}
+
+/** The subset of `ctx` used to resolve an optional provided service by name. */
+interface ServiceLookup {
+  get(name: string): unknown
+}
+
+/** Default service name `@paios/budget` provides its gate under. */
+const DEFAULT_BUDGET_SERVICE = 'paiosBudget'
 
 /** Cordis function-plugin name; also the log tag. */
 export const name = 'paios-triggers'
@@ -57,7 +76,7 @@ export function apply(ctx: Context, config: TriggersConfig = {}): void {
     ctx.logger?.info?.(`[${name}]`, message, ...args) ?? console.log(`[${name}]`, message, ...args)
   }
 
-  const wake = createWaker(adaptAgents(ctx), config.target ?? {})
+  const wake = createWaker(adaptAgents(ctx), config.target ?? {}, budgetGate(ctx, config.budgetService))
   const sources = buildSources(config)
 
   if (sources.length === 0) {
@@ -86,7 +105,37 @@ export function apply(ctx: Context, config: TriggersConfig = {}): void {
   }
 
   const target = config.target?.sessionId
-  log(`ready — ${sources.length} source(s), target: ${target ? `session ${target}` : 'all idle roots'}`)
+  const budget = config.budgetService ?? DEFAULT_BUDGET_SERVICE
+  log(
+    `ready — ${sources.length} source(s), target: ${target ? `session ${target}` : 'all idle roots'}, ` +
+      `budget gate: "${budget}" (consulted if provided)`,
+  )
+}
+
+/**
+ * Build the pre-wake budget gate. The `@paios/budget` service is resolved
+ * LAZILY per firing (like @paios/resident's `ctx.get('agentPresets')`): it may
+ * be provided after this plugin's apply, and it need not be composed at all —
+ * when absent, every firing is allowed, preserving the original behavior. The
+ * budget plugin owns logging its own refusals, so this closure just relays.
+ */
+function budgetGate(ctx: Context, serviceName: string | undefined): WakeGate {
+  const name = serviceName ?? DEFAULT_BUDGET_SERVICE
+  const lookup = ctx as unknown as ServiceLookup
+  return (sourceKind) => {
+    let service: unknown
+    try {
+      service = lookup.get(name)
+    } catch {
+      service = undefined // never let a lookup hiccup wedge a firing
+    }
+    if (!isBudgetGate(service)) return { allowed: true }
+    return service.tryConsume(sourceKind)
+  }
+}
+
+function isBudgetGate(value: unknown): value is BudgetGateService {
+  return typeof value === 'object' && value !== null && typeof (value as BudgetGateService).tryConsume === 'function'
 }
 
 /** Adapt the live `ctx.agents` to the minimal `AgentsView` the waker needs. */

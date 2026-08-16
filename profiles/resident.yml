@@ -102,6 +102,22 @@
       config:
         preset: paios-resident
         sessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1
+    # Per-wake budget guard (decision D8, finding 06). MANDATORY for always-on:
+    # an unattended resident woken on a timer burns subscription quota, and a
+    # runaway cadence blew the context window once (finding 05 §6). This plugin
+    # accounts EVERY turn's tokens (via the session/event firehose, filtered to
+    # the resident's session) into a rolling window and provides the `paiosBudget`
+    # gate the @paios/triggers waker consults below. Past either cap, a firing is
+    # refused BEFORE it drives a turn; the window self-heals as spend/firings age
+    # out. The rate cap is the primary always-on bound (holds even if the provider
+    # reports no token usage); the token cap is the quota-cost backstop.
+    - id: paios-budget
+      name: '@paios/budget'
+      config:
+        sessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1
+        windowMs: 3600000     # 1-hour rolling window
+        maxWakes: 12          # ≤12 firings/hour — safe ceiling above the 6/hr heartbeat + event wakes
+        maxTokens: 800000     # backstop against a context-blowup turn (~6 full-window turns/hour)
     - id: paios-triggers
       name: '@paios/triggers'
       config:
@@ -109,10 +125,12 @@
           sessionId: session-1922b5c7-ae17-4c95-bfe8-1d2b8b7ee1c1
         schedule:
           # Heartbeat cadence. EVERY schedule wake burns a full LLM turn (quota +
-          # context growth), so keep it gentle until the Phase-4 per-wake budget
-          # guard exists — do NOT leave the resident running unattended at a fast
-          # cadence (a 2-min heartbeat over hours blew the context window at ~122
-          # wakes, finding 05). Event sources (fswatch/webhook) cost nothing idle.
+          # context growth). The @paios/budget guard above now bounds aggregate
+          # cost per window (decision D8), so an over-eager cadence is refused
+          # rather than allowed to run away (a 2-min heartbeat over hours blew the
+          # context window at ~122 wakes pre-guard, finding 05). Keep it gentle
+          # anyway — the guard is a backstop, not a licence. Event sources
+          # (fswatch/webhook) cost nothing idle.
           everyMs: 600000       # 10 min
           text: >-
             Scheduled host-timer wake from @paios/triggers — no human sent this.

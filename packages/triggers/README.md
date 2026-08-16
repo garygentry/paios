@@ -67,6 +67,7 @@ Each source key accepts a single object **or an array** for multiple instances o
 - **Triggered payloads are untrusted input.** A webhook body and an fswatch filename are attacker-influenceable. The fswatch source keeps the changed filename in the log note only — never in the agent-facing text — so it can't inject instructions; the webhook body *is* the delivered message by design, gated by loopback + the CSRF guard + the optional token. Treat any wake framing derived from external input as data the resident must not blindly obey; keep the standing goal and system prompt the source of authority.
 - **Keep triggered actions workspace-relative.** A wake that drives an out-of-workspace write forces coarse `danger-full-access` escalation (findings 00/01). Frame triggered work to stay inside the resident's cwd, or configure explicit sandbox write-roots.
 - **`followup` vs `send`.** The waker uses `followup` (one wake = one new turn), the clean default. Interrupting an already-running turn (`send(msg, 'next-step', true)`) is intentionally out of scope — triggers wait for idle.
+- **Optional budget gate.** When [`@paios/budget`](../budget/README.md) is composed, the waker consults its `paiosBudget` gate (resolved lazily by name, like `@paios/resident`'s `agentPresets` lookup) **only after there is an idle agent to actually wake** — so a no-op firing never spends budget — and a refusal skips the `followup` entirely (no turn). When the service is absent, every firing is allowed (unchanged behavior). Configure the service name with `budgetService` (default `paiosBudget`).
 - **Testability.** The waker and all three sources are defined against the minimal interfaces in `types.ts`, so the unit tests drive them with plain fakes (fake `AgentsView`, fake `TriggerRuntime`) and a real loopback server / tmp dir — no live dsh required.
 
 ## Build & test
@@ -80,5 +81,5 @@ pnpm test                                 # vitest (seam + all three sources)
 ## Known limitations / deferred
 
 - **At-least-once, not exactly-once.** The `schedule` timer is in-process; a process restart re-arms it fresh (no durable catch-up like dsh's `schedule/`). A reboot-surviving cadence (systemd timer / cron feeding the webhook) is Phase 4.
-- **No per-wake budget guard.** Bounding turns/tokens per firing is a Phase 4 concern (D5 quota risk) — this package fires unconditionally when idle.
+- **Budget guard is a separate plugin.** Bounding aggregate turns/tokens across firings lives in [`@paios/budget`](../budget/README.md) (decision D8), consulted through the optional gate above. Without it composed, the waker fires unconditionally when idle.
 - **Generic attribution only.** The UI shows the source plugin name, not which schedule/rule fired. Rich trigger provenance is a later-phase nice-to-have (finding 04).

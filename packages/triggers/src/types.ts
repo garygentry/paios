@@ -63,6 +63,23 @@ export interface TriggerSource {
   start(rt: TriggerRuntime): (() => void) | void
 }
 
+/** A budget guard's verdict for one firing. */
+export interface WakeDecision {
+  /** Whether the firing may drive a turn. */
+  allowed: boolean
+  /** Human-readable cause when refused (the budget plugin logs it). */
+  reason?: string
+}
+
+/**
+ * An optional pre-wake budget gate the waker consults before it drives a turn
+ * (decision D8). Supplied by `@paios/budget` as a cordis service and looked up
+ * lazily by the plugin; the waker only sees this shape. Calling it CONSUMES a
+ * firing when allowed (rate accounting), so the waker consults it only when a
+ * firing is actually about to wake an idle agent — never for a no-op firing.
+ */
+export type WakeGate = (sourceKind: string) => WakeDecision
+
 /** Which agent(s) a trigger firing wakes. */
 export interface WakeTarget {
   /**

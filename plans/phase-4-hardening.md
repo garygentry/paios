@@ -1,6 +1,14 @@
 # Plan — Phase 4: Hardening (session kickoff)
 
-**Status:** ready to execute · **This session's focus: the per-wake budget guard** (the gating
+> **✅ SUPERSEDED for the budget-guard task (2026-08-16).** The gating item — the per-wake budget
+> guard — is **done**: `@paios/budget` built, wired into `profiles/resident.yml`, and demonstrated
+> **live on both caps** (rate + token). Design settled with the user as **decision D8**; the full
+> write-up is [`specs/findings/06-budget-guard.md`](../specs/findings/06-budget-guard.md). The
+> resident is now safe to leave running unattended. The remaining Phase-4 items in
+> "The rest of Phase 4" below are still open — pick them up next (see `HANDOFF.md` → Next action).
+> The steps/exit-criteria below are kept as the historical record of this task.
+
+**Status:** ~~ready to execute~~ **budget guard DONE** · **This session's focus: the per-wake budget guard** (the gating
 item — nothing else in Phase 4 should ship before the resident is safe to leave running).
 
 This doubles as the **kickoff prompt for the executing session** — start a session on it and

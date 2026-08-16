@@ -36,9 +36,11 @@ Compose the actual resident: a `profiles/` yaml stacking the web profile + `@pai
 
 ## Phase 4 — Hardening (only after the POC feels real)
 
-- systemd user unit (with lingering) so the resident survives reboots/disconnects
-- **Per-wake budget guard** — bounded turns/tokens per trigger firing (mandatory before always-on, given the subscription-quota provider; see D5 risks)
-- Sandbox/approval posture review for unattended action
+- **Per-wake budget guard ✅ DONE** (2026-08-16, finding 06 / decision D8) — `@paios/budget`: rolling-window token + rate caps, accounts every turn via `session/event`, gates firings at the waker. Demonstrated live on both caps. The gating item; the resident is now safe to leave running unattended.
+- systemd user unit (with lingering) so the resident survives reboots/disconnects — `ExecStop` must SIGTERM (clean flush for resume)
+- Goal re-arm — auto-continue an active goal after restart (`update_goal action resume` / a `goals.resume()` plugin)
+- Sandbox/approval posture review for unattended action (pin workspace write-roots)
+- Cleaner resume story (automate create-once → `resumeSessionId`)
 - Upgrade drill: bump the dsh pin one rc, record what breaks
 
 ## Explicitly later / out of scope (noted, not built)

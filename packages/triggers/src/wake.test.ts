@@ -74,3 +74,48 @@ describe('createWaker', () => {
     expect(a.woke).toEqual(['x'])
   })
 })
+
+describe('createWaker — budget gate', () => {
+  it('refuses the wake (no followup) when the gate denies it', () => {
+    const resident = fakeAgent('resident-1', 'idle')
+    const wake = createWaker(viewOf([resident]), { sessionId: 'resident-1' }, () => ({
+      allowed: false,
+      reason: 'over token budget',
+    }))
+
+    expect(wake('schedule', { text: 'wake up' })).toBe(0)
+    expect(resident.woke).toEqual([]) // gate refused before any turn was driven
+  })
+
+  it('wakes normally when the gate allows it', () => {
+    const resident = fakeAgent('resident-1', 'idle')
+    const wake = createWaker(viewOf([resident]), { sessionId: 'resident-1' }, () => ({ allowed: true }))
+
+    expect(wake('webhook', { text: 'go' })).toBe(1)
+    expect(resident.woke).toEqual(['go'])
+  })
+
+  it('does not consult the gate when there is no idle agent to wake (no wasted budget)', () => {
+    const resident = fakeAgent('resident-1', 'running')
+    let consulted = 0
+    const wake = createWaker(viewOf([resident]), { sessionId: 'resident-1' }, (kind) => {
+      consulted++
+      return { allowed: true, reason: kind }
+    })
+
+    expect(wake('schedule', { text: 'x' })).toBe(0)
+    expect(consulted).toBe(0) // busy target → the gate is never asked, so no firing is consumed
+  })
+
+  it('consults the gate once per firing, receiving the source kind', () => {
+    const resident = fakeAgent('resident-1', 'idle')
+    const kinds: string[] = []
+    const wake = createWaker(viewOf([resident]), { sessionId: 'resident-1' }, (kind) => {
+      kinds.push(kind)
+      return { allowed: true }
+    })
+
+    wake('fswatch', { text: 'x' })
+    expect(kinds).toEqual(['fswatch'])
+  })
+})

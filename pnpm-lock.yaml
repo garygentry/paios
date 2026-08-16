@@ -25,6 +25,12 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/debug@4.1.13)(@types/node@26.2.0)(tsx@4.23.12)(yaml@2.9.0)
 
+  packages/budget:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.1
+
   packages/resident:
     devDependencies:
       '@types/node':

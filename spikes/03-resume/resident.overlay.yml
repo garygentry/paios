@@ -1,0 +1,20 @@
+# Spike 03 — residency test overlay.
+# (1) Override the agent-loop config to declare a RESIDENT agent that resumes the
+#     spike-01 session at boot — the loop fiber starts it with no browser.
+# (2) Keep the read-only lister so we can see, from the server log alone, whether
+#     the resident is live at boot.
+#   pnpm dsh --profile web --patch spikes/03-resume/resident.overlay.yml
+#
+# resumeSessionId = strict resume of the exact persisted session (proves memory
+# restore). Provider/model match the profile default (openai-codex).
+- id: agent-loop
+  config:
+    agents:
+      - id: resident
+        resumeSessionId: session-0644b400-0b8f-4417-b403-7a67c5783f17
+        provider: openai-codex
+        model: gpt-5.3-codex-spark
+- insert:
+    - id: paios-spike03-lister
+      name: 'file:///home/gary/workspace/paios/spikes/03-resume/lister.js'
+      inject: [agents]

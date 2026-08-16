@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-15 (spikes 00–02 complete; dsh bet = GO)
+**Last updated:** 2026-08-15 (spikes 00–03 complete; residency solved; dsh bet = GO)
 
 ## What this repo is
 
@@ -18,7 +18,7 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 1 in progress (thesis validated).** Spikes 00, 01, 02 done; 03–04 remain.
+- **Phase 1 in progress (thesis validated).** Spikes 00–03 done; **04 remains** (last one).
 - **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate active**. → [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
 - **Spike 01 ✅ — the thesis-critical seam works. GO on the dsh bet** (2026-08-15): a throwaway host plugin resolved an idle agent via `ctx.agents.list()` and called `Agent.followup(...)` from `apply()` (outside any turn); the agent woke, ran a full turn, and wrote `/tmp/paios-spike-01.txt` with the exact wake timestamp — **no human prompt**, **no dsh internals touched**. → [`specs/findings/01-wakeup-ingress.md`](./specs/findings/01-wakeup-ingress.md), plugin in [`spikes/01-wakeup-ingress/`](./spikes/01-wakeup-ingress/).
   - **Wake API (rc.6, verified):** `agent.followup(msg)` (wake + new turn) or `agent.send(msg, 'next-turn', true)` — positional, not object form. `msg` = plain `{ id: randomUUID(), role:'user', content:[{type:'text',text}], source:{kind:'plugin',plugin:name} }`.
@@ -26,8 +26,10 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
   - **Sandbox signal:** the `/tmp` write forced coarse *session-wide* `danger-full-access` escalation, re-prompting per command — an unattended resident must target workspace-relative paths or configured write-roots, never depend on out-of-workspace writes (hard rule 3).
 - **Spike 02 ✅ — schedule/ drives turns, jobs/ is plumbing** (2026-08-15): dsh `schedule/` fires due reminders via the **same `followup()` path as spike 01** (verified in installed source: `whenIdle → runMaintenance → followup → durable schedule/change`), idle-gated, session-local, agent-authored via `schedule_create/list/delete` tools (no host API), `every` ≥300 s / `after` >0. **It is NOT composed in the default web profile** — a resident must add `@deepseek-ai/dsh-schedule`. `jobs/` is a long-running-tool background runtime (observe/cancel/wait + model completion notices), composed but not a timer/trigger. → [`specs/findings/02-schedule-jobs.md`](./specs/findings/02-schedule-jobs.md).
   - **`@paios/triggers` schedule design:** two layers — (1) conversational reminders (≥5 min, "remind me…") delegate to dsh `schedule/` by composing the package; (2) host/external-driven cadence (sub-5 min, cron, host-created, cross-session) builds on the raw spike-01 wakeup path (host/cron timer → `ctx.agents` → `send({wakeup})`). D4 seam validated — schedule/ is itself an instance of `TriggerSource → followup`.
+- **Spike 03 ✅ — residency solved** (2026-08-15): proven empirically (browser closed, no client) that the web app **never resumes an agent at boot** (`ctx.agents.list()` stays 0), but a **declarative `agent-loop` `config.agents` entry** brings a resident live+idle at boot with **full memory restored** (`events=377`). Identity pinned by a stable `sessionId` (resume-or-create) / `resumeSessionId` (strict) in the agent-loop config; owned by the loop fiber (no supervisor needed). Session log at `$DSH_HOME/sessions/<cwd-slug>/session-<id>/session.jsonl.zstd`; index in `storages/session_projcache.json`. Resume replays full event log; **goal phase durable but activation must be re-armed**; crash mid-turn → synthetic `turn/end{interrupted}`. → [`specs/findings/03-resume.md`](./specs/findings/03-resume.md), overlays in [`spikes/03-resume/`](./spikes/03-resume/).
+  - **Phase-3 residency recipe:** `profiles/resident.yml` = base web + an `agent-loop` resident entry (stable `sessionId`, `cwd`) + `@paios/triggers` + optionally `@deepseek-ai/dsh-schedule` + a standing goal. Re-arm the goal after resume.
 - `packages/` still intentionally empty (decision D3 — spikes before plugin design).
-- Findings: `00-baseline.md`, `01-wakeup-ingress.md`, `02-schedule-jobs.md` written. 03–04 to do.
+- Findings: `00`–`03` written. **04 (UI surface) to do** — mostly observation.
 
 ### Live config landed by spike 00
 - `~/.dsh/` is `$DSH_HOME` (default). Web profile has `dsh-codex-subscription@0.2.6` (== pinned commit `e056db5`) in its bundle list.
@@ -37,9 +39,9 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-Run **spike 03** ([`spikes/03-resume/README.md`](./spikes/03-resume/README.md)) — residency across restart: kill the dsh process outright, restart, and determine what it takes to get *the same agent* back (identity, memory, active goal, pending schedule). Where identity lives on disk under `$DSH_HOME`, `resume()` behavior, unhappy paths (kill mid-turn; kill with a pending schedule — ties to finding 02). Read `docs/subsystems/session.md`, `core.md`, `subagent.md`, `goal.md`. Decide the POC residency mechanism (profile-declared agent vs. supervisor-resumed vs. continuable subagent). Exit: `specs/findings/03-resume.md`. **This also completes the deferred spike-02 test: does a pending schedule survive restart and fire on resume?**
+Run **spike 04** ([`spikes/04-ui-surface/README.md`](./spikes/04-ui-surface/README.md)) — operating surface: is the **stock web UI** enough to watch/steer a resident, event-woken agent (strong preference: yes)? Mostly observation, piggybacking on 01–03: watch an unprompted wakeup turn in the UI (is it visible? is *why* it woke obvious — trigger attribution? can you steer/interrupt?), and confirm the UI reattaches to the resident after restart. Exit: `specs/findings/04-ui-surface.md` (stock sufficient / not; blocking vs deferrable gaps; sized client-plugin sketch only if a gap blocks the POC). **Then Phase 1 is complete → go/no-go review → Phase 2 (`@paios/triggers`).**
 
-> A **clean** `dsh --profile web` server is running in the background on `127.0.0.1:3080` (no `--patch`/waker). Session state lives under `$DSH_HOME=~/.dsh`; a resumed session `session-0644b400-…` already carries spike-01 history (good reuse target for spike 03).
+> Server state at last checkpoint: a `dsh --profile web` was running with the spike-03 resident+lister overlay. For spike 04, boot with a resident + a workspace-relative trigger so a clean unprompted turn is watchable in the UI. Reusable session with history: `session-0644b400-…` (cwd `…/web-site-workspace`).
 
 ## Key facts a new session needs
 

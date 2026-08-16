@@ -10,11 +10,13 @@
   },
   "scripts": {
     "dsh": "dsh",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "build": "pnpm -r build",
     "test": "vitest run"
   },
   "dependencies": {
-    "@deepseek-ai/dsh": "0.1.0-rc.6"
+    "@deepseek-ai/dsh": "0.1.0-rc.6",
+    "@paios/triggers": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.0",

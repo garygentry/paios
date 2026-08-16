@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-16 (Phase 1 COMPLETE — spikes 00–04 done; go/no-go = GO → Phase 2)
+**Last updated:** 2026-08-16 (Phase 2 IN PROGRESS — `@paios/triggers` built + all three sources demonstrably wake the resident live; exit criteria met)
 
 ## What this repo is
 
@@ -18,7 +18,11 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 1 COMPLETE. Go/no-go = GO** — the dsh bet holds; all wedge questions answered against the real thing, no dsh internals touched. Spikes 00–04 done, findings 00–04 written. Next is Phase 2 (`@paios/triggers`).
+- **Phase 2 IN PROGRESS — `@paios/triggers` built, wired, and demonstrated live.** The first real `@paios/*` package exists in [`packages/triggers/`](./packages/triggers/). The unified seam (D4) is `TriggerSource.start(rt) → rt.fire(req) → Waker → resolve target via ctx.agents → agent.followup(msg)`, with **schedule / fswatch / webhook** sources. **Exit criteria met:** all three demonstrably woke the idle resident live (see below); 16 unit tests + `pnpm typecheck`/`build` green from root; package README documents the abstraction. No dsh internals touched; the compiled `lib/` has **zero dsh runtime imports** (every dsh import is `import type`; only `node:` builtins remain at runtime).
+  - **Live demo (2026-08-16, rc.6, resident `session-0644b400`):** composed the real package via [`packages/triggers/demo/triggers.demo.overlay.yml`](./packages/triggers/demo/triggers.demo.overlay.yml); server log showed `[schedule] fired → woke 1`, `[fswatch] fired (change ping) → woke 1`, `[webhook] fired (POST /trigger) → woke 1`. Ports bound **loopback only** (3080 web, 3099 webhook); webhook token enforced (no token → 401/no wake, correct token → 200). Framing asked for one-sentence replies — cheap turns, no tool use, no sandbox escalation.
+  - **Package-resolution gotcha (finding 01 caveat, confirmed):** the plugin loader resolves a bundle/patch `name` from the **profile dir** (`$DSH_HOME/profiles/web/`), not the workspace. For the demo we symlinked `@paios/triggers` into `~/.dsh/profiles/web/node_modules/@paios/` (removed after). Phase 3's `profiles/resident.yml` should declare the package as a real profile dependency so the bare name resolves without hand-linking.
+  - **Remaining Phase 2 polish (optional):** none blocking — exit criteria are met. Could add richer config validation (schemastery) or array-of-sources demo; deferred.
+- **Phase 1 COMPLETE. Go/no-go = GO** — the dsh bet holds; all wedge questions answered against the real thing, no dsh internals touched. Spikes 00–04 done, findings 00–04 written.
 - **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate active**. → [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
 - **Spike 01 ✅ — the thesis-critical seam works. GO on the dsh bet** (2026-08-15): a throwaway host plugin resolved an idle agent via `ctx.agents.list()` and called `Agent.followup(...)` from `apply()` (outside any turn); the agent woke, ran a full turn, and wrote `/tmp/paios-spike-01.txt` with the exact wake timestamp — **no human prompt**, **no dsh internals touched**. → [`specs/findings/01-wakeup-ingress.md`](./specs/findings/01-wakeup-ingress.md), plugin in [`spikes/01-wakeup-ingress/`](./spikes/01-wakeup-ingress/).
   - **Wake API (rc.6, verified):** `agent.followup(msg)` (wake + new turn) or `agent.send(msg, 'next-turn', true)` — positional, not object form. `msg` = plain `{ id: randomUUID(), role:'user', content:[{type:'text',text}], source:{kind:'plugin',plugin:name} }`.
@@ -47,9 +51,14 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-Begin **Phase 2 — `@paios/triggers`** ([`ROADMAP.md`](./ROADMAP.md)): design + build the unified trigger seam in `packages/`, shaped by the findings. Abstraction: `TriggerSource → resolve resident via ctx.agents → send({wakeup})/followup`, with **schedule, webhook, fswatch** sources. Depends only on dsh service seams, never internals (hard rule 1). Mirror dsh plugin conventions (see `docs/cookbook/adding-a-package.md`; note the transitive-dep resolution caveat from finding 01 — a real package declares its dsh deps). Set each source's `source.plugin` to a descriptive name (finding 04). Exit: all three sources demonstrably wake an idle agent; unit tests for the seam; package README documents the abstraction.
+`@paios/triggers` meets its Phase 2 exit criteria. Choose the next move:
 
-> A **clean** `dsh --profile web` is running on `127.0.0.1:3080` (no overlays). Reusable resident session with history: `session-0644b400-…` (cwd `…/web-site-workspace`). Throwaway spike plugins + overlays live in `spikes/0{1,3,4}-*/` as working references for the plugin shape and the resident/`--patch` mechanics.
+1. **Close Phase 2 → begin Phase 3 (Resident POC assembly)** — recommended. Build [`profiles/resident.yml`](./profiles/): base web + the declarative `agent-loop` resident (stable `sessionId`, `cwd`) + **`@paios/triggers` as a real profile dependency** (so bare-name resolution works without the demo symlink) + a standing goal (via `goal/`; re-arm activation after resume, finding 03) + optionally `@deepseek-ai/dsh-schedule` for conversational reminders. Run foreground; verify the wedge's 5 success criteria end-to-end and write the demo finding.
+2. **(Optional Phase 2 polish first)** schemastery-based config validation; multi-instance (array) source demo; a durable/catch-up schedule if reboot-survival is wanted before Phase 4.
+
+Either way, resolve the packaging gotcha in the resident profile (declare `@paios/triggers` as a profile dep; don't hand-symlink).
+
+> A **clean** `dsh --profile web` is running again on `127.0.0.1:3080` (no overlays — restored after the demo). Reusable resident session with history: `session-0644b400-…` (cwd `…/web-site-workspace`). Working references: the built package in `packages/triggers/` and its `demo/` overlay; throwaway spike plugins in `spikes/0{1,3,4}-*/`.
 
 ## Key facts a new session needs
 

@@ -1,0 +1,47 @@
+# @paios/triggers — live demonstration overlay (Phase 2 exit criterion).
+#
+# Composes the REAL @paios/triggers package (by bare name, resolved from the
+# workspace node_modules — not a file:// throwaway) onto the web profile, wiring
+# all three sources to wake the declarative resident.
+#
+#   pnpm dsh --profile web --patch packages/triggers/demo/triggers.demo.overlay.yml
+#
+# Then, with the resident idle:
+#   - schedule fires on its own every 45s;
+#   - fswatch:  touch ./web-site-workspace/trigger-inbox/ping
+#   - webhook:  curl -XPOST -H 'x-paios-token: demo-token' \
+#                 --data 'demo webhook wake' http://127.0.0.1:3099/trigger
+#
+# Framing asks for a one-sentence reply only (cheap turn, no tool use, no sandbox
+# escalation — findings 00/01/04). Provider/model match the profile default.
+
+# (1) Bring the resident live+idle at boot (finding 03), so triggers have a target.
+- id: agent-loop
+  config:
+    agents:
+      - id: resident
+        resumeSessionId: session-0644b400-0b8f-4417-b403-7a67c5783f17
+        provider: openai-codex
+        model: gpt-5.3-codex-spark
+
+# (2) Compose @paios/triggers with all three sources, targeting that resident.
+- insert:
+    - id: paios-triggers
+      name: '@paios/triggers'
+      config:
+        target:
+          sessionId: session-0644b400-0b8f-4417-b403-7a67c5783f17
+        schedule:
+          everyMs: 45000
+          text: >-
+            Scheduled wake from @paios/triggers (host timer) — no human sent this.
+            Reply with exactly one short sentence confirming you woke on a schedule trigger. Do nothing else.
+        fswatch:
+          path: ./web-site-workspace/trigger-inbox
+          text: >-
+            Filesystem-change wake from @paios/triggers — no human sent this.
+            Reply with exactly one short sentence confirming you woke on an fswatch trigger. Do nothing else.
+        webhook:
+          port: 3099
+          token: demo-token
+          # No `text`: the POST body becomes the wake framing.

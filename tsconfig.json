@@ -10,5 +10,6 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true
   },
-  "include": ["spikes/**/*.ts", "packages/*/src/**/*.ts"]
+  "//": "Packages self-typecheck via their own tsconfig (own @types/node + dsh deps); root covers spikes only. `pnpm typecheck` runs both.",
+  "include": ["spikes/**/*.ts"]
 }

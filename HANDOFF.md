@@ -58,7 +58,7 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 1. **Confirm UI steering** (criterion 4): unprompted turns render as *"Context injection — paios-schedule/-fswatch/-webhook"* (not a human message); stop/interrupt halts a running turn (finding 04).
 
-Then **Phase 4 (hardening)** — the per-wake **budget guard** (D5, mandatory before always-on), goal re-arm, a systemd user unit (SIGTERM on stop), and a cleaner resume story (fix or automate the create-once/`resumeSessionId` swap). See finding 05's "Deferred to Phase 4".
+Then **Phase 4 (hardening)** — kickoff prompt: [`plans/phase-4-hardening.md`](./plans/phase-4-hardening.md). The gating task is the per-wake **budget guard** (D5, mandatory before the resident can run unattended — a runaway heartbeat already burned quota + blew context once). Then goal re-arm, a systemd user unit (SIGTERM on stop), sandbox write-roots, and a cleaner resume story. See finding 05's "Deferred to Phase 4".
 
 > The resident runs on `127.0.0.1:{3080,3099}` (loopback), `session-1af00a9e`. **Stop with SIGTERM only.** To boot from cold: `pnpm dsh --profile resident` (provisioning already done under `~/.dsh/profiles/resident/` + `~/.dsh/.agent-presets/paios-resident/`). Working references: `packages/{triggers,resident}/`, `profiles/{resident.yml,presets/}`.
 

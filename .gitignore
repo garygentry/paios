@@ -6,3 +6,10 @@ coverage/
 .DS_Store
 .env
 .env.*
+
+# Resident scratch (runtime state, not source) — keep the dirs, ignore contents.
+web-site-workspace/resident-log.md
+web-site-workspace/trigger-inbox/*
+!web-site-workspace/trigger-inbox/.gitkeep
+web-site-workspace/star_spangled_banner.txt
+web-site-workspace/ping

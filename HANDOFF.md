@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-16 (Phase 2 IN PROGRESS — `@paios/triggers` built + all three sources demonstrably wake the resident live; exit criteria met)
+**Last updated:** 2026-08-16 (Phase 3 — resident POC assembled; criteria 2/3/5 met end-to-end headless, criteria 1/4 need a human web-UI turn. Finding 05 written.)
 
 ## What this repo is
 
@@ -18,7 +18,10 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 2 IN PROGRESS — `@paios/triggers` built, wired, and demonstrated live.** The first real `@paios/*` package exists in [`packages/triggers/`](./packages/triggers/). The unified seam (D4) is `TriggerSource.start(rt) → rt.fire(req) → Waker → resolve target via ctx.agents → agent.followup(msg)`, with **schedule / fswatch / webhook** sources. **Exit criteria met:** all three demonstrably woke the idle resident live (see below); 16 unit tests + `pnpm typecheck`/`build` green from root; package README documents the abstraction. No dsh internals touched; the compiled `lib/` has **zero dsh runtime imports** (every dsh import is `import type`; only `node:` builtins remain at runtime).
+- **Phase 3 IN PROGRESS — resident POC assembled and demonstrated live.** The resident is [`profiles/resident.yml`](./profiles/resident.yml): stock `web` + a standing-directive **persona** + one declarative `agent-loop` resident + **`@paios/triggers`** (wake) + **`@paios/resident`** (join a preset so the woken agent has tools). Toolset = the repo-owned preset [`profiles/presets/paios-resident/`](./profiles/presets/). **Criteria 2 (wake→real action, all 3 sources, no escalation, 401 on no-token), 3 (survives restart — `resumeSessionId` + graceful SIGTERM; post-restart trigger wakes+appends), and 5 (all `@paios/*`, no fork, `build`/`typecheck`/`test`(22) green) are met end-to-end headless.** Criterion 1: the persona standing directive is met; the `dsh-goal` goal needs a one-time **web-UI** turn (`create_goal` rejects trigger-driven turns). Criterion 4 (UI steering) needs a browser over the tunnel. Two dsh seams earlier findings missed — a config resident joins no preset (→ no tools) and `sessionId` resume-or-create is broken for it — are solved and written up. → [`specs/findings/05-resident-poc.md`](./specs/findings/05-resident-poc.md); deviations in [`specs/charter/decisions.md`](./specs/charter/decisions.md).
+  - **Live now:** a clean `dsh --profile resident` runs on `127.0.0.1:{3080 web, 3099 webhook}` (loopback only), resident `session-1af00a9e`, preset mounted. `resident-log.md` holds the demo's dated wake lines. **Stop it with SIGTERM** (`kill -TERM <dsh pid>`), never an abrupt kill (tears the session log).
+  - **Two user actions remain (both need the tunnel `ssh -N -L 3080:127.0.0.1:3080 gary@grace`):** (1) create the `dsh-goal` goal via the UI (criterion 1); (2) confirm UI steering — unprompted turns render as *"Context injection — paios-…"*, stop/interrupt halts a turn (criterion 4, finding 04).
+- **Phase 2 COMPLETE — `@paios/triggers` built, wired, and demonstrated live.** The first real `@paios/*` package exists in [`packages/triggers/`](./packages/triggers/). The unified seam (D4) is `TriggerSource.start(rt) → rt.fire(req) → Waker → resolve target via ctx.agents → agent.followup(msg)`, with **schedule / fswatch / webhook** sources. **Exit criteria met:** all three demonstrably woke the idle resident live (see below); 16 unit tests + `pnpm typecheck`/`build` green from root; package README documents the abstraction. No dsh internals touched; the compiled `lib/` has **zero dsh runtime imports** (every dsh import is `import type`; only `node:` builtins remain at runtime).
   - **Live demo (2026-08-16, rc.6, resident `session-0644b400`):** composed the real package via [`packages/triggers/demo/triggers.demo.overlay.yml`](./packages/triggers/demo/triggers.demo.overlay.yml); server log showed `[schedule] fired → woke 1`, `[fswatch] fired (change ping) → woke 1`, `[webhook] fired (POST /trigger) → woke 1`. Ports bound **loopback only** (3080 web, 3099 webhook); webhook token enforced (no token → 401/no wake, correct token → 200). Framing asked for one-sentence replies — cheap turns, no tool use, no sandbox escalation.
   - **Package-resolution gotcha (finding 01 caveat, confirmed):** the plugin loader resolves a bundle/patch `name` from the **profile dir** (`$DSH_HOME/profiles/web/`), not the workspace. For the demo we symlinked `@paios/triggers` into `~/.dsh/profiles/web/node_modules/@paios/` (removed after). Phase 3's `profiles/resident.yml` should declare the package as a real profile dependency so the bare name resolves without hand-linking.
   - **Remaining Phase 2 polish (optional):** none blocking — exit criteria are met. Could add richer config validation (schemastery) or array-of-sources demo; deferred.
@@ -51,14 +54,14 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-**Phase 3 — Resident POC assembly.** The kickoff plan (usable as the next session's prompt) is [`plans/phase-3-resident-assembly.md`](./plans/phase-3-resident-assembly.md); start there. In short:
+**Finish Phase 3, then Phase 4.** Two user-facing steps close Phase 3, both over the tunnel (`ssh -N -L 3080:127.0.0.1:3080 gary@grace` → `http://127.0.0.1:3080`), while the resident runs:
 
-1. **Close Phase 2 → begin Phase 3 (Resident POC assembly)** — recommended. Build [`profiles/resident.yml`](./profiles/): base web + the declarative `agent-loop` resident (stable `sessionId`, `cwd`) + **`@paios/triggers` as a real profile dependency** (so bare-name resolution works without the demo symlink) + a standing goal (via `goal/`; re-arm activation after resume, finding 03) + optionally `@deepseek-ai/dsh-schedule` for conversational reminders. Run foreground; verify the wedge's 5 success criteria end-to-end and write the demo finding.
-2. **(Optional Phase 2 polish first)** schemastery-based config validation; multi-instance (array) source demo; a durable/catch-up schedule if reboot-survival is wanted before Phase 4.
+1. **Create the standing `dsh-goal` goal via the web UI** (criterion 1). In the resident's session, send a normal (human) message asking it to `create_goal` with the journal objective and `max_goal_rounds: 2`. A trigger can't do this — `create_goal` requires a direct human turn. Confirm it in the goal panel + the `goal` projection (`phase: active`). After a later restart it will read `disarmed` — re-arm with `update_goal action resume` (manual for the POC).
+2. **Confirm UI steering** (criterion 4): unprompted turns render as *"Context injection — paios-schedule/-fswatch/-webhook"*; stop/interrupt halts a running turn (finding 04).
 
-Either way, resolve the packaging gotcha in the resident profile (declare `@paios/triggers` as a profile dep; don't hand-symlink).
+Then **Phase 4 (hardening)** — the per-wake **budget guard** (D5, mandatory before always-on), goal re-arm, a systemd user unit (SIGTERM on stop), and a cleaner resume story (fix or automate the create-once/`resumeSessionId` swap). See finding 05's "Deferred to Phase 4".
 
-> A **clean** `dsh --profile web` is running again on `127.0.0.1:3080` (no overlays — restored after the demo). Reusable resident session with history: `session-0644b400-…` (cwd `…/web-site-workspace`). Working references: the built package in `packages/triggers/` and its `demo/` overlay; throwaway spike plugins in `spikes/0{1,3,4}-*/`.
+> The resident runs on `127.0.0.1:{3080,3099}` (loopback), `session-1af00a9e`. **Stop with SIGTERM only.** To boot from cold: `pnpm dsh --profile resident` (provisioning already done under `~/.dsh/profiles/resident/` + `~/.dsh/.agent-presets/paios-resident/`). Working references: `packages/{triggers,resident}/`, `profiles/{resident.yml,presets/}`.
 
 ## Key facts a new session needs
 

@@ -19,3 +19,15 @@ Recorded from the repo-setup interview. These turn the charter's open choices in
 - Using a ChatGPT subscription through a third-party harness is **gray-area under OpenAI's terms** — accepted knowingly for a personal POC.
 - An autonomous resident that wakes on timers **burns subscription quota unattended** — a per-wake budget guard is on the roadmap (Phase 4) before always-on residency.
 - Because provider is pure config in dsh, a fallback swap costs nothing in our code.
+
+## Phase 3 deviations (2026-08-16 — recorded per finding 05)
+
+These change commitments the Phase-3 kickoff plan had locked; the reasons are in
+[`specs/findings/05-resident-poc.md`](../findings/05-resident-poc.md).
+
+| Was locked | Now | Why |
+|---|---|---|
+| `@paios/triggers` only | **+ a second package, `@paios/resident`** | A declarative `agent-loop` resident joins no agent preset, so in a preset-roster deployment it boots with **zero tools** and can't act. `@paios/resident` mounts a preset via the public `ctx.agentPresets.mount` seam (no dsh fork). Residency needs two seams: wake (`triggers`) and act (`resident`). |
+| Standing goal = persona **+** a real `dsh-goal` goal at bootstrap | Persona carries it; the **`dsh-goal` goal is a one-time web-UI action** | `create_goal` rejects a trigger-driven turn (*"requires a direct human turn on a top-level agent"*). The durable persona is the standing directive; the `dsh-goal` goal is bootstrapped once through the UI. |
+| Resident id via `sessionId` (resume-or-create, "self-contained") | **`resumeSessionId` (strict) + create-once + graceful SIGTERM** | Resume-or-create is broken for a config resident: on restart its resume fails and it falls to `create`, colliding with the on-disk log (`adoptLivePrefix` id collision) — the woken turn silently aborts. Strict resume works; it needs the session created once first, and a SIGTERM stop so the log flushes. |
+| (new) Resident toolset | A **repo-owned preset** `profiles/presets/paios-resident/` (trimmed `standard`, no persona row), installed to `$DSH_HOME/.agent-presets/` | Gives the resident exactly the tools it needs while keeping the standing-directive persona (a shipped preset's own persona would shadow it). |

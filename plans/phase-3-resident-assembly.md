@@ -1,6 +1,10 @@
 # Plan — Phase 3: Resident POC assembly
 
-**Status:** not started · **Created:** 2026-08-16 (after Phase 2 landed `@paios/triggers`)
+**Status:** SUPERSEDED / DONE (2026-08-16) — executed via
+[`plans/idempotent-snacking-snowglobe.md`](./idempotent-snacking-snowglobe.md); outcome in
+[`specs/findings/05-resident-poc.md`](../specs/findings/05-resident-poc.md). Kept for history; do not follow.
+
+**Status (orig):** not started · **Created:** 2026-08-16 (after Phase 2 landed `@paios/triggers`)
 
 This doubles as the **kickoff prompt for the next session** — start a session on it and follow it top to bottom. It orients, states the task, and lists exit criteria; it links rather than restates [`ROADMAP.md`](../ROADMAP.md) / [`HANDOFF.md`](../HANDOFF.md).
 

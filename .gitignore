@@ -7,9 +7,9 @@ coverage/
 .env
 .env.*
 
-# Resident scratch (runtime state, not source) — keep the dirs, ignore contents.
-web-site-workspace/resident-log.md
-web-site-workspace/trigger-inbox/*
+# web-site-workspace is the resident's runtime scratch (logs, trigger drops,
+# model-created files) — not source. Ignore everything in it except the
+# trigger-inbox placeholder that keeps the watched dir in git.
+web-site-workspace/**
+!web-site-workspace/trigger-inbox/
 !web-site-workspace/trigger-inbox/.gitkeep
-web-site-workspace/star_spangled_banner.txt
-web-site-workspace/ping

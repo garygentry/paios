@@ -1,7 +1,7 @@
 # Finding 05 — resident POC assembly
 
 - **Question (wedge Phase 3):** Can the pieces (declarative `agent-loop` resident + a standing goal + `@paios/triggers`) be composed into one resident that a timer or external event wakes to act on a standing goal, survives restart, and is operable through the web UI — all as `@paios/*` plugins + config, no dsh fork?
-- **Verdict:** **Yes, with two seams the earlier findings did not surface.** A config resident joins **no agent preset**, so it boots with **zero tools** and cannot act — closed by a new `@paios/resident` plugin that mounts a repo-owned preset via `agentPresets.mount`. And `sessionId` **resume-or-create is broken** for a config resident (collides on restart) — resume must be strict `resumeSessionId` + graceful **SIGTERM**. With those, **3 of 5 criteria are met end-to-end headless**; the remaining two (`dsh-goal` goal, UI steering) require a human web-UI turn by design.
+- **Verdict:** **Yes, with two seams the earlier findings did not surface.** A config resident joins **no agent preset**, so it boots with **zero tools** and cannot act — closed by a new `@paios/resident` plugin that mounts a repo-owned preset via `agentPresets.mount`. And `sessionId` **resume-or-create is broken** for a config resident (collides on restart) — resume must be strict `resumeSessionId` + graceful **SIGTERM**. With those, **criteria 1, 2, 3, 5 are met** (1's `dsh-goal` created `active` via a one-time UI turn; the persona is its durable home); only **4 (UI steering)** remains, a UI observation finding 04 already covered.
 - **Verified against:** `@deepseek-ai/dsh@0.1.0-rc.6` (`dsh-agent-loop`, `dsh-agent-presets`, `dsh-tools`, `dsh-session-persistence`, `dsh-tool-goal` — installed source + empirical), codex-subscription provider; live on this box, resident `session-1af00a9e`.
 - **Date:** 2026-08-16
 
@@ -16,7 +16,7 @@
 
 | # | Criterion | Result |
 |---|---|---|
-| 1 | Standing goal configured | **Persona directive: met** (durable config, present in the system prompt, resident demonstrably acts on it). **`dsh-goal` goal: requires a human UI turn** — `create_goal` rejects a trigger-driven turn with *"requires a direct human turn on a top-level agent."* Bootstrap it once via the web UI. |
+| 1 | Standing goal configured | **Met.** Persona directive is durable config, present in the system prompt, and the resident demonstrably acts on it. A `dsh-goal` goal was also created via the web UI matching the persona objective, `max_goal_rounds: 2` — `get_goal` → `phase: active` (`goal-98f0f5aa`). NB `create_goal` **requires a genuine human turn** (it rejects a trigger-driven turn: *"requires a direct human turn on a top-level agent"*), so it is a one-time UI action, not a trigger. |
 | 2 | Woken w/o human prompt → real action | **Met, end-to-end.** On a fresh boot the `schedule` timer self-fires (`[schedule] fired → woke 1`); `date +%s > …/trigger-inbox/ping` fires `[fswatch]`; `curl -XPOST -H 'x-paios-token: …'` fires `[webhook]` (no token → **401**, no wake). Each drove a real turn: the resident used `read`/`bash`/`write` tools (28 tool calls in the first wake) and appended dated lines to `web-site-workspace/resident-log.md`. **No sandbox escalation.** |
 | 3 | Survives restart | **Met, with `resumeSessionId` + graceful SIGTERM.** After a graceful stop, the resident resumes live+idle at boot with full history + the log intact, and a **post-restart trigger wakes+appends** (verified across two restarts). Goal *activation* is `disarmed` after resume by design (manual re-arm — `update_goal action resume`). |
 | 4 | Visible/steerable via web UI | **Not verified headless** — needs a browser over the SSH tunnel. Finding 04 already established the stock UI reattaches, renders unprompted turns as *"Context injection — paios-…"*, and stop/interrupt works. |
@@ -57,9 +57,14 @@ Dead ends ruled out along the way:
 
 **Fix:** strict **`resumeSessionId`** resumes reliably across restarts (matches finding 03, which — now noticed — proved the *strict* path on a *browser-created* session). Trade-off: strict resume fails loud if the session is absent, so the session is **created once** first (first boot with `sessionId`, then swap to `resumeSessionId`). Also: **stop with SIGTERM** — dsh's `SIGTERM`/`SIGINT` handlers flush the log; an abrupt kill tears it. (My early abrupt task-stops tore several test sessions and sent me chasing a corruption red herring — the real bug is the resume-or-create fallback, independent of shutdown cleanliness.)
 
-### 3. `create_goal` requires a genuine human turn
+### 3. `create_goal` requires a genuine human turn — and dsh goals are completion-oriented
 
 `dsh-tool-goal`'s `create_goal` rejects a trigger/plugin-sourced turn: *"requires a direct human turn on a top-level agent."* So the `dsh-goal` half of the hybrid standing goal **cannot** be seeded from a trigger — it is a one-time **web-UI** action (which also exercises criterion 4). The persona half needs nothing: it is durable config, present every turn.
+
+Two further lessons from doing it live:
+
+- **dsh goals are completion-oriented; an ongoing "standing journal" is a poor fit.** A goal exists to be *completed* or *blocked*. Told to keep a journal, the resident creates the goal `active`, the **goal-round-driver runs a bounded autonomous round** (append one line), and the model marks it `complete`. With `max_goal_rounds: 2` this is exactly the bounded unattended drive the POC wanted to show — but the ongoing standing behavior properly lives in the **persona**, not a goal. Criterion 1 is met by the persona; the `dsh-goal` is a first-class, UI-visible *confirmation* of it, not its home.
+- **Prompt the goal precisely, or it invents one and executes it.** A bare "create_goal" let the model infer a broad objective ("handle the current session…") and *act on it* — including rewriting `/tmp/paios-spike-01.txt` and touching `/home/gary/star_spangled_banner.txt`, **outside the resident's working directory**, which its persona forbids. Those writes only landed because the UI prompted for and was granted `danger-full-access` (the coarse escalation of findings 00/01). A tightly-scoped objective + "do no work, don't touch files, don't complete" produced the clean `active` goal. **Phase-4 sandbox review should pin explicit workspace write-roots so an unattended (or mis-scoped) goal cannot escalate out of the workspace at all.**
 
 ### 4. The persona correctly refuses untrusted trigger payloads
 

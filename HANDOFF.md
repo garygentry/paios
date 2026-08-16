@@ -51,7 +51,7 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-`@paios/triggers` meets its Phase 2 exit criteria. Choose the next move:
+**Phase 3 — Resident POC assembly.** The kickoff plan (usable as the next session's prompt) is [`plans/phase-3-resident-assembly.md`](./plans/phase-3-resident-assembly.md); start there. In short:
 
 1. **Close Phase 2 → begin Phase 3 (Resident POC assembly)** — recommended. Build [`profiles/resident.yml`](./profiles/): base web + the declarative `agent-loop` resident (stable `sessionId`, `cwd`) + **`@paios/triggers` as a real profile dependency** (so bare-name resolution works without the demo symlink) + a standing goal (via `goal/`; re-arm activation after resume, finding 03) + optionally `@deepseek-ai/dsh-schedule` for conversational reminders. Run foreground; verify the wedge's 5 success criteria end-to-end and write the demo finding.
 2. **(Optional Phase 2 polish first)** schemastery-based config validation; multi-instance (array) source demo; a durable/catch-up schedule if reboot-survival is wanted before Phase 4.

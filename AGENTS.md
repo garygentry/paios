@@ -24,7 +24,8 @@ Read [`HANDOFF.md`](./HANDOFF.md) before doing anything — it holds current sta
 | `spikes/NN-*/` | Throwaway experiments. **Never imported by `packages/`.** Run via `pnpm tsx spikes/...` from root. |
 | `packages/` | `@paios/*` plugin packages. Empty until findings 01–04 exist (decision D3). |
 | `profiles/` | dsh profile yaml for the resident (Phase 3+). |
-| `ROADMAP.md` / `HANDOFF.md` | Plan / current state. |
+| `plans/` | Forward work plans / session-kickoff prompts (one per phase). See [`plans/README.md`](./plans/README.md). |
+| `ROADMAP.md` / `HANDOFF.md` | Phase plan / current state. |
 
 ## Environment & conventions
 
@@ -34,4 +35,4 @@ Read [`HANDOFF.md`](./HANDOFF.md) before doing anything — it holds current sta
 - **Running dsh:** `pnpm dsh --profile web` (UI at `http://127.0.0.1:3080`), `--profile headless "<task>"` for one-shots, `--profile tui` in a terminal. Config/state under `$DSH_HOME`.
 - **Model provider:** Codex subscription plugin (decision D5 — read its risk notes before touching provider config). Fallback: DeepSeek API or any OpenAI-compatible endpoint via Settings → Models.
 - **Naming:** `@paios/*`, private. Package code mirrors dsh's plugin conventions (see `docs/cordis-tutorial/` and `docs/cookbook/adding-a-package.md` in the checkout).
-- **Commits:** conventional prefix by area (`charter:`, `spike:`, `triggers:`, `roadmap:`); don't commit `$DSH_HOME` contents, credentials, or spike scratch output.
+- **Commits:** conventional prefix by area (`charter:`, `spike:`, `triggers:`, `roadmap:`, `plans:`, `profiles:`); don't commit `$DSH_HOME` contents, credentials, or spike scratch output.

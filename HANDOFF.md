@@ -58,7 +58,9 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-**Continue Phase 4 (hardening).** The gating item — the per-wake **budget guard** — is **DONE** (finding 06). Remaining Phase-4 items, now unblocked (kickoff context in [`plans/phase-4-hardening.md`](./plans/phase-4-hardening.md), "The rest of Phase 4"):
+**Run the two viability gates → [`plans/viability-gates.md`](./plans/viability-gates.md).** After the strategic reframe (finding 07), the recommended next step is *not* more hardening — it's closing the two gates that decide the dsh-as-agentic-OS bet and inform the bespoke architecture: **(E) the upgrade drill** (bump the pin one rc, measure seam churn — cheap, de-risks the whole bet) then **(A) a multi-agent spike** (`ctx.subagents` + `ctx.workflowEngine` from a resident — resolves the OS-vs-assistant ceiling). Deliverables: findings 08 + 09, folded back into finding 07 §4/§5. These are evaluation spikes, not product.
+
+**Phase 4 (hardening) is the build track — only worth doing once/if we commit to running the resident as product** (kickoff context in [`plans/phase-4-hardening.md`](./plans/phase-4-hardening.md), "The rest of Phase 4"). The gating item — the per-wake **budget guard** — is already **DONE** (finding 06). Remaining, when we get there:
 
 1. **systemd user unit** (lingering) so the resident survives reboots — `ExecStop` must SIGTERM (clean flush required for resume, finding 05). Safe now that the budget guard exists.
 2. **Goal re-arm** — `update_goal action resume` (or a `goals.resume()` `@paios/*` plugin) so an active goal auto-continues after restart (manual today, finding 03/05).

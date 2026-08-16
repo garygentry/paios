@@ -1,0 +1,14 @@
+# Spike 04 — UI observation overlay: resident live at boot + a workspace-relative
+# trigger ~60s later, so the operator can watch a clean unprompted turn in the UI.
+#   pnpm dsh --profile web --patch spikes/04-ui-surface/observe.overlay.yml
+- id: agent-loop
+  config:
+    agents:
+      - id: resident
+        resumeSessionId: session-0644b400-0b8f-4417-b403-7a67c5783f17
+        provider: openai-codex
+        model: gpt-5.3-codex-spark
+- insert:
+    - id: paios-spike04-waker
+      name: 'file:///home/gary/workspace/paios/spikes/04-ui-surface/waker.js'
+      inject: [agents]

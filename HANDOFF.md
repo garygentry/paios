@@ -2,7 +2,7 @@
 
 > Update this file whenever meaningful state changes (a spike lands, a decision flips, a phase completes). It is the first thing a new session reads.
 
-**Last updated:** 2026-08-15 (spikes 00–03 complete; residency solved; dsh bet = GO)
+**Last updated:** 2026-08-16 (Phase 1 COMPLETE — spikes 00–04 done; go/no-go = GO → Phase 2)
 
 ## What this repo is
 
@@ -18,7 +18,7 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Current state
 
-- **Phase 1 in progress (thesis validated).** Spikes 00–03 done; **04 remains** (last one).
+- **Phase 1 COMPLETE. Go/no-go = GO** — the dsh bet holds; all wedge questions answered against the real thing, no dsh internals touched. Spikes 00–04 done, findings 00–04 written. Next is Phase 2 (`@paios/triggers`).
 - **Spike 00 ✅** (2026-08-15): pinned stack boots (`dsh@0.1.0-rc.6`, web profile on `127.0.0.1:3080`, loopback); Codex subscription provider authenticated (device-code), OpenRouter configured as fallback; one interactive turn on `openai-codex/gpt-5.3-codex-spark`; **sandbox/approval gate active**. → [`specs/findings/00-baseline.md`](./specs/findings/00-baseline.md).
 - **Spike 01 ✅ — the thesis-critical seam works. GO on the dsh bet** (2026-08-15): a throwaway host plugin resolved an idle agent via `ctx.agents.list()` and called `Agent.followup(...)` from `apply()` (outside any turn); the agent woke, ran a full turn, and wrote `/tmp/paios-spike-01.txt` with the exact wake timestamp — **no human prompt**, **no dsh internals touched**. → [`specs/findings/01-wakeup-ingress.md`](./specs/findings/01-wakeup-ingress.md), plugin in [`spikes/01-wakeup-ingress/`](./spikes/01-wakeup-ingress/).
   - **Wake API (rc.6, verified):** `agent.followup(msg)` (wake + new turn) or `agent.send(msg, 'next-turn', true)` — positional, not object form. `msg` = plain `{ id: randomUUID(), role:'user', content:[{type:'text',text}], source:{kind:'plugin',plugin:name} }`.
@@ -28,8 +28,16 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
   - **`@paios/triggers` schedule design:** two layers — (1) conversational reminders (≥5 min, "remind me…") delegate to dsh `schedule/` by composing the package; (2) host/external-driven cadence (sub-5 min, cron, host-created, cross-session) builds on the raw spike-01 wakeup path (host/cron timer → `ctx.agents` → `send({wakeup})`). D4 seam validated — schedule/ is itself an instance of `TriggerSource → followup`.
 - **Spike 03 ✅ — residency solved** (2026-08-15): proven empirically (browser closed, no client) that the web app **never resumes an agent at boot** (`ctx.agents.list()` stays 0), but a **declarative `agent-loop` `config.agents` entry** brings a resident live+idle at boot with **full memory restored** (`events=377`). Identity pinned by a stable `sessionId` (resume-or-create) / `resumeSessionId` (strict) in the agent-loop config; owned by the loop fiber (no supervisor needed). Session log at `$DSH_HOME/sessions/<cwd-slug>/session-<id>/session.jsonl.zstd`; index in `storages/session_projcache.json`. Resume replays full event log; **goal phase durable but activation must be re-armed**; crash mid-turn → synthetic `turn/end{interrupted}`. → [`specs/findings/03-resume.md`](./specs/findings/03-resume.md), overlays in [`spikes/03-resume/`](./spikes/03-resume/).
   - **Phase-3 residency recipe:** `profiles/resident.yml` = base web + an `agent-loop` resident entry (stable `sessionId`, `cwd`) + `@paios/triggers` + optionally `@deepseek-ai/dsh-schedule` + a standing goal. Re-arm the goal after resume.
-- `packages/` still intentionally empty (decision D3 — spikes before plugin design).
-- Findings: `00`–`03` written. **04 (UI surface) to do** — mostly observation.
+- **Spike 04 ✅ — stock web UI is sufficient** (2026-08-16): observed live — reattaches to the resident after restart; unprompted turns are visible; **the UI attributes the trigger for free** (renders the wake as "Context injection — <plugin name>", distinct from a human message); stop/interrupt halts a running turn cleanly (partial streamed text is discarded — deferrable UX nit). No client plugin needed for the POC. Design takeaway: give each trigger source a descriptive `source.plugin` name so the built-in attribution reads well. → [`specs/findings/04-ui-surface.md`](./specs/findings/04-ui-surface.md).
+- `packages/` now unblocked (D3 satisfied — findings 01–04 exist) → build `@paios/triggers` in Phase 2.
+- Findings: `00`–`04` all written. ✅
+
+### Phase 1 synthesis (the answers that shape Phase 2+)
+- **Wakeup seam:** host plugin → `ctx.agents.get(id)` → `Agent.followup(msg)` / `send(msg,'next-turn',true)`, `msg` = plain `{id:randomUUID(),role:'user',content:[{type:'text',text}],source:{kind:'plugin',plugin:name}}`. Drives a full turn. (finding 01)
+- **Residency:** declarative `agent-loop` `config.agents` entry with a stable `sessionId` (resume-or-create); live+idle at boot, no browser, full memory restored; owned by loop fiber. (finding 03)
+- **Scheduling:** dsh `schedule/` already does `followup` (conversational reminders, ≥5 min, session-local, agent-authored, **not composed by default**); host/external cadence builds on the raw wakeup path. (finding 02)
+- **Operating:** stock UI over SSH tunnel; triggers self-attribute via `source.plugin`. (finding 04)
+- **Sandbox rule for triggers:** keep triggered actions **workspace-relative** to avoid coarse `danger-full-access` escalation. (findings 00/01/04)
 
 ### Live config landed by spike 00
 - `~/.dsh/` is `$DSH_HOME` (default). Web profile has `dsh-codex-subscription@0.2.6` (== pinned commit `e056db5`) in its bundle list.
@@ -39,9 +47,9 @@ A **personal AI OS**: a resident agent that lives on this machine — durable, s
 
 ## Next action
 
-Run **spike 04** ([`spikes/04-ui-surface/README.md`](./spikes/04-ui-surface/README.md)) — operating surface: is the **stock web UI** enough to watch/steer a resident, event-woken agent (strong preference: yes)? Mostly observation, piggybacking on 01–03: watch an unprompted wakeup turn in the UI (is it visible? is *why* it woke obvious — trigger attribution? can you steer/interrupt?), and confirm the UI reattaches to the resident after restart. Exit: `specs/findings/04-ui-surface.md` (stock sufficient / not; blocking vs deferrable gaps; sized client-plugin sketch only if a gap blocks the POC). **Then Phase 1 is complete → go/no-go review → Phase 2 (`@paios/triggers`).**
+Begin **Phase 2 — `@paios/triggers`** ([`ROADMAP.md`](./ROADMAP.md)): design + build the unified trigger seam in `packages/`, shaped by the findings. Abstraction: `TriggerSource → resolve resident via ctx.agents → send({wakeup})/followup`, with **schedule, webhook, fswatch** sources. Depends only on dsh service seams, never internals (hard rule 1). Mirror dsh plugin conventions (see `docs/cookbook/adding-a-package.md`; note the transitive-dep resolution caveat from finding 01 — a real package declares its dsh deps). Set each source's `source.plugin` to a descriptive name (finding 04). Exit: all three sources demonstrably wake an idle agent; unit tests for the seam; package README documents the abstraction.
 
-> Server state at last checkpoint: a `dsh --profile web` was running with the spike-03 resident+lister overlay. For spike 04, boot with a resident + a workspace-relative trigger so a clean unprompted turn is watchable in the UI. Reusable session with history: `session-0644b400-…` (cwd `…/web-site-workspace`).
+> A **clean** `dsh --profile web` is running on `127.0.0.1:3080` (no overlays). Reusable resident session with history: `session-0644b400-…` (cwd `…/web-site-workspace`). Throwaway spike plugins + overlays live in `spikes/0{1,3,4}-*/` as working references for the plugin shape and the resident/`--patch` mechanics.
 
 ## Key facts a new session needs
 

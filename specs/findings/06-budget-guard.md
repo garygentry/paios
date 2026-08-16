@@ -75,6 +75,7 @@ Enforcement is **waker-local**: only **trigger firings** can be *refused*. The g
 - **Veto goal rounds too** — an `agent/pre-step` guard would close the one-goal-round gap if autonomous goal drives ever dominate cost.
 - **Durable window** — the ledger is in-process; a restart clears it (a restart is itself a natural reset). A reboot-surviving quota ledger (persisted counters) pairs with the Phase-4 systemd unit.
 - **Provider usage reporting** — the token cap depends on the adapter populating `usage` (codex does, confirmed live). If a swapped provider reports none, only the rate cap guards — which is exactly why both exist.
+- **Native `ctx.tokenMeter` exists** — dsh ships `dsh-token-meter` ("replay-aware token measurement service", surfaced during the finding-07 survey *after* this guard was built). It likely does the accounting this plugin hand-rolls from the `session/event` firehose; worth evaluating as a native replacement for the accountant half (the gate + rolling-window policy would remain ours). A clean example of the "seam-archaeology" meta-risk (finding 07).
 - **`reasoningTokens`** — excluded from the sum to avoid double-counting (ambiguous whether it overlaps `outputTokens`); revisit if a reasoning model's accounting proves it disjoint.
 
 ## Implications for `@paios/*`

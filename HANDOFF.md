@@ -1,132 +1,78 @@
-# Handoff — Milestone 1 complete; begin protocol specification
+# Handoff — M2.1 protocol specification complete
 
-**Last updated:** 2026-08-19
+**Last updated:** 2026-08-20
 
 ## Current state
 
-Milestone 1 and M1.7 are complete on `codex/foundation`. The node kernel now
-proves file-backed process replacement for dynamic coding workloads and the
-optional resident, plus completion of already-admitted local work after its
-only observer disconnects.
+M2.1 is complete on `codex/foundation`. The branch began clean at `9631347`,
+six commits ahead of `origin/codex/foundation` at `c5f79d2`; the completed local
+Milestone 1 history was preserved without rewriting or pushing it.
 
-M1.7 is committed as `node: prove restart and offline autonomy`. The branch is
-clean and six commits ahead of `origin/codex/foundation` at `c5f79d2`; the
-local foundation commits have not been pushed.
+The new private `@paios/protocol` package specifies a strict,
+transport-independent protocol v1 value family. It adds no listener, gateway,
+identity runtime, command handler, remote execution, replay/live tail, UI, or
+stock dsh HTTP exposure. Dsh remains exact-pinned at `0.1.0-rc.6` and Zod
+remains exact-pinned at `4.4.3`.
 
-The completed history beneath M1.7 is preserved:
+## Proven contract
 
+- Node, workspace, session, command, event, error, and capability values have
+  strict runtime schemas, inferred types, explicit collection/text bounds, and
+  recursively frozen parse results.
+- Unknown protocol versions fail as `unsupported-version`; unknown command or
+  event variants and unknown fields fail as `invalid-value`. Rejected values
+  are never echoed in bounded validation errors.
+- Unknown capability IDs remain opaque descriptive compatibility facts and
+  cannot dispatch behavior or grant authority.
+- Commands are limited to prompt, steer, interrupt, and approval response with
+  stable request identity and optional expected node sequence. M2.5 still owns
+  durable idempotency.
+- Events are limited to reviewed session/message/command/approval/error
+  projections. The authoritative node sequence is preserved; M2.4 still owns
+  replay batches and live-tail overlap.
+- Raw dsh sessions, agents, headers, revisions, events, messages, prompts,
+  approvals, tools, runtime objects, local paths, credentials, providers, and
+  models have no protocol schema.
+- Wire errors use a closed code set with no arbitrary message, details, cause,
+  stack, or private runtime code. Unknown private failures map to `internal`.
+
+Full rationale and deferrals are in
+[`Finding M2.1`](./reference/findings/M2.1-protocol-specification.md). Executable
+evidence is [`tests/protocol.test.ts`](./tests/protocol.test.ts).
+
+## Immediate next task
+
+Execute M2.2 Enrollment and identity from [`ROADMAP.md`](./ROADMAP.md).
+
+The first action is to create `plans/m2.2-enrollment-and-identity.md` and select
+the smallest node-local identity/enrollment state machine plus portable public
+records for node, user, device, and service identity from ADR-0004. Specify
+enroll, rotate, revoke, and expire behavior before implementation. Preserve the
+M2.1 schema boundary; do not add authenticated transport (M2.3), remote command
+handlers, grant enforcement (M2.6), certificate issuance infrastructure beyond
+the bounded M2.2 evidence need, or stock dsh HTTP exposure.
+
+## Repository state to preserve
+
+The completed local history above `origin/codex/foundation` includes:
+
+- `9631347` `node: prove restart and offline autonomy`
 - `6260a92` `docs: require milestone session handoffs`
 - `08b6f21` `node: add separated resident lifecycle`
 - `fd46edd` `node: add dynamic coding preset`
 - `175403e` `node: add session lifecycle adapter`
 - `02d622f` `node: add explicit workspace catalog`
 
-At M1.7 start, HANDOFF.md reported four local commits at HEAD `08b6f21`, but Git
-was clean at `6260a92` and five commits ahead. M1.7 preserved the additional
-completed documentation commit and corrected this handoff.
-
-## Proven contract
-
-- A replacement Cordis root over the same temporary file-backed SQLite store
-  cold-discovers and explicitly resumes the same M1.4 workload session.
-- The complete prior event sequence remains an unchanged prefix, new events
-  remain contiguous, and M1.5's workspace-scoped tools and policy are freshly
-  composed without transferring runtime objects.
-- M1.5 tool counters and resident admitted-turn counters reset on process
-  replacement deliberately; durable cross-restart governance remains M7.3.
-- Explicit resident `start()` creates with no durable identity and resumes only
-  exact `paios.resident-lifecycle.v1` history with no cwd. Incompatible or
-  workspace-bound history fails closed without adoption.
-- A paused locally admitted workload turn completes, reaches idle, flushes, and
-  remains resumable after its only synthetic observer is disposed. No client,
-  transport, gateway, UI, or control plane is composed.
-- The only completed-package correction is M1.6 resident activation selection
-  over the public rc.6 `agents.resume()` seam. M1.3–M1.5, pins, canonical
-  requirements, architecture, security, and ADRs did not change.
-
-Full rationale and limits are in
-[`Finding M1.7`](./reference/findings/M1.7-restart-and-offline-tests.md).
-Executable evidence is
-[`tests/restart-offline.test.ts`](./tests/restart-offline.test.ts).
-
-## Immediate next task
-
-Execute M2.1 Protocol specification from [`ROADMAP.md`](./ROADMAP.md).
-
-The first action is to create `plans/m2.1-protocol-specification.md` and define
-the smallest versioned, transport-independent schema boundary for node,
-workspace, session, command, event, error, and descriptive capability values.
-Start from the M1 private/portable boundary and ADR-0003/0004; do not serialize
-raw dsh runtime objects or expose stock dsh HTTP.
-
-## Required new session
-
-Milestone 1's gate is complete. Start a fresh Codex session for M2.1 and paste
-the following prompt:
-
-```text
-Work in /home/gary/workspace/paios on branch codex/foundation.
-
-Begin by reading AGENTS.md and follow its orientation order exactly. Confirm
-that HANDOFF.md agrees with the current Git branch, HEAD, upstream branch, and
-worktree before making changes. Preserve the completed local Milestone 1
-history above origin/codex/foundation at c5f79d2, including:
-
-6260a92 docs: require milestone session handoffs
-08b6f21 node: add separated resident lifecycle
-fd46edd node: add dynamic coding preset
-175403e node: add session lifecycle adapter
-02d622f node: add explicit workspace catalog
-
-Also preserve the completed M1.7 commit `node: prove restart and offline
-autonomy`; resolve its hash from Git. If these commits have not been pushed,
-preserve them and continue locally without rewriting history.
-
-Execute roadmap task M2.1: Protocol specification. The first repository change
-must be plans/m2.1-protocol-specification.md. Before implementation, read the
-M1.1 seam inventory, M1.2-M1.7 plans/findings/portable contracts and tests,
-ADR-0003, ADR-0004, docs/architecture/overview.md, session-model.md,
-requirements.md, and security.md. Define the smallest versioned,
-transport-independent schemas for node, workspace, session, command, event,
-error, and descriptive capability values, with explicit bounds, redaction,
-compatibility, and unknown-version behavior.
-
-Use the installed exact-pinned dsh 0.1.0-rc.6 public seams as private API truth,
-but keep raw dsh Session, Agent, events, revisions, prompts, tools, runtime
-objects, workspace paths, credentials, and provider/model details out of the
-wire contract. Never fork, patch, vendor, or deep-import dsh, and do not bump
-dependency pins. Preserve node autonomy, local authority, sandboxing, approvals,
-and one authoritative node event order. Advertised capabilities remain
-descriptive compatibility only and never grant authority.
-
-M2.1 specifies schemas only. Do not add listeners, transport servers, gateway
-services, enrollment implementation, certificate issuance, authentication
-runtime, remote execution, replay/live-tail implementation, command handlers,
-UI, worktrees, scheduler, event bus, delegation, general agent hierarchy,
-external or paid models, credentials, $DSH_HOME, or personal runtime state. Do
-not expose stock dsh HTTP endpoints. Do not implement M2.2-M2.7 or M7.3 early.
-
-Implement M2.1 in independently verifiable slices with deterministic offline
-schema/contract evidence. Update canonical requirements, architecture, or ADRs
-only if evidence requires a correction. Before finishing, update the M2.1 plan
-with actual results and deviations, record durable evidence under
-reference/findings/, update ROADMAP.md and HANDOFF.md, and make M2.2 plus its
-first action explicit.
-
-Validate canonical Markdown links; run pnpm typecheck, pnpm build, pnpm test,
-and git diff --check; scan active changes for credentials, runtime state,
-personal paths, raw repository paths in portable fixtures, sensitive session
-payloads, and generated scratch data. Commit completed validated work with an
-appropriate conventional prefix and do not rewrite completed history.
-```
+M2.1 is committed as `protocol: specify versioned node values`; resolve its
+hash from Git. None of this local history was pushed during M2.1.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and all five private packages
-- `pnpm build`: passes; ignored `dist/` output is reproducible
-- `pnpm test`: 7 files, 49 tests pass
-- Canonical/active Markdown links: 42 files, 167 local targets resolve
+- `pnpm typecheck`: passes for root contracts and all six private packages
+- `pnpm build`: passes for all six private packages
+- `pnpm test`: 8 files, 58 tests pass
+- Canonical/active Markdown links: 40 files, 182 local targets resolve
 - `git diff --check`: passes
-- Active-change credential/runtime/path/sensitive-data scan: passes; path-like
-  matches are temporary fixture variables, the required handoff repository
-  path, and documentary exclusions only
+- Active-change credential/runtime/path/sensitive-data scan: passes; sensitive
+  terms occur only in documentary exclusions, synthetic rejection sentinels,
+  and pre-existing lockfile dependency names

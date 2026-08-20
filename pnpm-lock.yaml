@@ -49,6 +49,19 @@ importers:
         specifier: 4.4.3
         version: 4.4.3
 
+  packages/node-core:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.0.1
+        version: 4.0.1(@deepseek-ai/cordis-plugin-include@1.0.6)(@deepseek-ai/cordis-plugin-loader@1.0.2)
+      '@deepseek-ai/dsh':
+        specifier: 0.1.0-rc.6
+        version: 0.1.0-rc.6(fd5523c96ce48efb2fed26a957115364)
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
 packages:
 
   '@anthropic-ai/sdk@0.91.1':

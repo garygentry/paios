@@ -31,8 +31,8 @@ over pinned dsh seams.
 
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
-| M1.1 Dsh seam contract inventory | pending | Execute [`plans/m1.1-dsh-seam-contract-inventory.md`](./plans/m1.1-dsh-seam-contract-inventory.md): exact public services/events required by the MVP, with compatibility tests |
-| M1.2 `@paios/node-core` | pending | Stable node identity, metadata, lifecycle, and health service |
+| M1.1 Dsh seam contract inventory | done | Public rc.6 session, persistence, projection, agent registry/inbox, approval, and subagent-value contracts selected and tested |
+| M1.2 `@paios/node-core` | pending | Execute [`plans/m1.2-node-core.md`](./plans/m1.2-node-core.md): stable node identity, metadata, lifecycle, and health service |
 | M1.3 Workspace catalog | pending | Explicitly configured repositories with stable IDs and capability profiles |
 | M1.4 Session lifecycle adapter | pending | Create/list/materialize/dispose/resume durable sessions on the node |
 | M1.5 Dynamic coding preset | pending | Workspace-scoped filesystem, shell, git, compaction, and budget policy |

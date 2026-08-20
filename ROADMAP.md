@@ -1,51 +1,156 @@
-# paios — Roadmap
+# Paios implementation roadmap
 
-The plan from here to the POC north star: **a single resident agent on this box that a timer or an external event wakes to act on a standing goal, viewed through the server-homed web UI.** Framing lives in [`specs/charter/`](./specs/charter/); locked decisions in [`specs/charter/decisions.md`](./specs/charter/decisions.md); current position in [`HANDOFF.md`](./HANDOFF.md).
+This roadmap delivers the architecture in [`docs/`](./docs/) through small,
+testable vertical increments. Task IDs are stable references for plans,
+findings, commits, and handoffs.
 
-## Phase 0 — Baseline ⬅ next
+Status vocabulary: `pending`, `in progress`, `blocked`, `done`, `deferred`.
 
-Prove the pinned stack runs: `@deepseek-ai/dsh@0.1.0-rc.6`, web profile, Codex subscription provider, one interactive turn, sandbox on.
+## Milestone 0 — Foundation reset
 
-- Work: [`spikes/00-baseline/`](./spikes/00-baseline/)
-- **Exit:** `specs/findings/00-baseline.md` written; a turn completed against the Codex provider (or a recorded fallback).
+**Outcome:** the repository cleanly separates canonical product work from the
+experimental POC and gives a fresh agent an executable first task.
 
-## Phase 1 — Spikes & findings
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M0.1 Canonical documentation set | done | Vision, architecture, requirements, security, MVP, and roadmap agree |
+| M0.2 Preserve experimental state | pending | Commit/tag current evidence, including uncommitted Finding 08, without losing history |
+| M0.3 Archive useful evidence | pending | Move findings and selected seam notes under `reference/experiments/`; links validated |
+| M0.4 Remove POC runtime baggage | pending | Remove obsolete spikes, scratch workspace, provisioned-profile instructions, and packages not selected for reuse |
+| M0.5 Sanitize repository | pending | Rotate/remove tracked webhook token; scan tracked files for credentials and host-specific secrets |
+| M0.6 Establish clean workspace | pending | Minimal monorepo, test harness, lint/typecheck, package conventions, and CI are green |
+| M0.7 Record baseline ADRs | pending | Resolve ADR-0003 transport topology and ADR-0004 identity/auth direction |
 
-Answer the poc-wedge open questions against the real thing. Spikes 01–03 in order; 04 rides along as observation.
+**Gate:** a new session can read `AGENTS.md` and `HANDOFF.md`, execute one task,
+and run a clean validation suite without depending on the old resident POC.
 
-- Work: [`spikes/01-wakeup-ingress/`](./spikes/01-wakeup-ingress/), [`02-schedule-jobs/`](./spikes/02-schedule-jobs/), [`03-resume/`](./spikes/03-resume/), [`04-ui-surface/`](./spikes/04-ui-surface/)
-- **Exit:** findings 01–04 written. Go/no-go on the dsh bet: if wakeup-from-a-plugin (spike 01) fights the framework, stop and reassess before Phase 2 — that's the thesis-critical seam.
+## Milestone 1 — Dsh node kernel
 
-## Phase 2 — `@paios/triggers`
+**Outcome:** one autonomous paios node exposes a stable product-facing boundary
+over pinned dsh seams.
 
-Design and build the unified trigger seam (decision D4) in `packages/`, shaped by the findings: `TriggerSource → send({wakeup})`, with `schedule`, `webhook`, and `fswatch` sources. Depends only on dsh's service seams, never internals.
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M1.1 Dsh seam contract inventory | pending | Exact public services/events required by the MVP, with compatibility tests |
+| M1.2 `@paios/node-core` | pending | Stable node identity, metadata, lifecycle, and health service |
+| M1.3 Workspace catalog | pending | Explicitly configured repositories with stable IDs and capability profiles |
+| M1.4 Session lifecycle adapter | pending | Create/list/materialize/dispose/resume durable sessions on the node |
+| M1.5 Dynamic coding preset | pending | Workspace-scoped filesystem, shell, git, compaction, and budget policy |
+| M1.6 Resident separation | pending | Optional bounded resident coexists with dynamic workload sessions |
+| M1.7 Restart and offline tests | pending | Sessions resume and admitted work survives loss of all clients |
 
-- **Exit:** all three sources demonstrably wake an idle agent; unit tests for the seam; package README documents the abstraction.
+**Gate:** a local integration test creates a coding session, runs a bounded turn,
+disposes its agent, resumes it, and proves durable history and workspace policy.
 
-## Phase 3 — Resident POC assembly
+## Milestone 2 — Secure node protocol
 
-Compose the actual resident: a `profiles/` yaml stacking the web profile + `@paios/triggers`, a standing goal (via `goal/`, or seeded instructions if goals are heavier than needed), run foreground on this box.
+**Outcome:** authorized clients can discover and operate a node without exposing
+the stock unauthenticated web endpoint.
 
-- **Exit — the wedge's success criteria, verified end to end:**
-  1. Resident agent configured with a standing goal
-  2. Woken without a human prompt (timer *and* at least one external source) and takes a real action
-  3. Memory/goal survives a process restart
-  4. Visible/steerable through the server-homed web UI
-  5. All paios code in `@paios/*` packages — no dsh fork
-- Write the demo script + results as a finding.
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M2.1 Protocol specification | pending | Versioned node, session, command, event, error, and capability schemas |
+| M2.2 Enrollment and identity | pending | Stable node/user/device identities; enroll, rotate, revoke, expire |
+| M2.3 Authenticated transport | pending | Encrypted mutual authentication under ADR-0003/0004 |
+| M2.4 Durable replay/live tail | pending | Resume from revision with no gaps/duplicates, bounded payloads and backpressure |
+| M2.5 Idempotent commands | pending | Prompt/steer/interrupt/approve tolerate reconnect and retry |
+| M2.6 Capability enforcement | pending | Destination-node authorization for session and workspace operations |
+| M2.7 Protocol test kit | pending | Conformance runner usable against any node implementation |
 
-## Phase 4 — Hardening (only after the POC feels real)
+**Gate:** a second process operates a node over the authenticated protocol,
+disconnects during a turn, and reconnects from its last event revision safely.
 
-- **Per-wake budget guard ✅ DONE** (2026-08-16, finding 06 / decision D8) — `@paios/budget`: rolling-window token + rate caps, accounts every turn via `session/event`, gates firings at the waker. Demonstrated live on both caps. The gating item; the resident is now safe to leave running unattended.
-- systemd user unit (with lingering) so the resident survives reboots/disconnects — `ExecStop` must SIGTERM (clean flush for resume)
-- Goal re-arm — auto-continue an active goal after restart (`update_goal action resume` / a `goals.resume()` plugin)
-- Sandbox/approval posture review for unattended action (pin workspace write-roots)
-- Cleaner resume story (automate create-once → `resumeSessionId`)
-- Upgrade drill: bump the dsh pin one rc, record what breaks
+## Milestone 3 — Thin control plane
 
-## Explicitly later / out of scope (noted, not built)
+**Outcome:** two independent nodes are discoverable through a rebuildable
+session and capability directory.
 
-- Multi-host federation, one-pane fleet view (host-side aggregator over ACP is the blessed path)
-- Phone/tailnet presence layer
-- Auth hardening, multi-user
-- Real trigger integrations beyond the POC three (Telegram, mail, calendar — the webhook source is their future seam)
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M3.1 Node registry | pending | Enrollment records, endpoints, versions, health, and capabilities |
+| M3.2 Session directory | pending | Maps session IDs to authoritative nodes without copying full logs |
+| M3.3 Connection manager | pending | Reconnect/backoff, stale-state semantics, and bounded subscriptions |
+| M3.4 Projection store | pending | Rebuildable activity/session summaries with source revisions |
+| M3.5 Routing API | pending | Resolve workspace/session intent to a node; no remote execution authority |
+| M3.6 Control-plane-loss test | pending | Nodes continue work and reconcile projections after recovery |
+
+**Gate:** register two nodes, list their workspaces and sessions, restart the
+control plane, and reconstruct an accurate directory from node data.
+
+## Milestone 4 — Mobile-first application shell
+
+**Outcome:** one responsive web shell connects to the control plane and operates
+remote sessions across mobile and desktop.
+
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M4.1 Dsh client-extension spike | pending | Decide precisely which stock shell/slots/modules are reused or replaced |
+| M4.2 Shared UI services | pending | Auth, node/session navigation, connection state, event projection, commands |
+| M4.3 Responsive conversation | pending | Stream, prompt, steer, interrupt, progress, and errors at phone widths |
+| M4.4 Device handoff | pending | Start on mobile and continue on desktop with one session event order |
+| M4.5 Approval surface | pending | Operation/resource/grant duration visible and touch-friendly |
+| M4.6 Installable web app | pending | Manifest, icons, safe caching, deep links, and lifecycle behavior |
+| M4.7 Notification adapter | pending | Completion/approval/failure notifications without sensitive payloads |
+| M4.8 Accessibility and mobile matrix | pending | Touch, keyboard, focus, screen reader basics, suspension/reconnect tests |
+
+**Gate:** the same active remote session is fully controllable on mobile and
+desktop, including reconnect and an approval, without desktop-only steps.
+
+## Milestone 5 — Remote coding vertical slice
+
+**Outcome:** the main MVP coding scenario works end to end against a repository
+on a remote node.
+
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M5.1 Coding workspace plugin | pending | Repo/session selection, conversation, files/context, diff, test status |
+| M5.2 Worktree lifecycle | pending | Isolated task worktrees with cleanup and collision rules |
+| M5.3 Coding tool policy | pending | Inspect/edit/test allowed; commit/push/PR separately gated |
+| M5.4 Structured activity | pending | Tool progress and outputs project into useful mobile/desktop nodes |
+| M5.5 Mobile-to-desktop scenario | pending | Execute the first six steps of `docs/mvp.md` reproducibly |
+| M5.6 Failure recovery | pending | Node/UI/process interruption produces explicit, recoverable outcomes |
+
+**Gate:** remote coding works as a coherent product flow, not a collection of
+manual dsh commands.
+
+## Milestone 6 — Shared knowledge and bounded coordination
+
+**Outcome:** a coding session can use shared homelab context and obtain one
+provenance-rich result from another node.
+
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M6.1 Shared entity schema | pending | Nodes, workspaces, repos, services, projects, documents, provenance |
+| M6.2 Explicit publication | pending | One node publishes one selected documentation collection |
+| M6.3 Search and freshness | pending | Metadata/full-text query with authorization and source revision |
+| M6.4 Coordinator tools | pending | Discover source, delegate bounded request, collect result |
+| M6.5 Destination authorization | pending | Remote node independently approves scope and records audit trail |
+| M6.6 Revocation/deletion | pending | Shared records invalidate predictably |
+| M6.7 MVP integration | pending | Complete steps seven through ten of `docs/mvp.md` |
+
+**Gate:** the complete MVP demonstration passes on two nodes and two devices.
+
+## Milestone 7 — Pilot hardening
+
+**Outcome:** the MVP can run continuously in the homelab with measured failure
+behavior and a documented upgrade path.
+
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M7.1 Service management | pending | Clean startup/shutdown, reboot survival, health checks, log retention |
+| M7.2 Observability | pending | Metrics/traces/audit for node, session, task, policy, and transport state |
+| M7.3 Resource governance | pending | Durable rate/token/tool/delegation budgets and backpressure |
+| M7.4 Security review | pending | Threat tests in `docs/security.md`; secrets scan and recovery exercise |
+| M7.5 Upgrade drill | pending | Next dsh pin upgrade through compatibility and vertical tests |
+| M7.6 Third-node test | pending | Add a node without UI rebuild or topology change |
+| M7.7 Second workspace type | pending | Knowledge UI validates shared platform contracts beyond coding |
+
+**Gate:** sustained pilot operation with documented SLOs, recovery procedures,
+and no architecture change required for a third node or second UI workspace.
+
+## Beyond the MVP
+
+Possible later tracks include richer IDE features, semantic/graph knowledge,
+native mobile clients, multi-user separation, remote execution providers,
+additional UI workspaces, offline/local models, and wider integrations. None is
+scheduled until the MVP gates show which abstractions are genuinely needed.

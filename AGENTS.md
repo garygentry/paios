@@ -1,38 +1,86 @@
 # AGENTS.md — working in paios
 
-Instructions for any agent (or human) working in this repo. `CLAUDE.md` imports this file — this is the single source of truth.
+This is the source of truth for agents and humans working in this repository.
+`CLAUDE.md` imports it.
 
 ## Orient first
 
-Read [`HANDOFF.md`](./HANDOFF.md) before doing anything — it holds current state, next action, and the key facts. Then [`ROADMAP.md`](./ROADMAP.md) for the phase plan. The charter ([`specs/charter/`](./specs/charter/)) is the why; don't re-litigate it — deviations get recorded in `specs/charter/decisions.md` with a reason.
+Read in this order before taking action:
+
+1. [`HANDOFF.md`](./HANDOFF.md) — current state and next executable task
+2. [`docs/vision.md`](./docs/vision.md) — product intent and principles
+3. [`docs/architecture/overview.md`](./docs/architecture/overview.md) — durable boundaries
+4. [`ROADMAP.md`](./ROADMAP.md) — milestones and task IDs
+5. The active file under [`plans/`](./plans/)
+6. Relevant requirements, ADRs, and experimental findings
 
 ## Hard rules
 
-1. **Never fork, patch, or vendor dsh internals.** All paios behavior lives in our own `@paios/*` plugins depending on dsh's service seams (`ctx.agents`, inbox `send({wakeup})`, `schedule`/`jobs`). If a task seems to require touching dsh internals, stop and reconsider the seam; check upstream Discussions/Discord first.
-2. **Pins are law.** dsh is exact-pinned (`0.1.0-rc.6`); the Codex plugin is commit-pinned. Never bump a pin as a side effect — bumping is its own deliberate task (see ROADMAP Phase 4), recorded in `specs/charter/references.md`.
-3. **Sandbox and approvals stay on.** Never disable Landlock or approval flow for convenience — an unattended resident agent is exactly their use case.
-4. **Web UI stays loopback.** Never bind dsh to `0.0.0.0` or a LAN address; the endpoint has no auth.
-5. **Findings discipline.** A spike is done when its finding is written to `specs/findings/` (see the convention in [`specs/findings/README.md`](./specs/findings/README.md)) — not when the code runs. Dead ends go in the finding too.
-6. **Keep `HANDOFF.md` current.** Update it whenever state meaningfully changes and before ending a work session.
+1. **Never fork, patch, or vendor dsh internals.** Paios behavior lives in
+   `@paios/*` packages over documented dsh services, events, profiles, presets,
+   and client-module seams. Compatibility code is explicit and tested.
+2. **Pins are deliberate.** Dsh, Cordis, providers, protocol schemas, and client
+   dependencies are pinned or constrained intentionally. Upgrades are roadmap
+   tasks with compatibility and vertical integration evidence.
+3. **Node autonomy is architectural.** Node sessions and admitted local work may
+   not depend on the UI/control plane remaining online.
+4. **Local authority stays local.** Do not centralize node credentials, canonical
+   session logs, repositories, or unrestricted execution for convenience.
+5. **Security stays on.** Sandbox and approval mechanisms remain active. Add
+   policy layers for network, credentials, side effects, and delegation rather
+   than weakening local enforcement.
+6. **No unauthenticated network exposure.** Stock dsh web endpoints stay on
+   loopback unless protected by a deliberately designed authenticated transport.
+7. **Mobile is an acceptance target.** Any user-visible workflow must define and
+   test narrow-screen, reconnect, suspension, and device-handoff behavior.
+8. **One source of truth per datum.** Control-plane and UI projections are
+   rebuildable from the node or knowledge service that owns the data.
+9. **Keep the system small.** Do not introduce a general event bus, cluster
+   scheduler, replicated log, vector platform, or new agent hierarchy without a
+   measured milestone requirement and ADR.
+10. **Evidence completes work.** A spike is complete only when its finding
+    changes a contract, ADR, or implementation plan. A task is complete only
+    when its roadmap acceptance behavior is demonstrated.
+11. **Keep `HANDOFF.md` current.** Update it whenever state meaningfully changes
+    and before ending a work session.
+12. **Protect experimental history during M0.** The existing dirty Finding 08
+    state must be preserved before archival or deletion. Rotate exposed tokens;
+    deleting a tracked secret does not undo exposure.
 
-## Layout
+## Repository layout
 
-| Path | What / rules |
+| Path | Purpose |
 |---|---|
-| `specs/charter/` | Premise, dsh architecture notes, references, POC wedge, decisions. Append, don't rewrite history. |
-| `specs/findings/` | Spike answers — the real POC deliverable. |
-| `spikes/NN-*/` | Throwaway experiments. **Never imported by `packages/`.** Run via `pnpm tsx spikes/...` from root. |
-| `packages/` | `@paios/*` plugin packages. Empty until findings 01–04 exist (decision D3). |
-| `profiles/` | dsh profile yaml for the resident (Phase 3+). |
-| `plans/` | Forward work plans / session-kickoff prompts (one per phase). See [`plans/README.md`](./plans/README.md). |
-| `ROADMAP.md` / `HANDOFF.md` | Phase plan / current state. |
+| `docs/` | Canonical vision, architecture, requirements, security, MVP, ADRs, execution |
+| `ROADMAP.md` | Stable milestone/task IDs and exit gates |
+| `plans/` | One executable plan per active roadmap task; legacy POC plans pending archive |
+| `reference/findings/` | Future implementation findings keyed by roadmap task |
+| `reference/experiments/` | Archived POC evidence after M0 cleanup |
+| `packages/` | Product `@paios/*` packages after their contracts are selected |
+| `specs/`, `spikes/`, POC profiles | Experimental legacy pending M0 archival/removal |
 
-## Environment & conventions
+## Execution conventions
 
-- **Toolchain:** pnpm 11.7.0 (corepack), Node ^22.19 ‖ ≥24, ESM (`"type": "module"`), strict TypeScript, vitest. `pnpm typecheck` / `pnpm test` from root.
-- **dsh source reference:** `~/workspace/deepseek-harness` — read-only, for docs (`docs/`) and source-diving. It sits at **rc.5** while we pin rc.6: when the checkout and `node_modules/@deepseek-ai/dsh*` disagree, **`node_modules` is the truth**.
-- **Key dsh docs** are indexed in [`specs/charter/references.md`](./specs/charter/references.md) — start there rather than grepping the checkout cold.
-- **Running dsh:** `pnpm dsh --profile web` (UI at `http://127.0.0.1:3080`), `--profile headless "<task>"` for one-shots, `--profile tui` in a terminal. Config/state under `$DSH_HOME`.
-- **Model provider:** Codex subscription plugin (decision D5 — read its risk notes before touching provider config). Fallback: DeepSeek API or any OpenAI-compatible endpoint via Settings → Models.
-- **Naming:** `@paios/*`, private. Package code mirrors dsh's plugin conventions (see `docs/cordis-tutorial/` and `docs/cookbook/adding-a-package.md` in the checkout).
-- **Commits:** conventional prefix by area (`charter:`, `spike:`, `triggers:`, `roadmap:`, `plans:`, `profiles:`); don't commit `$DSH_HOME` contents, credentials, or spike scratch output.
+- Follow [`docs/execution.md`](./docs/execution.md).
+- Work on one roadmap task or one independently verifiable slice per session.
+- Add or update its `plans/<task-id>-<slug>.md` before non-trivial implementation.
+- Record durable architecture decisions in `docs/decisions/`; append history
+  through supersession rather than rewriting it.
+- Record implementation evidence under `reference/findings/` once M0 creates it.
+- Preserve unrelated and pre-existing worktree changes.
+
+## Toolchain
+
+The experimental repo currently uses pnpm 11.7.0, Node `^22.19 || >=24`, ESM,
+strict TypeScript, and vitest. M0.6 must deliberately confirm or revise this
+toolchain for the clean foundation. Until then, do not bump it as a side effect.
+
+The local dsh source checkout at `~/workspace/deepseek-harness` is read-only
+reference. The installed pinned package is the API truth when versions differ.
+
+## Commits
+
+Use conventional area prefixes such as `docs:`, `foundation:`, `node:`,
+`protocol:`, `control:`, `ui:`, `knowledge:`, `security:`, and `reference:`.
+Never commit credentials, `$DSH_HOME`, session logs, runtime state, or scratch
+workspaces.

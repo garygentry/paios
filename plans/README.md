@@ -1,16 +1,29 @@
-# plans/
+# Execution plans
 
-Forward-looking work plans and **session-kickoff prompts** for the next chunk of work — one file per phase or focused effort.
+Plans turn one roadmap task into an executable session. The canonical workflow
+is defined in [`docs/execution.md`](../docs/execution.md).
 
-How this differs from the neighbours (so nothing gets restated three times):
+## Active plans
 
-| Doc | Answers |
-|---|---|
-| [`ROADMAP.md`](../ROADMAP.md) | The whole phase plan, all phases, terse. |
-| [`HANDOFF.md`](../HANDOFF.md) | Where we are **right now** + the immediate next action. |
-| `plans/*` | **How to run the next phase**: the detailed approach + a paste-ready kickoff prompt to start a fresh session on it. |
-| [`specs/findings/`](../specs/findings/) | The **answers** a phase produced (written when it's done). |
+- [`m0-foundation-reset.md`](./m0-foundation-reset.md) — preserve and archive the
+  experimental POC, sanitize the repository, and establish the clean workspace
 
-A plan is spent once its phase is complete and its finding is written; leave the file as a record (append a "superseded / done" note rather than deleting), and point `HANDOFF.md` at the next one.
+## Legacy plans
 
-Each plan doubles as a session prompt: open a new session on it with `pnpm dsh` (or paste its body) — it orients, states the task, and lists exit criteria.
+The other files currently in this directory describe the experimental resident
+POC and viability work. They are retained temporarily and will move under
+`reference/experiments/dsh-rc6-poc/` in M0.3 or be removed in M0.4 after their
+outcomes are indexed.
+
+## Plan template
+
+Each new plan includes:
+
+1. Roadmap task and objective
+2. Non-goals
+3. Dependencies and decisions
+4. Expected file/package changes
+5. Ordered implementation steps
+6. Tests and acceptance evidence
+7. Security and mobile considerations
+8. Handoff checklist

@@ -3,13 +3,17 @@
 Plans turn one roadmap task into an executable session. The canonical workflow
 is defined in [`docs/execution.md`](../docs/execution.md).
 
-## Active plans
+## Next plan
 
-- [`m1.2-node-core.md`](./m1.2-node-core.md) — implement stable local node
-  identity, metadata, lifecycle, capabilities, and bounded health
+M2.5 has not been created yet. Its first action is to create
+`m2.5-idempotent-commands.md` and select the bounded durable request-ID record
+and duplicate/conflict contract before adding command handlers.
 
 ## Completed plans
 
+- [`m2.4-durable-replay-live-tail.md`](./m2.4-durable-replay-live-tail.md) —
+  proved bounded cold replay, live overlap reconciliation, backpressure,
+  reconnect, and restart over the authoritative node sequence
 - [`m1.1-dsh-seam-contract-inventory.md`](./m1.1-dsh-seam-contract-inventory.md)
   — selected and tested the public rc.6 node-adapter inputs
 - [`m0-architecture-baselines.md`](./m0-architecture-baselines.md) — accepted

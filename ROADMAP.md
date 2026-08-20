@@ -52,7 +52,7 @@ the stock unauthenticated web endpoint.
 | M2.1 Protocol specification | done | Versioned node, workspace, session, command, event, error, and descriptive capability schemas with bounds, redaction, and fail-closed compatibility |
 | M2.2 Enrollment and identity | done | Stable node/user/device/service identities; enroll, rotate, revoke, expire |
 | M2.3 Authenticated transport | done | Encrypted mutual authentication under ADR-0003/0004 |
-| M2.4 Durable replay/live tail | pending | Resume from revision with no gaps/duplicates, bounded payloads and backpressure |
+| M2.4 Durable replay/live tail | done | Resume from revision with no gaps/duplicates, bounded payloads and backpressure |
 | M2.5 Idempotent commands | pending | Prompt/steer/interrupt/approve tolerate reconnect and retry |
 | M2.6 Capability enforcement | pending | Destination-node authorization for session and workspace operations |
 | M2.7 Protocol test kit | pending | Conformance runner usable against any node implementation |

@@ -11,6 +11,7 @@ now a clean foundation for the distributed, mobile-first paios architecture.
 - Annotated legacy tag: `experiment/dsh-rc6-poc-final`
 - Foundation branch: `codex/foundation`
 - Canonical foundation commit: `4ed6f5c`
+- POC archive/clean-scaffold commit: `65e09c2`
 - Documentary POC archive:
   [`reference/experiments/dsh-rc6-poc/`](./reference/experiments/dsh-rc6-poc/)
 

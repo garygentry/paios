@@ -61,6 +61,7 @@ export class SessionLifecycleError extends Error {
 
 export interface SessionLifecycleConfig {
   readonly agentOptions?: Readonly<AgentOptions>
+  readonly setup?: (agentCtx: Context) => void | Promise<void>
 }
 
 interface Association {
@@ -96,7 +97,8 @@ function strictToken(value: unknown): string {
 function validateConfig(config: SessionLifecycleConfig): Readonly<AgentOptions> {
   const root = config as Record<string, unknown>
   if (!config || typeof config !== 'object' || Array.isArray(config)
-    || Object.keys(root).some(key => key !== 'agentOptions')) {
+    || Object.keys(root).some(key => !['agentOptions', 'setup'].includes(key))
+    || (config.setup !== undefined && typeof config.setup !== 'function')) {
     throw new SessionLifecycleError('invalid-input')
   }
   const options = config.agentOptions ?? {}
@@ -129,12 +131,14 @@ export class SessionLifecycle extends Service {
   private readonly owned = new Map<string, OwnedActivation>()
   private readonly materializing = new Set<string>()
   private readonly agentOptions: Readonly<AgentOptions>
+  private readonly compositionSetup?: (agentCtx: Context) => void | Promise<void>
   private readonly healthContribution: HealthContribution
   private stopping = false
 
   constructor(ctx: Context, config: SessionLifecycleConfig) {
     super(ctx, SessionLifecycle.provide)
     this.agentOptions = validateConfig(config)
+    this.compositionSetup = config.setup
     ctx.nodeCore.contributeCapability(ctx, SESSION_LIFECYCLE_CAPABILITY)
     this.healthContribution = ctx.nodeCore.contributeHealth(ctx, {
       id: SESSION_LIFECYCLE_HEALTH_ID,
@@ -190,8 +194,9 @@ export class SessionLifecycle extends Service {
           agentPreset: associationMarker(workspaceId),
         },
         agentOptions: this.agentOptions,
-        setup: agentCtx => {
+        setup: async agentCtx => {
           const session = this.setupSession(agentCtx, sessionId)
+          await this.compositionSetup?.(agentCtx)
           // SQLite and JSONL intentionally materialize a header only with the
           // first durable event. An empty log-only snapshot makes a newly
           // created lifecycle discoverable without fabricating a prompt/turn.
@@ -229,12 +234,13 @@ export class SessionLifecycle extends Service {
       const handle = await this.ctx.agents.resume({
         resumeSessionId: SessionId(sessionId),
         agentOptions: this.agentOptions,
-        setup: agentCtx => {
+        setup: async agentCtx => {
           const session = this.setupSession(agentCtx, sessionId)
           const liveAssociation = associationFrom(session.header)
           if (liveAssociation?.workspaceId !== association.workspaceId) {
             throw new SessionLifecycleError('incompatible-session')
           }
+          await this.compositionSetup?.(agentCtx)
           return { commit: () => this.revalidate(association.workspaceId, workspace.path) }
         },
       }).catch(error => {

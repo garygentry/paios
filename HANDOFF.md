@@ -1,66 +1,67 @@
-# Handoff — M1.4 complete; begin dynamic coding preset
+# Handoff — M1.5 complete; begin resident separation
 
 **Last updated:** 2026-08-19
 
 ## Current state
 
-M1.4 is complete on `codex/foundation`. The private
-[`@paios/session-lifecycle`](./packages/session-lifecycle/) Cordis plugin owns
-node-local durable dsh workload sessions associated with stable workspace IDs.
-It creates, cold-lists, inspects, explicitly disposes, and resumes through the
-installed public dsh `0.1.0-rc.6` AgentRegistry, Session, and persistence seams.
+M1.5 is complete on `codex/foundation`. The private
+[`@paios/dynamic-coding-preset`](./packages/dynamic-coding-preset/) composes a
+workspace-scoped `coding@1` tool and policy surface into M1.4 workload Agents
+during their unpublished create/resume transaction.
 
-Completed M1.3 commit `02d622f` remains unchanged beneath this work. The branch
-was one commit ahead of `origin/codex/foundation` at session start; the M1.3
-commit was preserved locally and not rewritten.
+Completed M1.3 commit `02d622f` and M1.4 commit `175403e` remain unchanged
+beneath this work. At task start the branch was clean and two commits ahead of
+`origin/codex/foundation` (`c5f79d2`); both local commits were preserved.
 
 ## Proven contract
 
-- The lifecycle plugin privately owns every raw dsh `AgentHandle` and guarantees
-  one memoized disposal path per activation; plugin unload drains all handles.
-- Stable workspace association is atomic in the private namespaced durable
-  `agentPreset` composition marker, never inferred from or exposed as a path.
-- Create and resume resolve `ctx.workspaceCatalog.resolveLocal(id)` immediately
-  before materialization and again at synchronous publication commit.
-- Cold list/inspection activate no Agent and return sorted, frozen, serializable,
-  sensitive-data-free summaries with bounded lifecycle/workspace/activity state.
-- Removed, unavailable, moved, duplicate, concurrent, unowned, incompatible,
-  persistence, and stopping failures map to bounded local categories.
-- Rc.6 cannot update immutable persisted cwd on resume; a changed current path
-  therefore fails `workspace-mismatch` instead of using stale authority.
-- A concrete `dsh-agent-loop` runs deterministic in-memory fake-model turns
-  across dispose/resume with shared Agent/Session identity and contiguous history.
-- Descriptive `session.lifecycle@1` capability and bounded health belong only to
-  the plugin effect. Stop removes service/contributions and leaves no activation.
+- M1.4's exact private durable marker
+  `paios.session-lifecycle.v1:<workspaceId>` is preserved across dispose/resume.
+  It selects compatibility but grants no authority; incompatible future
+  composition requires an explicit marker version and resume evidence.
+- Agent-scoped rc.6 `read`, `write`, and `edit` tools are bounded by a paios
+  canonical filesystem-identity guard and the independent sandboxed filesystem.
+  Traversal, absolute outside paths, and symlink escapes fail closed.
+- Shell authority is three exact pnpm checks (`test`, `typecheck`, `build`) with
+  immutable session cwd, timeout, cancellation, and resolved
+  `workspace-write` policy. There is no raw command or background surface.
+- Git authority is read-only exact `status`, `diff`, staged diff, and bounded
+  log. Commit, push, remote, credential, hook, and arbitrary Git operations are
+  absent and fail schema/tool resolution before execution.
+- The rc.6 approval service remains a required fail-closed dependency. M1.5
+  does not manufacture an approval path for publish authority not yet granted;
+  that belongs to M5.3.
+- One isolated model-free rc.6 tool-result pruner bounds live model context
+  without rewriting durable events. A per-live-Agent tool-call budget denies
+  before dispatch and is removed on disposal; durable restart budgets remain
+  M7.3.
+- Descriptive `coding.preset@1` capability, service, scoped tools, guards,
+  pruners, and counters are effect-owned and disappear on teardown.
+- M1.4 received only one evidence-required additive private hook:
+  `setup(agentCtx)`, awaited at rc.6's supported unpublished create/resume
+  composition seam. Existing ownership, association, workspace revalidation,
+  publication, and error contracts remain unchanged.
 
-The custom-event candidate was rejected by executable evidence because rc.6
-cannot cold-reload unregistered downstream required event types. Full rationale,
-including lazy header materialization, is in
-[`Finding M1.4`](./reference/findings/M1.4-session-lifecycle-adapter.md). The
-executable contract is [`tests/session-lifecycle.test.ts`](./tests/session-lifecycle.test.ts).
+Full rationale and deviations are in
+[`Finding M1.5`](./reference/findings/M1.5-dynamic-coding-preset.md). Executable
+evidence is [`tests/dynamic-coding-preset.test.ts`](./tests/dynamic-coding-preset.test.ts).
 
 ## Immediate next task
 
-Execute M1.5 Dynamic coding preset from [`ROADMAP.md`](./ROADMAP.md).
+Execute M1.6 Resident separation from [`ROADMAP.md`](./ROADMAP.md).
 
-The first action is to create `plans/m1.5-dynamic-coding-preset.md` and select
-the smallest workspace-scoped filesystem, shell, Git, compaction, approval,
-sandbox, and budget policy composition. Explicitly decide how the actual coding
-preset preserves or versions M1.4's private durable `agentPreset` association
-marker; do not weaken stable workspace identity or resume validation.
-
-Do not add transport, grants, worktrees, remote commands, UI, a scheduler, or a
-general tool framework. Keep raw paths and dsh runtime data node-local, treat
-capabilities as descriptive, and preserve sandbox/approval enforcement.
+The first action is to create `plans/m1.6-resident-separation.md` and select the
+smallest optional, bounded resident lifecycle that coexists with dynamic
+workload sessions without sharing identity, workspace authority, tool budgets,
+or disposal ownership. Preserve M1.4/M1.5 history and do not add transport,
+remote commands, a scheduler, or general agent hierarchy.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and all three private packages
+- `pnpm typecheck`: passes for root contracts and all four private packages
 - `pnpm build`: passes; ignored `dist/` output is reproducible
-- `pnpm test`: 4 files, 32 tests pass
-- Canonical/active local Markdown links: 36 files, 108 targets resolve
+- `pnpm test`: 5 files, 37 tests pass
+- Canonical/active Markdown links: 38 files, 123 local targets resolve
 - `git diff --check`: passes
-- Active changes contain no credential pattern, runtime-state file, personal
-  path, raw repository path in portable fixtures, sensitive session payload, or
-  generated scratch data; ignored `dist/` and workspace `node_modules/` contain
-  reproducible output only
+- Active-tree credential/runtime/path/sensitive-data scan: passes; ignored
+  `dist/` and workspace `node_modules/` contain reproducible output only

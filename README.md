@@ -13,9 +13,9 @@ node autonomy.
 The current repository contains two bodies of work:
 
 - **Canonical design and implementation plans:** [`docs/`](./docs/)
-- **Experimental dsh viability evidence:** [`specs/findings/`](./specs/findings/)
-  and [`spikes/`](./spikes/), retained as reference until the foundation cleanup
-  milestone archives them
+- **Experimental dsh viability evidence:**
+  [`reference/experiments/dsh-rc6-poc/`](./reference/experiments/dsh-rc6-poc/),
+  with the exact runnable tree preserved by `experiment/dsh-rc6-poc-final`
 
 ## Start here
 

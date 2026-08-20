@@ -1,5 +1,9 @@
 # Experimental POC archival and cleanup
 
+**Status:** executed 2026-08-19. Runnable snapshot:
+`experiment/dsh-rc6-poc-final` (`3f40802`). Documentary archive:
+[`../reference/experiments/dsh-rc6-poc/`](../reference/experiments/dsh-rc6-poc/).
+
 The existing repository proves useful dsh seams but contains POC-specific code,
 plans, host paths, session IDs, scratch files, and at least one tracked webhook
 token. Cleanup must preserve evidence without treating experiments as the new
@@ -43,14 +47,15 @@ Whether `triggers`, `resident`, or `budget` code is reused should be decided per
 Milestone 1 contract. Preserve their findings regardless; do not carry packages
 forward merely because they work.
 
-## Current worktree caveat
+## Original worktree caveat
 
 At the time this plan was created, the worktree contained:
 
 - Modified `specs/charter/references.md`
 - Untracked `specs/findings/08-upgrade-drill.md`
 
-Milestone M0.2 must inspect and preserve these before archival changes.
+Milestone M0.2 preserved both in the final experimental commit before any
+foundation files were committed.
 
 ## Cleanup acceptance checklist
 

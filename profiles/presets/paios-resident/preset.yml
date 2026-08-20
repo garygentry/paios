@@ -1,7 +1,0 @@
-name: paios resident
-description: >-
-  Minimal tool set for the paios resident agent — filesystem, sandboxed shell,
-  goal, and todo. Deliberately carries NO persona row, so the resident keeps the
-  deployment standing-directive persona from profiles/resident.yml instead of a
-  preset persona. No plan-mode, subagents, workflows, or web.
-order: 10

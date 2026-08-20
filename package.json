@@ -10,16 +10,14 @@
   },
   "scripts": {
     "dsh": "dsh",
-    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
-    "build": "pnpm -r build",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@deepseek-ai/dsh": "0.1.0-rc.6",
-    "@paios/triggers": "workspace:*"
+    "@deepseek-ai/dsh": "0.1.0-rc.6"
   },
   "devDependencies": {
-    "tsx": "^4.20.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   }

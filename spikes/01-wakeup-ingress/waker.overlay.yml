@@ -1,9 +1,0 @@
-# Spike 01 — --patch overlay that inserts the throwaway waker plugin.
-# Applied after the web profile's bundle layers. Load with:
-#   pnpm dsh --profile web --patch spikes/01-wakeup-ingress/waker.overlay.yml
-# Absolute file:// name so the module loads straight from the repo (source of
-# record) and its deps resolve from the paios root node_modules (dsh-llm rc.6).
-- insert:
-    - id: paios-spike01-waker
-      name: 'file:///home/gary/workspace/paios/spikes/01-wakeup-ingress/waker.js'
-      inject: [agents]

@@ -53,11 +53,10 @@ Read in this order before taking action:
 |---|---|
 | `docs/` | Canonical vision, architecture, requirements, security, MVP, ADRs, execution |
 | `ROADMAP.md` | Stable milestone/task IDs and exit gates |
-| `plans/` | One executable plan per active roadmap task; legacy POC plans pending archive |
+| `plans/` | One executable plan per active roadmap task |
 | `reference/findings/` | Future implementation findings keyed by roadmap task |
-| `reference/experiments/` | Archived POC evidence after M0 cleanup |
+| `reference/experiments/` | Archived POC documentary evidence; runnable code lives at its tag |
 | `packages/` | Product `@paios/*` packages after their contracts are selected |
-| `specs/`, `spikes/`, POC profiles | Experimental legacy pending M0 archival/removal |
 
 ## Execution conventions
 

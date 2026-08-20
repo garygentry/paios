@@ -1,8 +1,9 @@
 # Architecture decision records
 
 ADRs record durable decisions for the clean paios architecture. Experimental
-POC choices in `specs/charter/decisions.md` are evidence, not automatically
-carried forward.
+POC choices in
+[`../../reference/experiments/dsh-rc6-poc/charter/decisions.md`](../../reference/experiments/dsh-rc6-poc/charter/decisions.md)
+are evidence, not automatically carried forward.
 
 | ADR | Status | Decision |
 |---|---|---|

@@ -5,15 +5,16 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Active plans
 
-- [`m0-foundation-reset.md`](./m0-foundation-reset.md) — preserve and archive the
-  experimental POC, sanitize the repository, and establish the clean workspace
+- [`m0-architecture-baselines.md`](./m0-architecture-baselines.md) — resolve the
+  UI/node transport and identity/enrollment baselines before node implementation
 
-## Legacy plans
+## Completed plans
 
-The other files currently in this directory describe the experimental resident
-POC and viability work. They are retained temporarily and will move under
-`reference/experiments/dsh-rc6-poc/` in M0.3 or be removed in M0.4 after their
-outcomes are indexed.
+- [`m0-foundation-reset.md`](./m0-foundation-reset.md) — tagged and archived the
+  experimental POC, sanitized the active tree, and established the clean scaffold
+
+Legacy POC plans are archived under
+[`../reference/experiments/dsh-rc6-poc/plans/`](../reference/experiments/dsh-rc6-poc/plans/).
 
 ## Plan template
 

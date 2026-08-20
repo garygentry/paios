@@ -14,11 +14,11 @@ experimental POC and gives a fresh agent an executable first task.
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
 | M0.1 Canonical documentation set | done | Vision, architecture, requirements, security, MVP, and roadmap agree |
-| M0.2 Preserve experimental state | pending | Commit/tag current evidence, including uncommitted Finding 08, without losing history |
-| M0.3 Archive useful evidence | pending | Move findings and selected seam notes under `reference/experiments/`; links validated |
-| M0.4 Remove POC runtime baggage | pending | Remove obsolete spikes, scratch workspace, provisioned-profile instructions, and packages not selected for reuse |
-| M0.5 Sanitize repository | pending | Rotate/remove tracked webhook token; scan tracked files for credentials and host-specific secrets |
-| M0.6 Establish clean workspace | pending | Minimal monorepo, test harness, lint/typecheck, package conventions, and CI are green |
+| M0.2 Preserve experimental state | done | Final legacy commit `3f40802`; tag `experiment/dsh-rc6-poc-final` |
+| M0.3 Archive useful evidence | done | Findings, charter, and legacy plans under `reference/experiments/dsh-rc6-poc/` |
+| M0.4 Remove POC runtime baggage | done | Tracked spikes, scratch workspace, profiles, and experimental packages removed |
+| M0.5 Sanitize repository | done | Tracked webhook literal removed before tag; active tree scanned for credential-like values |
+| M0.6 Establish clean workspace | done | Minimal pnpm/TypeScript/vitest scaffold and CI are green |
 | M0.7 Record baseline ADRs | pending | Resolve ADR-0003 transport topology and ADR-0004 identity/auth direction |
 
 **Gate:** a new session can read `AGENTS.md` and `HANDOFF.md`, execute one task,

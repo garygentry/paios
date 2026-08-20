@@ -1,5 +1,8 @@
 # Plan M0 — Foundation reset
 
+**Status:** M0.2–M0.6 completed 2026-08-19. M0.7 remains the next architecture
+session.
+
 ## Objective
 
 Safely preserve the rc.6 experimental POC, remove its runtime baggage and

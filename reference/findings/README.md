@@ -10,5 +10,6 @@ New findings are keyed by roadmap task, for example
 - Conclusion and confidence
 - Contract, ADR, plan, or requirement changed by the result
 
-Experimental findings numbered `00`–`08` remain under `specs/findings/` until
-Milestone 0 moves them to `reference/experiments/dsh-rc6-poc/`.
+Experimental findings numbered `00`–`08` are archived under
+[`../experiments/dsh-rc6-poc/findings/`](../experiments/dsh-rc6-poc/findings/).
+Their runnable source tree is preserved by `experiment/dsh-rc6-poc-final`.

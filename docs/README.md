@@ -36,6 +36,7 @@ the product architecture.
 The current POC established that dsh provides usable public seams for durable
 sessions, wakeups, tools, triggers, budget policy, UI extension, subagents,
 workflows, storage, and sandboxing. The evidence is indexed in
-[`../specs/findings/`](../specs/findings/). It should be consulted when an
-implementation task touches one of those seams, but its POC-specific profiles
-and packages are not presumed to be the production design.
+[`../reference/experiments/dsh-rc6-poc/`](../reference/experiments/dsh-rc6-poc/).
+It should be consulted when an implementation task touches one of those seams,
+but its POC-specific profiles and packages are not presumed to be the product
+design.

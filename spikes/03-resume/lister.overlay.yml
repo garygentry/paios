@@ -1,6 +1,0 @@
-# Spike 03 — --patch overlay inserting the read-only agent lister probe.
-#   pnpm dsh --profile web --patch spikes/03-resume/lister.overlay.yml
-- insert:
-    - id: paios-spike03-lister
-      name: 'file:///home/gary/workspace/paios/spikes/03-resume/lister.js'
-      inject: [agents]

@@ -5,11 +5,13 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Active plans
 
-- [`m0-architecture-baselines.md`](./m0-architecture-baselines.md) — resolve the
-  UI/node transport and identity/enrollment baselines before node implementation
+- [`m1.1-dsh-seam-contract-inventory.md`](./m1.1-dsh-seam-contract-inventory.md)
+  — prove the exact public dsh services/events beneath the future node adapter
 
 ## Completed plans
 
+- [`m0-architecture-baselines.md`](./m0-architecture-baselines.md) — accepted
+  the gateway-relay and identity/enrollment baselines
 - [`m0-foundation-reset.md`](./m0-foundation-reset.md) — tagged and archived the
   experimental POC, sanitized the active tree, and established the clean scaffold
 

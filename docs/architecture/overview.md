@@ -66,6 +66,13 @@ It does not own node workspaces, node credentials, or canonical session logs.
 If it is offline, nodes continue local work. After reconnection, projections are
 reconciled from node-owned revisions and events.
 
+The MVP browser connects only to the gateway/BFF. The gateway relays the
+versioned paios node protocol over mutually authenticated transport; it never
+proxies the stock dsh web endpoint. Nodes authenticate the gateway and the
+short-lived user/device context, then enforce their own signed grants and local
+policy. See [`ADR-0003`](../decisions/0003-ui-node-transport.md) and
+[`ADR-0004`](../decisions/0004-identity-and-enrollment.md).
+
 ### Purpose-built UI applications
 
 UI applications are compositions over shared platform services:
@@ -101,6 +108,27 @@ ACP or dsh subagent providers may satisfy agent delegation. They are not assumed
 to satisfy node control or UI session federation until an explicit spike proves
 the contract.
 
+## MVP transport path
+
+```text
+mobile/desktop browser
+  -> authenticated same-origin web session at gateway
+  -> session directory resolves the authoritative node
+  -> mTLS paios node-protocol connection carries short-lived caller context
+  -> node validates its own grant and policy
+  -> node adapter invokes documented dsh services/events locally
+```
+
+The gateway maintains bounded transient relay state. A reconnect presents the
+last node event sequence applied by the client; the node serves the durable gap
+and a live tail, and sequence reconciliation removes overlap. Gateway restart
+therefore affects availability, not session correctness. Commands carry stable
+request IDs and are deduplicated by the authoritative node.
+
+The stock dsh browser `Connection` remains a single-host implementation detail.
+Dsh client modules may be composed above a paios-owned connection/session
+abstraction, but no purpose-built UI speaks the stock node wire remotely.
+
 ## Source-of-truth rules
 
 | Data | Authority | Central copy |
@@ -112,6 +140,15 @@ the contract.
 | Node/session directory | Control plane | Authoritative for routing only |
 | Shared knowledge records | Knowledge service | Authoritative with source provenance |
 | Cross-node task record | Coordinator | Node-local execution references |
+
+## Identity boundary
+
+Users authenticate to the gateway through OIDC Authorization Code with PKCE;
+each browser/app installation has a separately revocable device record. Nodes
+and services use distinct locally generated keys and short-lived mTLS
+certificates. Agents act through node/session plus user or delegation identity,
+not through standing agent credentials. Tailscale constrains reachability but
+does not replace application identity or destination-node authorization.
 
 ## Dsh boundary
 

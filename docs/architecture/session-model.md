@@ -9,6 +9,10 @@ and remains operational without the control plane.
 Node identity is not hostname identity. Hostnames and addresses may change;
 enrollment binds a stable node ID to credentials and policy.
 
+The node generates and retains its private key. The enrollment authority signs
+its short-lived certificate but does not receive that key. Gateway traffic is
+accepted only after mTLS, caller-context, grant, replay, and local-policy checks.
+
 ## Workspace
 
 A workspace is a node-owned execution/context boundary, such as:
@@ -40,6 +44,9 @@ A session may be opened from several devices, but there is one authoritative
 event order on its owning node. UI state such as selected panel is per device;
 conversation and work state are session state.
 
+The authoritative node assigns the event sequence used for replay and live
+tail. A gateway relays that sequence without becoming an ordering authority.
+
 ## Agent roles
 
 ### Node resident
@@ -59,6 +66,10 @@ session remains durable and resumable.
 A workload or resident agent with network-wide discovery and delegation tools.
 It uses shared knowledge for orientation and asks destination nodes for fresh
 or privileged work. It cannot grant itself authority on another node.
+
+Agents have no standing network credential in the MVP. Their actions are
+attributed to the executing node/session and the initiating user/device or
+bounded delegation chain.
 
 ## Lifecycle
 

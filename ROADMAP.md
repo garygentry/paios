@@ -19,7 +19,7 @@ experimental POC and gives a fresh agent an executable first task.
 | M0.4 Remove POC runtime baggage | done | Tracked spikes, scratch workspace, profiles, and experimental packages removed |
 | M0.5 Sanitize repository | done | Tracked webhook literal removed before tag; active tree scanned for credential-like values |
 | M0.6 Establish clean workspace | done | Minimal pnpm/TypeScript/vitest scaffold and CI are green |
-| M0.7 Record baseline ADRs | pending | Resolve ADR-0003 transport topology and ADR-0004 identity/auth direction |
+| M0.7 Record baseline ADRs | done | ADR-0003 accepts gateway relay; ADR-0004 accepts OIDC users/devices, mTLS nodes/services, and node-local grants |
 
 **Gate:** a new session can read `AGENTS.md` and `HANDOFF.md`, execute one task,
 and run a clean validation suite without depending on the old resident POC.
@@ -31,7 +31,7 @@ over pinned dsh seams.
 
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
-| M1.1 Dsh seam contract inventory | pending | Exact public services/events required by the MVP, with compatibility tests |
+| M1.1 Dsh seam contract inventory | pending | Execute [`plans/m1.1-dsh-seam-contract-inventory.md`](./plans/m1.1-dsh-seam-contract-inventory.md): exact public services/events required by the MVP, with compatibility tests |
 | M1.2 `@paios/node-core` | pending | Stable node identity, metadata, lifecycle, and health service |
 | M1.3 Workspace catalog | pending | Explicitly configured repositories with stable IDs and capability profiles |
 | M1.4 Session lifecycle adapter | pending | Create/list/materialize/dispose/resume durable sessions on the node |

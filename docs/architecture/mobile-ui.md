@@ -25,11 +25,20 @@ The client records the last applied session revision. On reconnect it requests
 events after that revision, applies the durable gap, then resumes the live tail.
 Correctness cannot depend on an uninterrupted WebSocket or SSE connection.
 
+For the MVP, the browser reconnects to one same-origin gateway. The gateway
+resolves the session's authoritative node and relays the node-owned sequence;
+it does not translate that sequence into a gateway-owned ordering. A gateway
+restart may briefly remove remote access but cannot change event truth.
+
 ### Device-independent commands
 
 Prompt, steer, interrupt, approval, and cancellation commands carry stable
 request IDs and expected revisions where relevant. Repeated delivery after a
 mobile reconnect must be idempotent or visibly rejected.
+
+Each device has its own revocable browser session and device ID. Handoff
+authorizes the second device to attach to the same node session; it never copies
+a credential or migrates an agent process between devices.
 
 ### Presentation separation
 

@@ -81,3 +81,17 @@ location and from authorization policy.
 - UI/control-plane failure preserves node autonomy and session correctness.
 - No canonical session log or node credential moves to the control plane.
 - The next session can begin M1.1 without reopening transport topology.
+
+## Outcome
+
+Completed 2026-08-19.
+
+- [`ADR-0003`](../docs/decisions/0003-ui-node-transport.md) accepts a thin
+  gateway/BFF as the MVP browser path over a paios-owned node protocol.
+- [`ADR-0004`](../docs/decisions/0004-identity-and-enrollment.md) accepts OIDC
+  user/device sessions, mTLS node/service identities, and destination-node
+  grants.
+- [`Finding M0.7`](../reference/findings/M0.7-dsh-transport-surfaces.md) records
+  the version-qualified dsh evidence and separates transport from delegation.
+- [`Plan M1.1`](./m1.1-dsh-seam-contract-inventory.md) is the next executable
+  task.

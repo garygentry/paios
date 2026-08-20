@@ -28,6 +28,12 @@ select the subset implemented next.
   session logs.
 - **FR-S05:** A session can delegate bounded work to another node and retain
   result provenance.
+- **FR-S06:** Browser session traffic uses the gateway-relayed paios node
+  protocol; stock dsh HTTP endpoints remain loopback-only.
+- **FR-S07:** Replay/live-tail events retain the authoritative node's monotonic
+  sequence through relay and reconnect.
+- **FR-S08:** Consequential session commands carry stable request identity and
+  are idempotent or return an explicit conflict.
 
 ### User interfaces
 
@@ -69,6 +75,18 @@ select the subset implemented next.
 - **FR-G04:** Filesystem, execution, network, credentials, external effects, and
   budgets are independently governable.
 - **FR-G05:** Cross-node actions cannot exceed destination-node policy.
+- **FR-G06:** Users authenticate through OIDC Authorization Code with PKCE, and
+  each browser/app installation has an independently revocable device record.
+- **FR-G07:** Nodes and services use separate locally held keys and mutually
+  authenticated short-lived certificates.
+- **FR-G08:** Node enrollment requires a local key, single-use pairing proof,
+  authenticated confirmation, and fingerprint verification.
+- **FR-G09:** Destination nodes validate short-lived caller context and a
+  node-issued grant; gateways cannot widen grants.
+- **FR-G10:** Certificates, browser sessions, devices, grants, and approvals can
+  expire, rotate, or be revoked at their own scopes.
+- **FR-G11:** Agents act through user/session/delegation identity and receive no
+  independent standing credential in the MVP.
 
 ## Non-functional requirements
 
@@ -92,3 +110,8 @@ select the subset implemented next.
   basics are part of UI acceptance.
 - **NFR-10 — Upgradeability:** Each dsh pin change runs contract and vertical
   integration tests before adoption.
+- **NFR-11 — Relay boundedness:** Per-node and per-client relay queues have
+  explicit byte/event bounds; a slow client receives a resumable disconnect,
+  not unbounded buffering.
+- **NFR-12 — Identity locality:** Private node/service keys and OIDC refresh
+  tokens never enter browser JavaScript or unrelated control-plane storage.

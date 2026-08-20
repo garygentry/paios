@@ -1,7 +1,7 @@
 # Plan M0 — Foundation reset
 
-**Status:** M0.2–M0.6 completed 2026-08-19. M0.7 remains the next architecture
-session.
+**Status:** M0.2–M0.6 completed 2026-08-19. M0.7 was subsequently completed by
+[`m0-architecture-baselines.md`](./m0-architecture-baselines.md).
 
 ## Objective
 
@@ -68,10 +68,10 @@ M1.1 dsh seam-contract work.
 
 ### M0.7 Baseline decisions
 
-- Run the ADR-0003 validation spike and accept or revise it.
-- Choose identity/enrollment direction in ADR-0004.
-- Record how much of the dsh web shell is reused in ADR-0005 after the UI spike is
-  scoped; implementation may remain in M4.1.
+- Completed: ADR-0003 accepted the gateway relay and ADR-0004 selected identity
+  and enrollment boundaries.
+- ADR-0005 remains deliberately deferred to the M4.1 UI spike.
+- M1.1 received an executable seam-contract inventory plan.
 
 ## Acceptance
 

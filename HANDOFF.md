@@ -1,75 +1,78 @@
-# Handoff — clean paios foundation
+# Handoff — M0 complete; begin dsh seam contracts
 
 **Last updated:** 2026-08-19
 
 ## Current state
 
-The experimental dsh rc.6 resident POC has been closed out and the repository is
-now a clean foundation for the distributed, mobile-first paios architecture.
+Milestone 0 is complete on `codex/foundation`. The experimental dsh rc.6 POC
+remains preserved at annotated tag `experiment/dsh-rc6-poc-final`; its
+documentary archive remains under
+[`reference/experiments/dsh-rc6-poc/`](./reference/experiments/dsh-rc6-poc/).
+Do not restore its resident implementation.
 
-- Final legacy commit: `3f40802`
-- Annotated legacy tag: `experiment/dsh-rc6-poc-final`
-- Foundation branch: `codex/foundation`
-- Canonical foundation commit: `4ed6f5c`
-- POC archive/clean-scaffold commit: `65e09c2`
-- Documentary POC archive:
-  [`reference/experiments/dsh-rc6-poc/`](./reference/experiments/dsh-rc6-poc/)
+M0.7 resolved the two implementation-blocking boundaries:
 
-The tag contains the complete original packages, profiles, spikes, plans,
-workspace fixture, and findings through Finding 08. The active tree contains no
-POC runtime packages, resident profile, spike implementation, or scratch
-workspace.
+- [`ADR-0003`](./docs/decisions/0003-ui-node-transport.md) accepts a thin
+  gateway/BFF as the sole MVP browser transport. The gateway relays a
+  paios-owned protocol; stock dsh web/API endpoints stay loopback-only and the
+  node remains session authority.
+- [`ADR-0004`](./docs/decisions/0004-identity-and-enrollment.md) accepts OIDC
+  Authorization Code + PKCE for user/device web sessions, distinct short-lived
+  mTLS identities for nodes/services, local node keys, and destination-node
+  grants. Tailscale is reachability defense, not application authority.
 
-Untracked/ignored compiled package residue and POC scratch files were moved to
-`/tmp/paios-legacy-residual.FXEtJS` during cleanup. They are not required; the
-tag is the durable recovery path.
+The dsh investigation is recorded in
+[`reference/findings/M0.7-dsh-transport-surfaces.md`](./reference/findings/M0.7-dsh-transport-surfaces.md).
+It establishes that rc.6 Connection/API Gateway/API Proxy/client modules are
+valuable single-host seams, while ACP/subagents are delegation rather than
+fleet/session federation.
 
-## Canonical direction
+## Durable request and reconnect path
 
-- Autonomous dsh-based nodes own local execution, context, credentials, policy,
-  and durable sessions.
-- Dynamic workload agents serve session-oriented work; an optional bounded
-  resident provides continuous host-local awareness.
-- A thin control plane provides discovery, routing, projections, coordination,
-  and mobile notifications without owning canonical node logs.
-- Purpose-built coding, knowledge, research, and operations UIs compose over one
-  node/session platform.
-- Mobile is primary: durable replay, live tail, idempotent control commands, and
-  seamless device handoff are protocol requirements.
-- Local and shared knowledge coexist with explicit publication and provenance.
-- Destination nodes enforce least-privilege, expiring, audited authority.
+1. A mobile or desktop browser authenticates to the gateway and holds a
+   separately revocable device session.
+2. The gateway resolves a session to its authoritative node.
+3. Gateway and node mutually authenticate; the gateway relays short-lived
+   user/device context and a node-issued grant.
+4. The node enforces the grant and local policy, then adapts to public dsh seams.
+5. Reconnect supplies the last node event sequence, obtains the durable suffix,
+   opens live tail, and reconciles overlap by sequence.
+6. Commands carry stable request IDs and are deduplicated at the node.
+
+Gateway/control-plane loss removes remote UI access and discovery but does not
+stop admitted node work or change canonical session state.
+
+## Evidence boundary
+
+Paios pins `@deepseek-ai/dsh@0.1.0-rc.6`; installed package output is API truth.
+The read-only dsh checkout was at `47f943859` during M0.7 and was used only for
+official architectural context where clearly labeled. No dsh runtime, node,
+gateway, authentication service, or UI was implemented in M0.7.
 
 ## Validation
 
-- `pnpm typecheck` — passes
-- `pnpm build` — passes; no product packages yet
-- `pnpm test` — passes with no tests, by design at the empty foundation boundary
-- Canonical Markdown local-link check — 25 files, all links resolve
-- Active-tree credential/fixed-session/path scan — no matches
-- `git diff --check` — passes
+- Canonical local Markdown links: 25 files, all targets resolve
+- `git diff --check`: passes
+- `pnpm typecheck`: passes
+- `pnpm build`: passes; no product packages yet
+- `pnpm test`: passes with no tests at the documentation-only M0 boundary
 
 ## Immediate next task
 
-Execute [`plans/m0-architecture-baselines.md`](./plans/m0-architecture-baselines.md)
-to complete M0.7:
+Execute
+[`plans/m1.1-dsh-seam-contract-inventory.md`](./plans/m1.1-dsh-seam-contract-inventory.md).
 
-1. Resolve [`ADR-0003`](./docs/decisions/0003-ui-node-transport.md), grounding the
-   fleet/mobile transport decision in current dsh client and host seams.
-2. Create ADR-0004 for identity, enrollment, authentication, rotation, and
-   revocation.
-3. Produce the bounded M1.1 dsh seam-contract plan.
+The first action is to build the exact candidate matrix from rc.6 public export
+paths and service/event declarations. Then create a deterministic local
+contract harness proving Session/Agent lifecycle, cold inspect and suffix
+replay, activation resume, projection/status observation, input/control
+identity, approval behavior, and clean teardown. Do not expose stock HTTP, use
+external models, deep-import internals, or implement `@paios/node-core` yet.
 
-Do not implement the node or UI in that session. Its job is to lock the two
-boundaries that every implementation package will depend on.
+## M1.1 completion target
 
-## Start-of-session reading order
-
-1. [`AGENTS.md`](./AGENTS.md)
-2. This file
-3. [`docs/vision.md`](./docs/vision.md)
-4. [`docs/architecture/overview.md`](./docs/architecture/overview.md)
-5. [`docs/architecture/mobile-ui.md`](./docs/architecture/mobile-ui.md)
-6. [`docs/security.md`](./docs/security.md)
-7. [`plans/m0-architecture-baselines.md`](./plans/m0-architecture-baselines.md)
-
-Update this handoff before ending the next session.
+- Every adopted dsh seam has an exact public import and executable rc.6 test.
+- Missing seams are explicit gaps with roadmap disposition, not hidden adapter
+  assumptions.
+- The finding selects the smallest adapter boundary for M1.2.
+- `ROADMAP.md`, this handoff, and validation remain current.

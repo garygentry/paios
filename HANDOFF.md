@@ -1,67 +1,61 @@
-# Handoff — M1.5 complete; begin resident separation
+# Handoff — M1.6 complete; begin restart and offline tests
 
 **Last updated:** 2026-08-19
 
 ## Current state
 
-M1.5 is complete on `codex/foundation`. The private
-[`@paios/dynamic-coding-preset`](./packages/dynamic-coding-preset/) composes a
-workspace-scoped `coding@1` tool and policy surface into M1.4 workload Agents
-during their unpublished create/resume transaction.
+M1.6 is complete on `codex/foundation`. The private
+[`@paios/resident-lifecycle`](./packages/resident-lifecycle/) provides one
+disabled-by-default, explicitly activated resident over the exact-pinned dsh
+rc.6 public factory and handle seams.
 
-Completed M1.3 commit `02d622f` and M1.4 commit `175403e` remain unchanged
-beneath this work. At task start the branch was clean and two commits ahead of
-`origin/codex/foundation` (`c5f79d2`); both local commits were preserved.
+Completed M1.3 commit `02d622f`, M1.4 commit `175403e`, and M1.5 commit
+`fd46edd` remain unchanged beneath this work. At M1.6 task start the branch was
+clean and three commits ahead of `origin/codex/foundation` (`c5f79d2`); all
+three local commits were preserved.
 
 ## Proven contract
 
-- M1.4's exact private durable marker
-  `paios.session-lifecycle.v1:<workspaceId>` is preserved across dispose/resume.
-  It selects compatibility but grants no authority; incompatible future
-  composition requires an explicit marker version and resume evidence.
-- Agent-scoped rc.6 `read`, `write`, and `edit` tools are bounded by a paios
-  canonical filesystem-identity guard and the independent sandboxed filesystem.
-  Traversal, absolute outside paths, and symlink escapes fail closed.
-- Shell authority is three exact pnpm checks (`test`, `typecheck`, `build`) with
-  immutable session cwd, timeout, cancellation, and resolved
-  `workspace-write` policy. There is no raw command or background surface.
-- Git authority is read-only exact `status`, `diff`, staged diff, and bounded
-  log. Commit, push, remote, credential, hook, and arbitrary Git operations are
-  absent and fail schema/tool resolution before execution.
-- The rc.6 approval service remains a required fail-closed dependency. M1.5
-  does not manufacture an approval path for publish authority not yet granted;
-  that belongs to M5.3.
-- One isolated model-free rc.6 tool-result pruner bounds live model context
-  without rewriting durable events. A per-live-Agent tool-call budget denies
-  before dispatch and is removed on disposal; durable restart budgets remain
-  M7.3.
-- Descriptive `coding.preset@1` capability, service, scoped tools, guards,
-  pruners, and counters are effect-owned and disappear on teardown.
-- M1.4 received only one evidence-required additive private hook:
-  `setup(agentCtx)`, awaited at rc.6's supported unpublished create/resume
-  composition seam. Existing ownership, association, workspace revalidation,
-  publication, and error contracts remain unchanged.
+- One strict resident Agent/Session identity and private
+  `paios.resident-lifecycle.v1` marker are independent of node label, hostname,
+  workspace identity/path, workload association, and advertised capability.
+- Plugin composition starts no Agent. Explicit local `start()` admits at most
+  one fresh activation; concurrent, live, registry, durable, and publication
+  conflicts fail closed without adoption.
+- The resident has no cwd and receives none of M1.5's filesystem, shell, Git,
+  approval, compaction, or tool-budget composition.
+- Its output-token cap and live admitted-turn counter are independent. Resident
+  exhaustion denies before another model dispatch and does not change workload
+  tool budgets.
+- The service owns only its own rc.6 consumer `AgentHandle`. Workload
+  dispose/resume leaves the resident live; resident stop/teardown leaves the
+  workload live.
+- Effect teardown is quiescent and removes only resident-owned counter, Agent,
+  Session, service, and descriptive `resident.lifecycle@1` capability.
+- M1.6 intentionally refuses existing durable resident history. Selecting and
+  proving resident restart/resume behavior belongs to M1.7.
 
 Full rationale and deviations are in
-[`Finding M1.5`](./reference/findings/M1.5-dynamic-coding-preset.md). Executable
-evidence is [`tests/dynamic-coding-preset.test.ts`](./tests/dynamic-coding-preset.test.ts).
+[`Finding M1.6`](./reference/findings/M1.6-resident-separation.md). Executable
+evidence is [`tests/resident-lifecycle.test.ts`](./tests/resident-lifecycle.test.ts).
 
 ## Immediate next task
 
-Execute M1.6 Resident separation from [`ROADMAP.md`](./ROADMAP.md).
+Execute M1.7 Restart and offline tests from [`ROADMAP.md`](./ROADMAP.md).
 
-The first action is to create `plans/m1.6-resident-separation.md` and select the
-smallest optional, bounded resident lifecycle that coexists with dynamic
-workload sessions without sharing identity, workspace authority, tool budgets,
-or disposal ownership. Preserve M1.4/M1.5 history and do not add transport,
-remote commands, a scheduler, or general agent hierarchy.
+The first action is to create `plans/m1.7-restart-and-offline-tests.md` and
+define the smallest process-restart matrix for M1.4/M1.5 workload resumption,
+M1.6 resident restart policy, and admitted local work during complete client
+loss. Preserve all M1.3–M1.6 history and do not add transport, remote commands,
+UI, a scheduler, or durable M7.3 governance.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and all four private packages
+- `pnpm typecheck`: passes for root contracts and all five private packages
 - `pnpm build`: passes; ignored `dist/` output is reproducible
-- `pnpm test`: 5 files, 37 tests pass
-- Canonical/active Markdown links: 38 files, 123 local targets resolve
+- `pnpm test`: 6 files, 45 tests pass
+- Canonical/active Markdown links: 40 files, 140 local targets resolve
 - `git diff --check`: passes
-- Active-tree credential/runtime/path/sensitive-data scan: passes; ignored
-  `dist/` and workspace `node_modules/` contain reproducible output only
+- Active-change credential/runtime/path/sensitive-data scan: passes; archived
+  experimental path/runtime references are unchanged documentary evidence, and
+  ignored `dist/` plus workspace `node_modules/` contain reproducible output only

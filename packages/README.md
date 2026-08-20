@@ -10,6 +10,7 @@ their roadmap task defines:
 - Unit and vertical integration acceptance tests
 
 Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
-`@paios/session-lifecycle`, and `@paios/dynamic-coding-preset`. The experimental
-`triggers`, `resident`, and `budget` packages are available from
+`@paios/session-lifecycle`, `@paios/dynamic-coding-preset`, and
+`@paios/resident-lifecycle`. The experimental `triggers`, `resident`, and
+`budget` packages are available from
 `experiment/dsh-rc6-poc-final` but are not product dependencies by default.

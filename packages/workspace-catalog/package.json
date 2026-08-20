@@ -1,0 +1,28 @@
+{
+  "name": "@paios/workspace-catalog",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Explicit local Git workspace catalog for a paios node",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.0.1",
+    "@paios/node-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

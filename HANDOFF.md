@@ -1,64 +1,66 @@
-# Handoff — M1.3 complete; begin session lifecycle adapter
+# Handoff — M1.4 complete; begin dynamic coding preset
 
 **Last updated:** 2026-08-19
 
 ## Current state
 
-M1.3 is complete on `codex/foundation`. The private
-[`@paios/workspace-catalog`](./packages/workspace-catalog/) Cordis plugin owns a
-strict explicit list of local Git working trees, stable path-independent
-workspace IDs, local-only resolution, immutable portable `coding@1` summaries,
-bounded degradation/recovery, and clean stopping semantics.
+M1.4 is complete on `codex/foundation`. The private
+[`@paios/session-lifecycle`](./packages/session-lifecycle/) Cordis plugin owns
+node-local durable dsh workload sessions associated with stable workspace IDs.
+It creates, cold-lists, inspects, explicitly disposes, and resumes through the
+installed public dsh `0.1.0-rc.6` AgentRegistry, Session, and persistence seams.
 
-No discovery, watcher, Git command, repository mutation, session/agent
-lifecycle, tool policy, grant, enrollment, transport, listener, model,
-credential, `$DSH_HOME` state, or UI was added. Node core behavior is unchanged;
-only its package type entry now resolves from source so dependent workspaces
-typecheck without ignored build artifacts.
+Completed M1.3 commit `02d622f` remains unchanged beneath this work. The branch
+was one commit ahead of `origin/codex/foundation` at session start; the M1.3
+commit was preserved locally and not rewritten.
 
 ## Proven contract
 
-- Startup synchronously validates 1–64 strict configured canonical Git roots
-  and fails the complete catalog closed on any invalid/duplicate entry.
-- Stable workspace identity comes only from configured opaque ID and does not
-  change when the local path changes.
-- Portable values contain schema, ID, label, owning node ID, and `coding@1`—no
-  path, hostname, authority, credential, Git state, or runtime object.
-- `resolveLocal(id)` is the single local path boundary for later adapters.
-- Explicit `refresh()` detects post-start path loss with bounded code
-  `repository-unavailable` and recovers after restoration; there is no watcher.
-- Descriptive `workspace.catalog@1` capability and catalog health are owned by
-  the plugin effect and disappear on unload.
-- Disposal marks retained snapshots `stopping`, clears local resolution,
-  unregisters the service, and leaves the plugin fiber quiescent.
+- The lifecycle plugin privately owns every raw dsh `AgentHandle` and guarantees
+  one memoized disposal path per activation; plugin unload drains all handles.
+- Stable workspace association is atomic in the private namespaced durable
+  `agentPreset` composition marker, never inferred from or exposed as a path.
+- Create and resume resolve `ctx.workspaceCatalog.resolveLocal(id)` immediately
+  before materialization and again at synchronous publication commit.
+- Cold list/inspection activate no Agent and return sorted, frozen, serializable,
+  sensitive-data-free summaries with bounded lifecycle/workspace/activity state.
+- Removed, unavailable, moved, duplicate, concurrent, unowned, incompatible,
+  persistence, and stopping failures map to bounded local categories.
+- Rc.6 cannot update immutable persisted cwd on resume; a changed current path
+  therefore fails `workspace-mismatch` instead of using stale authority.
+- A concrete `dsh-agent-loop` runs deterministic in-memory fake-model turns
+  across dispose/resume with shared Agent/Session identity and contiguous history.
+- Descriptive `session.lifecycle@1` capability and bounded health belong only to
+  the plugin effect. Stop removes service/contributions and leaves no activation.
 
-Durable rationale and the M1.4 dependency are in
-[`reference/findings/M1.3-workspace-catalog.md`](./reference/findings/M1.3-workspace-catalog.md).
-The executable contract is
-[`tests/workspace-catalog.test.ts`](./tests/workspace-catalog.test.ts).
+The custom-event candidate was rejected by executable evidence because rc.6
+cannot cold-reload unregistered downstream required event types. Full rationale,
+including lazy header materialization, is in
+[`Finding M1.4`](./reference/findings/M1.4-session-lifecycle-adapter.md). The
+executable contract is [`tests/session-lifecycle.test.ts`](./tests/session-lifecycle.test.ts).
 
 ## Immediate next task
 
-Execute M1.4 Session lifecycle adapter from [`ROADMAP.md`](./ROADMAP.md).
+Execute M1.5 Dynamic coding preset from [`ROADMAP.md`](./ROADMAP.md).
 
-The first action is to create `plans/m1.4-session-lifecycle-adapter.md` and
-select the private activation ownership, stable workspace/session association,
-failure categories, disposal/resume semantics, and deterministic concrete
-dsh-agent-loop plus fake-model integration contract before implementation.
+The first action is to create `plans/m1.5-dynamic-coding-preset.md` and select
+the smallest workspace-scoped filesystem, shell, Git, compaction, approval,
+sandbox, and budget policy composition. Explicitly decide how the actual coding
+preset preserves or versions M1.4's private durable `agentPreset` association
+marker; do not weaken stable workspace identity or resume validation.
 
-The adapter may call `ctx.workspaceCatalog.resolveLocal(id)` immediately before
-materialization and use the path only inside node-owned dsh context. Paios-facing
-association remains the stable workspace ID. Preserve the M1.1 rule that the
-hypothetical `DshNodeRuntime` is not prematurely exported as a stable product or
-network API, and do not treat `coding@1` as authority.
+Do not add transport, grants, worktrees, remote commands, UI, a scheduler, or a
+general tool framework. Keep raw paths and dsh runtime data node-local, treat
+capabilities as descriptive, and preserve sandbox/approval enforcement.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and both private product packages
+- `pnpm typecheck`: passes for root contracts and all three private packages
 - `pnpm build`: passes; ignored `dist/` output is reproducible
-- `pnpm test`: 3 files, 22 tests pass
-- Canonical local Markdown links: 30 files, all targets resolve
+- `pnpm test`: 4 files, 32 tests pass
+- Canonical/active local Markdown links: 36 files, 108 targets resolve
 - `git diff --check`: passes
-- Active-tree scan: no credential patterns, runtime-state files, personal paths,
-  literal repository paths in portable fixtures, or scratch data added; ignored
-  `dist/` and workspace `node_modules/` contain reproducible output only
+- Active changes contain no credential pattern, runtime-state file, personal
+  path, raw repository path in portable fixtures, sensitive session payload, or
+  generated scratch data; ignored `dist/` and workspace `node_modules/` contain
+  reproducible output only

@@ -34,7 +34,7 @@ over pinned dsh seams.
 | M1.1 Dsh seam contract inventory | done | Public rc.6 session, persistence, projection, agent registry/inbox, approval, and subagent-value contracts selected and tested |
 | M1.2 `@paios/node-core` | done | Private Cordis plugin proves stable node identity, per-process identity, immutable metadata, effect-scoped capabilities, bounded health, and quiescent disposal |
 | M1.3 Workspace catalog | done | Private Cordis catalog proves strict explicit Git roots, stable path-independent IDs, local-only resolution, `coding@1` summaries, bounded health, and quiescent disposal |
-| M1.4 Session lifecycle adapter | pending | Create/list/materialize/dispose/resume durable sessions on the node |
+| M1.4 Session lifecycle adapter | done | Private adapter proves stable workspace association, cold discovery, owned create/dispose/resume, conflicts, and deterministic concrete-loop recovery |
 | M1.5 Dynamic coding preset | pending | Workspace-scoped filesystem, shell, git, compaction, and budget policy |
 | M1.6 Resident separation | pending | Optional bounded resident coexists with dynamic workload sessions |
 | M1.7 Restart and offline tests | pending | Sessions resume and admitted work survives loss of all clients |

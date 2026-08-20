@@ -147,7 +147,7 @@
         webhook:
           port: 3099
           host: 127.0.0.1
-          token: 98996adb1ae8324aa2e866224e0cb89b   # loopback-only shared secret (x-paios-token)
+          token: !!js process.env.PAIOS_WEBHOOK_TOKEN  # set only in the legacy runtime environment
           # Explicit text: an untrusted POST body is data, never the wake framing.
           text: >-
             A webhook wake arrived from @paios/triggers — no human sent this.

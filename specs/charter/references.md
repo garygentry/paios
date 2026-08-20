@@ -6,6 +6,10 @@
 - npm package: `@deepseek-ai/dsh` (bin: `dsh`). Latest verified: `0.1.0-rc.6`.
 - Local checkout on this machine: `~/workspace/deepseek-harness` (built; `pnpm dsh` works). Node `^22.19 || >=24`, pnpm via corepack (pinned `pnpm@11.7.0`).
 
+### Pin decision log (bumps are deliberate — AGENTS.md rule 2)
+
+- **`@deepseek-ai/dsh@0.1.0-rc.6` — HOLD** (decided 2026-08-16, upgrade drill / finding 08). rc.6 is the newest published release: npm `0.1.0` line is `rc.2 / rc.3 / rc.6`, and **both `latest` and `next` dist-tags point to `rc.6`** (published 2026-08-13, verified 2026-08-16). No `rc.7` exists, so the forward bump is a **no-op**. Retrospective seam diff rc.5→rc.6 (checkout `47f943859` vs. installed store) found **every depended-on contract byte-identical** (`Agent.followup/send`, `SessionId`, `UserMessage`, `TokenUsage`, `agentPresets.mount`, `agent-loop` `sessionId`/`resumeSessionId`, `assistant/message.usage`); cordis `4.0.1` is separately pinned and outside the rc line. Workspace green on rc.6 (`typecheck`/`build`/`test` 47). **Re-run the drill at the next real rc** (rc.7 / `0.2.0`) — and note the forward install must first re-acquire the expired codex-subscription tarball (findings 00/05), a hazard this no-op drill did not exercise. → [`specs/findings/08-upgrade-drill.md`](../findings/08-upgrade-drill.md).
+
 ### Verified CLI facts (rc.6) — the README's `dsh run` is superseded
 
 ```sh

@@ -5,12 +5,17 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M2.5 has not been created yet. Its first action is to create
-`m2.5-idempotent-commands.md` and select the bounded durable request-ID record
-and duplicate/conflict contract before adding command handlers.
+M2.6 is next. Its first action is to create
+`m2.6-capability-enforcement.md` and select the strict caller assertion,
+node-issued grant, operation/resource mapping, approval freshness,
+revocation/local-policy, offline/stale, audit, and authorization-before-
+idempotency contract before wiring destination-node policy decisions.
 
 ## Completed plans
 
+- [`m2.5-idempotent-commands.md`](./m2.5-idempotent-commands.md) — proved
+  bounded node-owned request binding, duplicate/conflict behavior, conservative
+  interrupted recovery, and public rc.6 prompt/steer/interrupt/approval seams
 - [`m2.4-durable-replay-live-tail.md`](./m2.4-durable-replay-live-tail.md) —
   proved bounded cold replay, live overlap reconciliation, backpressure,
   reconnect, and restart over the authoritative node sequence

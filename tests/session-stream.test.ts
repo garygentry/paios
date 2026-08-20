@@ -371,8 +371,17 @@ describe('@paios/session-stream projection and audit-safe failure boundary', () 
     expect(privateTool).toEqual({ seq: 5 })
     expect(JSON.stringify(privateTool)).not.toContain('PRIVATE')
 
+    const approval = projectDshSessionEvent('node_alpha', 'session_alpha', {
+      type: 'approval/decided', seq: 6, time: Date.parse(at),
+      data: { id: 'approval_alpha', outcome: 'allowed-once' },
+    } as unknown as SessionEvent)
+    expect(approval.event).toMatchObject({
+      seq: 6, type: 'approval.outcome',
+      data: { approvalId: 'approval_alpha', outcome: 'approved' },
+    })
+
     const large = projectDshSessionEvent('node_alpha', 'session_alpha', {
-      type: 'user/message', seq: 6, time: Date.parse(at),
+      type: 'user/message', seq: 7, time: Date.parse(at),
       data: createUserMessage({
         content: [{ type: 'text', text: '🙂'.repeat(PROTOCOL_LIMITS.eventTextUtf8Bytes / 4 + 2) }],
         source: { kind: 'user' },

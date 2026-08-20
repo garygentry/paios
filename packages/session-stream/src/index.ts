@@ -648,6 +648,24 @@ export function projectDshSessionEvent(
     const text = textProjection((source.data as { message?: { content?: unknown } }).message?.content)
     if (!text) return deepFreeze({ seq: source.seq })
     projected = { ...base, type: 'message.assistant', data: text }
+  } else if (source.type === 'approval/decided') {
+    if (!source.data || typeof source.data !== 'object') {
+      throw new SessionStreamError('projection-rejected', false)
+    }
+    const decision = source.data as { id?: unknown; outcome?: unknown }
+    if (typeof decision.id !== 'string' || !ID.test(decision.id)) {
+      throw new SessionStreamError('projection-rejected', false)
+    }
+    const outcome = decision.outcome === 'allowed-once' ? 'approved'
+      : decision.outcome === 'rejected' ? 'denied'
+        : decision.outcome === 'cancelled' ? 'cancelled'
+          : decision.outcome === 'unavailable' ? 'unavailable' : undefined
+    if (!outcome) throw new SessionStreamError('projection-rejected', false)
+    projected = {
+      ...base,
+      type: 'approval.outcome',
+      data: { approvalId: decision.id, outcome },
+    }
   } else {
     return deepFreeze({ seq: source.seq })
   }

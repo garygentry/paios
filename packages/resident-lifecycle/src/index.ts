@@ -156,18 +156,29 @@ export class ResidentLifecycle extends Service {
     if (this.ctx.agents.get(id) || this.ctx.sessions.get(id)) {
       throw new ResidentLifecycleError('ownership-conflict')
     }
-    const snapshots = await this.ctx.sessionPersistence.listSnapshots()
-    if (snapshots.some(snapshot => snapshot.header.id === id)) {
-      throw new ResidentLifecycleError('ownership-conflict')
-    }
     let handle: AgentHandle
     try {
-      handle = await this.ctx.agents.create({
-        sessionId: id,
-        meta: { agentPreset: RESIDENT_PRESET },
-        agentOptions: this.config.agentOptions,
-        setup: agentCtx => this.setup(agentCtx),
-      })
+      const snapshots = await this.ctx.sessionPersistence.listSnapshots()
+      const durable = snapshots.some(snapshot => snapshot.header.id === id)
+      if (durable) {
+        const inspection = await this.ctx.sessionPersistence.inspect(id)
+        if (inspection.meta.agentPreset !== RESIDENT_PRESET
+          || inspection.meta.cwd !== undefined) {
+          throw new ResidentLifecycleError('ownership-conflict')
+        }
+        handle = await this.ctx.agents.resume({
+          resumeSessionId: id,
+          agentOptions: this.config.agentOptions,
+          setup: agentCtx => this.setup(agentCtx),
+        })
+      } else {
+        handle = await this.ctx.agents.create({
+          sessionId: id,
+          meta: { agentPreset: RESIDENT_PRESET },
+          agentOptions: this.config.agentOptions,
+          setup: agentCtx => this.setup(agentCtx),
+        })
+      }
     } catch (error) {
       if (error instanceof ResidentLifecycleError) throw error
       throw new ResidentLifecycleError('ownership-conflict')

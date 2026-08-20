@@ -37,7 +37,7 @@ over pinned dsh seams.
 | M1.4 Session lifecycle adapter | done | Private adapter proves stable workspace association, cold discovery, owned create/dispose/resume, conflicts, and deterministic concrete-loop recovery |
 | M1.5 Dynamic coding preset | done | Workspace-scoped filesystem, shell, git, compaction, and budget policy |
 | M1.6 Resident separation | done | Optional bounded resident coexists with dynamic workload sessions |
-| M1.7 Restart and offline tests | pending | Sessions resume and admitted work survives loss of all clients |
+| M1.7 Restart and offline tests | done | Sessions resume and admitted work survives loss of all clients |
 
 **Gate:** a local integration test creates a coding session, runs a bounded turn,
 disposes its agent, resumes it, and proves durable history and workspace policy.

@@ -46,6 +46,10 @@ Read in this order before taking action:
 12. **Protect experimental history during M0.** The existing dirty Finding 08
     state must be preserved before archival or deletion. Rotate exposed tokens;
     deleting a tracked secret does not undo exposure.
+13. **Start fresh after milestone completion.** When a roadmap milestone gate is
+    completed, recommend that the user continue in a new session and print a
+    self-contained, paste-ready prompt for that session. Preserve the same
+    prompt in `HANDOFF.md` so the recommendation survives context loss.
 
 ## Repository layout
 

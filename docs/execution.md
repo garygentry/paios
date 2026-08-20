@@ -73,3 +73,11 @@ Update [`../HANDOFF.md`](../HANDOFF.md) with:
 
 If a task is incomplete, leave its plan accurate enough that another session
 can continue without reconstructing intent from terminal history.
+
+When the completed task closes a roadmap milestone gate, explicitly recommend
+starting a new session. Print a self-contained prompt the user can paste into
+that session, and preserve the same prompt in `HANDOFF.md`. The prompt must name
+the repository and branch, identify the next roadmap task and first action,
+require the standard orientation/Git-state check, preserve relevant completed
+history, restate task-specific hard boundaries, and require validation plus an
+updated handoff. Do not rely on the closing conversation for essential context.

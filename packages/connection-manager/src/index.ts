@@ -1,0 +1,28 @@
+export {
+  CONNECTION_MANAGER_LIMITS,
+  CONNECTION_MANAGER_VERSION,
+  DEFAULT_BACKOFF_POLICY,
+  ConnectionManagerError,
+  appliedBatchSchema,
+  computeBackoffDelay,
+  connectionFreshnessOf,
+  normalizeBackoffPolicy,
+  type AppliedBatch,
+  type Clock,
+  type ConnectRequest,
+  type ConnectionBackoffPolicy,
+  type ConnectionFreshness,
+  type ConnectionManagerFailureCode,
+  type ConnectionPhase,
+  type ConnectionState,
+  type ConnectionTransport,
+  type FreshnessOptions,
+  type NodeResolver,
+  type ResumeRequest,
+  type SubscriptionState,
+} from './record.js'
+export {
+  ConnectionManager,
+  type ApplyOutcome,
+  type ConnectionManagerOptions,
+} from './manager.js'

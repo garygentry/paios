@@ -1,0 +1,25 @@
+{
+  "name": "@paios/connection-manager",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bounded, transient connection manager — reconnect/backoff and resume-from-revision subscriptions over authenticated node connections",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

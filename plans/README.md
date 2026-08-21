@@ -5,13 +5,21 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M3.2 is complete. M3.3 is next (connection manager): reconnect/backoff,
-stale-state semantics, and bounded subscriptions over the M3.1 node registry and
-M3.2 session directory, without becoming an authority over node or session
-lifecycle.
+M3.3 is complete. M3.4 is next (projection store): rebuildable activity/session
+summaries with source revisions, projected from node-owned events without
+becoming an authority over them.
 
 ## Completed plans
 
+- [`m3.3-connection-manager.md`](./m3.3-connection-manager.md) — selected the
+  bounded reconnect/backoff policy and pure `computeBackoffDelay`, the
+  subscription cursor reusing the M2.4 resume contract (`afterSeq`) via a
+  structural `AppliedBatch` seam with no session-stream runtime dependency, the
+  injected-clock reconnect engine over a transport seam (no sockets/timers), and
+  explicit fail-closed stale-state semantics; delivered `@paios/connection-manager`
+  and a suite proving resume-from-revision reconnect with no gaps/duplicates and
+  that a session stays resumable from its node descriptor with the manager
+  discarded
 - [`m3.2-session-directory.md`](./m3.2-session-directory.md) — selected the
   session source snapshot (reusing the M2.1 session descriptor), the pure
   `projectSessionEntry` projection with monotonic order-independent

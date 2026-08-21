@@ -1,86 +1,85 @@
-# Handoff — M3.2 session directory complete (M3 in progress)
+# Handoff — M3.3 connection manager complete (M3 in progress)
 
 **Last updated:** 2026-08-20
 
 ## Current state
 
-M3.2 is complete on `codex/foundation`, continuing **Milestone 3 — thin control
-plane**. The branch began this task clean at the M3.1 commit `9f935d7`
-(`control: add rebuildable node registry`), which sits above
-`origin/codex/foundation` at `6a30ae7`; the protected history through M3.1 was
-preserved without rewriting or pushing. M3.2 is committed with a `control:`
-prefix; resolve its hash from Git.
+M3.3 is complete on `codex/foundation`, continuing **Milestone 3 — thin control
+plane**. The branch began this task clean at the M3.2 commit `90c4922`
+(`control: add rebuildable session directory`), which is now the
+`origin/codex/foundation` head; the protected history through M3.2 was preserved
+without rewriting. M3.3 is committed (`61ef3d0`, `control: add connection
+manager`) as the single unpushed commit above origin.
 
-The new private `@paios/session-directory` package is a **rebuildable session
-directory** — a bounded, queryable map from each session ID to its **one
-authoritative node**, carrying only routing-level session metadata and **never
-the session event log or conversation content**. Like the M3.1 node registry it
-is a **projection of node-owned data, never an authority over it**: a session
-keeps living and stays directly resumable on its owning node when the directory
-is absent, stale, or rebuilt from scratch (AGENTS.md rules 3, 4, 8).
+The new private `@paios/connection-manager` package is a **bounded, transient
+owner of reconnect/backoff and subscription state** over already-authenticated
+node connections, with explicit **stale-state semantics**. Like the M3.1 registry
+and M3.2 directory it is a **cache, never an authority over lifecycle**: its loss
+(or a gateway restart) degrades reconnect convenience only, and a session stays
+directly resumable from its own node descriptor with the manager discarded
+(AGENTS.md rules 3, 4, 9; `docs/architecture/overview.md` "MVP transport path" —
+"Gateway restart therefore affects availability, not session correctness").
 
 ## Proven contract
 
-- **Source snapshot (node-owned).** `SessionSourceSnapshot` reuses the M2.1
-  `protocolSessionSchema` verbatim — one source of truth — plus a monotonic
-  node-owned `revision` and an `observedAt` with coherence refinements
-  (`createdAt <= lastActivityAt <= observedAt`). The descriptor is already
-  routing-level metadata, so no event log, message text, or approval can enter
-  an entry; the strict schema rejects any snapshot that tries.
-- **Entry projection.** `projectSessionEntry(snapshot)` is pure, deterministic,
-  and frozen — the single source of truth for an entry. It maps `sessionId →
-  nodeId` with `workspaceId?`, `kind`, `lifecycle`, `activation`, `activity?`,
-  `createdAt`, `lastActivityAt`, `lastEventSeq`, and `source: { revision,
-  observedAt }`. Optional fields are omitted (not `undefined`) when absent.
-- **Reconciliation against M3.1.** A minimal structural `NodeResolver`
-  (`{ has(nodeId): boolean }`), which `NodeRegistry` satisfies directly, is taken
-  as an optional dependency so each entry maps to a **registered** node without
-  importing or copying node records. One source of truth per datum.
-- **Ingest/rebuild.** `ingest` reconciles by monotonic revision (applied /
-  superseded / idempotent / `source-conflict`) and against the resolver
-  (`unknown-node`); new session beyond the cap ⇒ `capacity-exceeded`; invalid ⇒
-  `invalid-source`. `rebuild` keeps the max-revision entry per session, enforces
-  resolver and cap, is order-independent, and atomically replaces the directory
-  only if every snapshot is valid.
-- **Queries.** `list()` is sorted, frozen, time-free (rebuild-comparable).
-  `query({ now, maxAgeMs, node?, workspace?, kind?, lifecycle?, include? })`
-  defaults to `include: 'routable'` (**fail-closed**), excluding stale,
-  future-dated, and archived sessions; `include: 'all'` surfaces everything.
-  `routabilityOf` is exported and pure (`archived` → `stale` → `routable`),
-  keeping freshness separate from activation — the directory never asserts a
-  session is live.
-- **Cache seam (session autonomy).** `projectSessionEntry(snapshot)` with no
-  directory deep-equals `directory.getSession(sessionId)`. The suite discards the
-  `SessionDirectory` and still resumes a session directly from a node's own
-  descriptor, then rebuilds the pre-loss directory exactly from node data.
+- **Resume cursor reuses M2.4 (one source of truth).** A subscription's
+  `lastAppliedSeq` **is** the M2.4 `SessionStreamRequest.afterSeq`; `applyBatch`
+  advances it from the `SessionEventBatch` envelope `(afterSeq, throughSeq]`. The
+  manager reuses this contract **without** a session-stream runtime dependency: a
+  structural `AppliedBatch` captures the envelope, the non-strict schema accepts a
+  real batch but strips every field beyond the envelope (no event content enters
+  state), and the suite asserts the compatibility with a **type-only** import.
+- **Resume-from-revision, no gaps/duplicates.** The cursor moves forward only and
+  only across contiguous ranges: a batch beyond the cursor is a `gap` (refused,
+  cursor held); an already-applied range is discarded idempotently; an
+  overlapping-but-contiguous batch dedups and advances. Cursors are retained on
+  disconnect, so `recordConnected` re-issues `ResumeRequest`s carrying each
+  subscription's last-applied revision.
+- **Bounded, deterministic reconnect over an injected clock and a transport seam.**
+  `computeBackoffDelay` is pure and bounded (`min(maxDelayMs, base * factor^(n-1))`,
+  no jitter), capped by `maxAttempts` into a terminal-transient `exhausted` state
+  that signals nothing about the node. `tick()` fires only attempts whose injected
+  time has arrived, settling state before calling the `ConnectionTransport` seam
+  (no re-entrancy). No socket or timer lives in the package.
+- **Reconciled against M3.1, not copied.** A connection opens only to a registered
+  node via the structural `NodeResolver` (`{ has(nodeId) }`) that `NodeRegistry`
+  satisfies; each session is pinned fail-closed to one owning node (`wrong-stream`
+  refuses a second node claiming it). No node record type is imported or copied.
+- **Explicit stale-state semantics.** `connectionFreshnessOf` is a pure fail-closed
+  classification (stale unless connected with a non-future, non-aged contact) and
+  never asserts session liveness. On gateway restart the manager starts empty and
+  re-subscribes only from caller/node-owned cursors.
+- **Autonomy seam.** `resumeSessionDirect(descriptor)` resumes from the node's own
+  `lastEventSeq` with no manager present; a re-seeded manager reproduces the
+  identical resume request — it reconstructs nothing a node does not own.
 
-The reference suite (`tests/session-directory.test.ts`) covers projection
-determinism/freezing (and that no node-owned session detail can enter an entry),
-ingest applied/superseded/idempotent/conflict, `unknown-node` refusal against a
-real `NodeRegistry` resolver, capacity/validation fail-closed,
-node/workspace/kind/lifecycle queries, fail-closed exclusion of
-stale/future/archived sessions, rebuild-after-total-loss with order-independence
-and atomic conflict handling, the directory-as-cache / session-autonomy
-demonstration, and a no-log-leak serialisation check.
+The reference suite (`tests/connection-manager.test.ts`) covers backoff
+purity/bounds and out-of-range/invalid-policy refusal; fail-closed
+open/subscribe on unknown node (against a real `NodeRegistry`), wrong-stream, and
+per-connection capacity; freshness incl. future-dated fail-closed; cursor advance
+with no gaps/duplicates and reconnect re-issuing retained cursors; the backoff
+schedule advancing over a `FakeClock` then exhausting; the M2.4 batch structural
+compatibility (type-only); the manager-loss / autonomy demonstration; and a
+redaction-safe no-leak snapshot check.
 
-M3.2 adds no session-log copying/merge, connection manager (M3.3), projection
-store (M3.4), routing API (M3.5), remote execution, routing authority, UI,
-scheduler, event bus, agent hierarchy, external model/credential/runtime state,
-or stock dsh HTTP exposure. It imports only `@paios/protocol`; the M3.1 registry
-is wired only as a structural resolver in the reference test.
+M3.3 adds no authority over node/session lifecycle, no projection store (M3.4),
+routing API (M3.5), remote execution, UI, scheduler, event bus, agent hierarchy,
+real socket/timer, external model/credential/runtime state, or stock dsh HTTP
+exposure. It imports only `zod`; the M3.1 registry and M2.4 batch type are wired
+only in the reference test (the latter type-only).
 
 ## Immediate next task
 
-**M3.3 Connection manager** — reconnect/backoff, stale-state semantics, and
-bounded subscriptions over the M3.1 node registry and M3.2 session directory,
-without becoming an authority over node or session lifecycle. See the paste-ready
-prompt below.
+**M3.4 Projection store** — rebuildable activity/session summaries with source
+revisions, projected from node-owned events without becoming an authority over
+them. See the paste-ready prompt below.
 
 ## Repository state to preserve
 
-The completed history beneath M3.2 is unchanged and must not be rewritten:
+The completed history beneath M3.3 is unchanged and must not be rewritten:
 
-- (M3.2) `control: add rebuildable session directory` — this session
+- `61ef3d0` `control: add connection manager` (M3.3, this session — unpushed)
+- `90c4922` `control: add rebuildable session directory` (M3.2, `origin` head)
 - `9f935d7` `control: add rebuildable node registry` (M3.1)
 - `b4f5c08` `protocol: add node conformance test kit` (M2.7)
 - `80f6219` `security: enforce destination-node capabilities` (M2.6)
@@ -88,91 +87,87 @@ The completed history beneath M3.2 is unchanged and must not be rewritten:
 - `0e77579` `protocol: add durable session stream` (M2.4)
 - `78a0559` `security: add authenticated transport` (M2.3)
 - `38d908a` `identity: add enrollment state machine` (M2.2)
-- `6a30ae7` `protocol: specify versioned node values` (M2.1, `origin` head)
+- `6a30ae7` `protocol: specify versioned node values` (M2.1)
 
-M2.2 through M3.2 have not been pushed by this session; `origin/codex/foundation`
-remains at `6a30ae7`.
+`origin/codex/foundation` is at `90c4922` (M3.2); only the M3.3 commit `61ef3d0`
+is unpushed by this session.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and all fourteen private packages
+- `pnpm typecheck`: passes for root contracts and all fifteen private packages
 - `pnpm build`: passes for all private packages
-- `pnpm test`: 16 files, 157 tests pass (M3.1 baseline was 15 / 144)
-- Targeted M3.2 evidence: 1 file, 13 tests pass
+- `pnpm test`: 17 files, 171 tests pass (M3.2 baseline was 16 / 157)
+- Targeted M3.3 evidence: 1 file, 14 tests pass
 - Canonical/active Markdown links: all local targets resolve
 - `git diff --check`: passes
-- Active-change credential/private-key/runtime/path/raw-event/queue scan:
-  passes; the only sensitive-looking strings are synthetic test fingerprints and
-  a `messages: ['secret transcript']` fixture asserting the strict schema
-  rejects node-owned session detail; no private material, portable path, runtime
-  state, or unbounded queue is tracked. The only lockfile change links the new
-  `@paios/session-directory` workspace package with no dependency drift.
+- Active-change credential/private-key/runtime/path/raw-event/queue scan: passes;
+  no private material, portable path, runtime state, socket, timer, or unbounded
+  queue is tracked. The manager holds only node/session IDs, an integer resume
+  cursor, and injected-clock timestamps. The only lockfile change links the new
+  `@paios/connection-manager` workspace package with no dependency drift.
 
-## Next session (paste-ready prompt for M3.3)
+## Next session (paste-ready prompt for M3.4)
 
 ```
 Continue the paios roadmap on branch codex/foundation. Execute the next task:
-M3.3 — Connection manager. This is the third Milestone 3 (thin control plane)
+M3.4 — Projection store. This is the fourth Milestone 3 (thin control plane)
 task.
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules (especially rule 3 "node autonomy is architectural",
-   rule 4 "local authority stays local", rule 6 "no unauthenticated network
-   exposure", rule 9 "keep the system small"), execution conventions, and commit
-   conventions.
-2. HANDOFF.md — current state; M3.2 is complete.
-3. ROADMAP.md (M3.3 row + the M3 "Outcome" and "Gate" paragraphs) and
+1. AGENTS.md — hard rules (especially rule 4 "local authority stays local",
+   rule 8 "one source of truth per datum", rule 9 "keep the system small"),
+   execution conventions, and commit conventions.
+2. HANDOFF.md — current state; M3.3 is complete.
+3. ROADMAP.md (M3.4 row + the M3 "Outcome" and "Gate" paragraphs) and
    plans/README.md ("Next plan").
-4. docs/architecture/overview.md ("MVP transport path": the gateway maintains
-   bounded transient relay state; a reconnect presents the last node event
-   sequence; gateway restart affects availability, not correctness) and
+4. docs/architecture/overview.md (the source-of-truth table: "Session event log —
+   Authority: Owning node; Central copy: Replayable projection/cache") and
    docs/architecture/session-model.md.
-5. The packages it builds on: @paios/node-registry (M3.1), @paios/session-
-   directory (M3.2), @paios/transport (M2.3 authenticated transport), and
-   @paios/session-stream (M2.4 durable replay/resume-from-revision).
+5. The packages it builds on: @paios/protocol (M2.1), @paios/session-stream (M2.4
+   projected events), @paios/node-registry (M3.1), @paios/session-directory
+   (M3.2), and @paios/connection-manager (M3.3 last-applied revisions).
 
-WHAT M3.3 IS: a connection manager that owns bounded, transient reconnect/backoff
-and subscription state over already-authenticated node connections, with explicit
-stale-state semantics — it may cache connection health and last-observed event
-revisions but must NEVER become an authority over node or session lifecycle, and
-node autonomy and direct session resumption must not depend on it. Reconnect must
-resume from the last applied node event revision (M2.4) with no gaps/duplicates;
-all subscriptions and backoff state are bounded (rule 9).
+WHAT M3.4 IS: a projection store holding rebuildable activity/session summaries
+keyed by their source revisions — a bounded, queryable cache projected from
+node-owned events (the M2.4 projected event stream). Like M3.1/M3.2/M3.3 it is a
+PROJECTION and never an authority: every summary carries the source revision it
+was built from, the whole store rebuilds byte-identically from node-owned data
+after total loss, and it holds no event log, message text, or approval payload
+beyond the routing/activity summary. It must NOT drive session lifecycle.
 
-FIRST ACTION: create plans/m3.3-connection-manager.md following plans/README.md's
-template and the style of plans/m3.2-session-directory.md. BEFORE writing code,
-specify the connection/subscription state contract (versioned, bounded,
-redaction-safe; references registry nodes and directory sessions without copying
-their records; carries last-observed revisions and a stale/fresh classification),
-the reconnect/backoff policy (bounded attempts, deterministic backoff schedule
-from an injected clock — no wall-clock, no timers in tests), stale-state
-semantics on disconnect and on gateway restart, subscription bounds, and the seam
-proving node/session autonomy survives connection-manager loss (a
-manager-loss/offline test). Do NOT open real sockets or perform network I/O in
-the package; model the transport behind a deterministic seam like M2.4/M2.7 do.
+FIRST ACTION: create plans/m3.4-projection-store.md following plans/README.md's
+template and the style of plans/m3.3-connection-manager.md. BEFORE writing code,
+specify the summary contract (versioned, bounded, redaction-safe; carries source
+revision(s); references registry nodes and directory sessions without copying
+their records), the pure projection from M2.4 projected events, monotonic
+order-independent ingest/rebuild keyed by source revision, bounded fail-closed
+queries, and the store-loss/rebuild-after-total-loss test proving the store adds
+no authority a node does not already own. Do NOT decode or store raw event
+payloads beyond the summary; model any event input behind the M2.4 projected
+event contract.
 
-NON-GOALS (do not implement): the projection store (M3.4), routing API (M3.5),
-remote execution, UI, scheduler, event bus, real network sockets/timers in the
-package, external models/credentials/runtime state, or stock dsh HTTP exposure.
-Do not fork/patch/vendor dsh internals. Do not bump the toolchain. Keep the
-system small (AGENTS.md rule 9).
+NON-GOALS (do not implement): the routing API (M3.5), control-plane-loss test
+(M3.6), remote execution, UI, scheduler, event bus, real network sockets/timers,
+external models/credentials/runtime state, or stock dsh HTTP exposure. Do not
+fork/patch/vendor dsh internals. Do not bump the toolchain. Keep the system small
+(AGENTS.md rule 9).
 
 IMPLEMENTATION: likely a new private @paios/* package (e.g.
-@paios/connection-manager) exporting the connection/subscription state schema, a
-deterministic reconnect/backoff engine over an injected clock and a transport
-seam, and bounded subscription APIs, with deterministic offline tests including a
-resume-from-revision reconnect test and a manager-loss/autonomy test.
+@paios/projection-store) exporting the summary schema, a pure projection from
+M2.4 projected events, monotonic order-independent ingest/rebuild, and bounded
+fail-closed queries, with deterministic offline tests including a
+rebuild-after-total-loss test and a store-loss/autonomy test.
 
 EVIDENCE & CLOSE-OUT (AGENTS.md rule 10):
-- Write reference/findings/M3.3-connection-manager.md
-- Update ROADMAP.md (M3.3 -> done), plans/README.md, packages/README.md, and
+- Write reference/findings/M3.4-projection-store.md
+- Update ROADMAP.md (M3.4 -> done), plans/README.md, packages/README.md, and
   HANDOFF.md
 - Run: pnpm typecheck, pnpm build, pnpm test (baseline is currently green:
-  16 files / 157 tests). Run link checks, `git diff --check`, and the
+  17 files / 171 tests). Run link checks, `git diff --check`, and the
   active-change credential/private-key/runtime/path/raw-event/queue scan.
-- Commit with a conventional prefix (control: or protocol:). DO NOT rewrite or
-  push existing history; M2.2–M3.2 remain unpushed local commits above
-  origin/codex/foundation at 6a30ae7.
+- Commit with a conventional prefix (control: or protocol:). DO NOT rewrite
+  existing history; origin/codex/foundation is at 90c4922 (M3.2) and the M3.3
+  commit 61ef3d0 is the only unpushed commit above it.
 
-Work only on M3.3 this session.
+Work only on M3.4 this session.
 ```

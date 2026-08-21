@@ -6,14 +6,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
-plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy), and M5.4 (structured
-activity) are done.** The next task is **M5.5 (mobile-to-desktop scenario)** — execute the
-first six steps of `docs/mvp.md` reproducibly, composing repo selection (M5.1) + an active
-worktree (M5.2) + tool policy (M5.3) + the activity feed (M5.4) into one tested flow. Start
-M5.5 in a fresh session using the paste-ready prompt in `HANDOFF.md`.
+plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy), M5.4 (structured
+activity), and M5.5 (mobile-to-desktop scenario) are done.** The next and **last** M5 task
+is **M5.6 (failure recovery)** — node/UI/process interruption producing explicit,
+recoverable outcomes; it is the Milestone 5 gate (rule 13 applies on its completion). Start
+M5.6 in a fresh session using the paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m5.5-mobile-to-desktop-scenario.md`](./m5.5-mobile-to-desktop-scenario.md) — the fifth
+  Milestone 5 task: the first **six steps of `docs/mvp.md`** reproduced as **one
+  deterministic, offline, integrated scenario test** (`tests/mobile-to-desktop-scenario.test.ts`)
+  in the M3.6/M4.4 style, composing **real instances** of every seam — **no new package**
+  (rule 9), event, ADR, dsh dependency, or toolchain bump. **Key decision: a composition
+  proof, not a new contract** — the six steps are already covered by shipped seams, so the
+  task is evidence (a passing scenario), not new product surface. A `Device` harness (each
+  device an independent projection consumer with its own `ConnectionManager` +
+  `ProjectionStore` over a shared registry/directory) drives a node A fixture whose **single
+  node-owned event order + coding snapshots advance to a higher revision while the mobile is
+  disconnected** (the M3.6 `bravoCodeAfterWork` precedent); both devices converge
+  byte-identically (M3.4/M4.4). Step 1 authenticated enrollment (M2.2 `identityStateAt` +
+  M2.3 `validateNodePeer`; `paios-node-protocol@1` only — rule 6); step 2 phone
+  `projectRepoSelection`; step 3 a durable node-owned session + an active isolated M5.2
+  worktree as the workspace-scoped agent; step 4 a planned `session.prompt` + the M5.4
+  activity feed + M5.1 diff/test panels, **no host-wide privilege** via M5.3
+  `authorizeCodingTool` (inspect/edit/test allowed active, commit/push/PR denied
+  `approval-required`, unknown worktree `worktree-inactive`); step 5 node autonomy records
+  the result during the disconnect (M2.4/rule 3); step 6 desktop replay-then-live, handoff
+  floor met, idempotent no-gap/no-duplicate (M2.4/M4.4). Holds no execution authority; the
+  no-leak assertion proves nothing node-owned crosses any projection or ticket. Delivered a
+  14-test offline scenario (32 files / 386 tests). Rule 13 does **not** apply (M5.6 is the M5
+  gate)
 - [`m5.4-structured-activity.md`](./m5.4-structured-activity.md) — the fourth Milestone 5
   task: structured tool progress/outputs projected into bounded, redaction-safe mobile/
   desktop activity nodes, as **pure, offline view-models** in the M5.1 discipline with **no

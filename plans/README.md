@@ -5,11 +5,23 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M3.4 is complete. M3.5 is next (routing API): resolve workspace/session intent to
-a node, with no remote execution authority.
+M3.5 is complete. M3.6 is next (control-plane-loss test): nodes continue work and
+reconcile projections after control-plane recovery — the Milestone 3 exit gate.
 
 ## Completed plans
 
+- [`m3.5-routing-api.md`](./m3.5-routing-api.md) — selected the bounded, ID-only
+  routing intent (`session` / `workspace`, the latter with an optional `node`
+  scope) and its fail-closed `RoutingDecision` (a destination present only when
+  `routable`), the pure `resolveRoute` over structural `NodeRouteView` /
+  `SessionRouteView` seams that reconciles the M3.2 directory and M3.1 registry by
+  **reusing** each owner's own classifier (`routabilityOf`, `reachabilityOf`)
+  rather than redefining freshness, and the explicit non-authority boundary (no
+  execution, delegation, command dispatch, or invented workspace→node mapping —
+  a shared `workspaceId` is `ambiguous`); delivered `@paios/routing` and a suite
+  proving a session/workspace intent resolves to its owning node, the fail-closed
+  refusals, and that routing adds no execution authority (the destination is
+  derivable directly from the directory + registry without the `Router`)
 - [`m3.4-projection-store.md`](./m3.4-projection-store.md) — selected the
   versioned, redaction-safe `ActivitySummary` carrying its source revision
   (`sourceSeq`), the pure `foldActivitySummary`/`projectActivitySummary` from

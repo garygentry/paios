@@ -1,0 +1,27 @@
+{
+  "name": "@paios/routing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Routing API — a pure resolver mapping a workspace/session intent to its authoritative node, with no remote execution authority",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/node-registry": "workspace:*",
+    "@paios/session-directory": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

@@ -63,8 +63,8 @@ projects and plans, and any dispatch flows through the embedded `conversation.co
 
 Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
 unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), the M4.8 handoff
-note (`219f20f`), and now M5.1. M5.1 adds two modules + one test file; no dsh dependency,
-no toolchain bump, no lockfile change.
+note (`219f20f`), and now M5.1 (`973c1df`). M5.1 adds two modules + one test file; no dsh
+dependency, no toolchain bump, no lockfile change.
 
 ## Validation
 

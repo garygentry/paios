@@ -1,156 +1,152 @@
-# Handoff — M6.6 COMPLETE (revocation/deletion); M6.7 next (the M6 gate)
+# Handoff — M6.7 COMPLETE (MVP integration); MILESTONE 6 GATE MET; M7.1 next (a new milestone)
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
-**Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS on
-`codex/foundation`.** Its first six tasks — **M6.1 (shared entity schema)**, **M6.2
-(explicit publication)**, **M6.3 (search and freshness)**, **M6.4 (coordinator
-tools)**, **M6.5 (destination authorization)**, and **M6.6 (revocation/deletion)** —
-are **done**. Milestones 0–5 remain complete (the M5 gate is MET). **M6.6 is NOT a
-milestone gate**, so AGENTS.md rule 13 does **not** apply — continue in this
-session/branch on **M6.7 (MVP integration)**, which **is** the Milestone 6 gate (rule
-13 **will** apply when M6.7 completes). The paste-ready M6.7 prompt is at the bottom of
-this file.
+**Milestone 6 (shared knowledge and bounded coordination) is COMPLETE on
+`codex/foundation` — the M6 gate is MET.** All seven tasks are done: **M6.1 (shared entity
+schema)**, **M6.2 (explicit publication)**, **M6.3 (search and freshness)**, **M6.4
+(coordinator tools)**, **M6.5 (destination authorization)**, **M6.6
+(revocation/deletion)**, and now **M6.7 (MVP integration)** — the complete MVP
+demonstration passing on two nodes and two devices. Milestones 0–5 remain complete.
 
-## What M6.6 built
+**M6.7 IS the Milestone 6 gate, so AGENTS.md rule 13 APPLIES.** Continue Milestone 7 in a
+**fresh session** using the paste-ready **M7.1** prompt at the bottom of this file. The
+next task, **M7.1 (service management)**, begins Milestone 7 (pilot hardening) — a new
+milestone.
 
-**Key decision — no new package (rule 9), the M6.3 same-datum precedent.** The
-**write-side** of withdrawal is a new module `src/withdrawal.ts` in
-`@paios/knowledge-publication` — the source-node publisher that emits `published`
-records is exactly the owner that emits the `withdrawn` tombstone, the counterpart of
-`publishCollection`. The **read-side** tombstone propagation **already existed and was
-reserved for M6.6**: `SharedEntityCatalog` retains a `withdrawn` tombstone and
-reconciles by max revision, M6.3 `searchSharedEntities` already excludes it, and M6.5's
-`sharingCeiling` already lets a destination deny a withdrawn entity `entity-unavailable`.
+## What M6.7 built
 
-**Key decision — withdraw from kept published snapshots, not the live inventory (rules
-4, 8).** `withdrawCollection(published, selection)` takes the node's kept
-`DocumentSnapshot`s (what crossed) — **not** the `LocalDocument` inventory — because
-revocation must work even when the underlying document is **deleted** locally. The
-tombstone **reuses the exact published shell** (title/digest/sizeClass), flipping only
-`lifecycle` to `withdrawn` and stamping a **higher** revision, guarded by
-`projectSharedEntity`. It is pure/deterministic and rebuildable.
+**Key decision — a composition proof, no new surface (rule 9, the M5.5/M5.6 precedent).**
+Steps 7–10 of `docs/mvp.md` are already covered by shipped seams, so M6.7 is **one
+deterministic, offline, integrated scenario test** (`tests/mvp-integration-scenario.test.ts`)
+that wires **real instances** of them across **two nodes** (A = coding, B = knowledge) and
+**two devices** — no new package, protocol event, engine, ADR, or toolchain bump.
 
-**Key decision — supersede by revision, fail-closed (rule 8).** The withdraw revision
-must **strictly exceed** each published record's revision, or `withdrawCollection`
-throws `stale-withdrawal` — a tombstone that could not win in the catalog is refused at
-the source, so **no resurrection** holds both at emission and at the catalog's monotonic
-reconciliation. Fail-closed `unknown-document`/`collection-mismatch`/`invalid-selection`/
-`invalid-source`. **No event bus, replicated log, or cache TTL** — invalidation is one
-node-owned snapshot the existing catalog reconciles by revision (rule 9).
+**Step 7 (consult + delegate).** Node B `publishCollection`s a homelab collection into the
+M6.1 `SharedEntityCatalog`; the session `searchSharedEntities` (M6.3, `shared` scope) finds
+the runbook with provenance + a `fresh` verdict (empty scope ⇒ nothing); the coordinator
+`planDelegation`s ONE bounded `observe`-tier request routed to node B via M3.5
+(`tier-too-broad` refused); node B **independently** `authorizeDelegation`s on its OWN
+`DestinationPolicy` (scope narrowed to exactly the entity; DENYs `peer-unrecognized` /
+`entity-unavailable`) and records a `DelegationAuditTrail` entry; node A `collectResult`s
+the provenance-stamped result.
+
+**Step 8 (display).** The outcome carries node/session provenance
+(`targetNodeId`/`sourceNodeId`/`sourceSessionId`/`sourceRevision`), and **the effective
+policy tier IS node B's own M6.5 `EffectivePolicy.tier`** flowing through
+`DelegationResult.effectivePolicy.tier` (`collectResult` fail-closes an over-broad policy
+`effect-overreach`); `CoordinationLedger` records it rebuildably.
+
+**Step 9 (approve).** A `commit` on node A's active M5.2 worktree needs a **fresh,
+worktree-bound** `repository.publish` approval granted on the phone — **single-use** (a
+second commit denies `approval-required`) and time-bound (`approval-stale` past its
+horizon); inspect/edit/test never consult it. The publish approval is **distinct** from the
+delegation authorization — neither widens the other (rule 5).
+
+**Step 10 (restart).** Every control-plane/UI object is discarded and rebuilt
+**byte-identically** from node data (registry, directory, shared catalog — order-independent;
+ledger + node-B audit trail from kept records); both nodes stay routable and both sessions
+resumable directly from node-owned cursors, and the delegation re-plans + re-collects
+identically (rules 3, 8). No event bus, replicated log, or cache TTL.
 
 ## Artifacts changed
 
-- **`@paios/knowledge-publication`:** `src/withdrawal.ts` (new module —
-  `withdrawCollection`, `withdrawalSelectionSchema`, `documentSnapshotSchema`, the
-  `WithdrawalSelection`/`WithdrawalManifest`/`WithdrawalResult` types); `src/document.ts`
-  (+`stale-withdrawal` code); `src/publication.ts` (`DocumentSnapshot.lifecycle` widened
-  to `'published' | 'withdrawn'`); `src/index.ts` (exports).
-- **`@paios/shared-entities`:** no source change (the catalog/search tombstone behavior
-  was reserved for M6.6; M6.6 demonstrates it end-to-end).
-- **Additions:** `tests/knowledge-withdrawal.test.ts` — a 7-test offline suite.
-- **Docs:** `reference/findings/M6.6-revocation-deletion.md`;
-  `plans/m6.6-revocation-deletion.md`; `plans/README.md`; `ROADMAP.md` (M6.6 → done);
-  `packages/README.md` (module note); this handoff.
-- **Lockfile:** no change (no new dependency).
+- **New test:** `tests/mvp-integration-scenario.test.ts` — a 15-test offline scenario.
+- **No `packages/` source change; no lockfile change** — a pure composition proof.
+- **Docs:** `plans/m6.7-mvp-integration.md`; `reference/findings/M6.7-mvp-integration.md`;
+  `ROADMAP.md` (M6.7 → done, M6 gate → MET); `plans/README.md`; this handoff.
 
 ## Repository state to preserve
 
-Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3);
-the unpushed commits above it are M3.4–M3.6, M4.1–M4.8, M5.1–M5.6, their handoff
-notes, M6.1 (`2e01e34`), M6.2 (`3278510`), M6.3 (`a20b0f7`), M6.4 (`69b9a80`), and
-M6.5 (`9b7a51a`), plus the new M6.6 commit.
+Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
+unpushed commits above it are M3.4–M3.6, M4.1–M4.8, M5.1–M5.6, their handoff notes, M6.1
+(`2e01e34`), M6.2 (`3278510`), M6.3 (`a20b0f7`), M6.4 (`69b9a80`), M6.5 (`9b7a51a`), M6.6
+(`54c28cf`), plus the new M6.7 commit.
 
 ## Validation
 
-- `pnpm test`: **39 files / 457 tests pass** (M6.5 baseline 38 / 450; +1 file /
-  +7 tests, all in `knowledge-withdrawal`).
+- `pnpm test`: **40 files / 472 tests pass** (M6.6 baseline 39 / 457; +1 file / +15 tests,
+  all in `mvp-integration-scenario`).
 - `pnpm typecheck` / `pnpm build`: pass for the root and all private packages.
-- `git diff --check`: clean. Active-change scan: no credential, private key, host
-  path, runtime state, socket, timer, `createHash`, `node:fs`, or `node:crypto`;
-  the only secret literal is the synthetic sentinel the no-leak assertion proves
-  absent.
+- `git diff --check`: clean. Active-change scan on the new test: no `createHash`,
+  `node:fs`, `node:crypto`, host path, socket, timer, `new Date()`/`Date.now()`, or dsh
+  fork; the only secret-shaped literals are synthetic sentinels the no-leak assertion
+  proves absent (node B's local path/byte-size, the enrollment fingerprint/signature, the
+  authenticated address).
 
-## Next task (paste-ready prompt for M6.7 — continue on `codex/foundation`)
+## Next task (paste-ready prompt for M7.1 — START A FRESH SESSION on `codex/foundation`)
 
 ```
-Continue the paios roadmap on branch codex/foundation. MILESTONE 6 (shared knowledge
-and bounded coordination) is IN PROGRESS — M6.1 (shared entity schema), M6.2 (explicit
-publication), M6.3 (search and freshness), M6.4 (coordinator tools), M6.5 (destination
-authorization), and M6.6 (revocation/deletion) are COMPLETE (@paios/shared-entities:
-schema + catalog + search + tombstone propagation; @paios/knowledge-publication:
-publishCollection + withdrawCollection; @paios/coordinator: planDelegation /
-collectResult; @paios/delegation-authorization: authorizeDelegation + audit trail;
-39 files / 457 tests). Milestones 0–5 are complete. Begin M6.7 — MVP integration
-("Complete steps seven through ten of docs/mvp.md"). M6.7 IS THE MILESTONE 6 GATE.
+Continue the paios roadmap on branch codex/foundation. MILESTONE 6 (shared knowledge and
+bounded coordination) is COMPLETE — the M6 gate is MET (M6.1 shared entity schema, M6.2
+explicit publication, M6.3 search and freshness, M6.4 coordinator tools, M6.5 destination
+authorization, M6.6 revocation/deletion, and M6.7 MVP integration are all done; the
+complete MVP demonstration passes on two nodes and two devices, proven by
+tests/mvp-integration-scenario.test.ts). Milestones 0–5 are complete. 40 files / 472 tests
+pass. Begin MILESTONE 7 (pilot hardening) with M7.1 — SERVICE MANAGEMENT: "Clean
+startup/shutdown, reboot survival, health checks, log retention." This is a NEW milestone,
+not a gate task.
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. M6.7 is an INTEGRATED SCENARIO composing shipped seams, so
-   rule 10 (evidence completes work — the acceptance is a passing integrated scenario,
-   not new product surface), rule 9 (keep it small — a composition proof, NO new
-   package/event/engine — the M5.5/M5.6 precedent), rule 5 (security stays on — node B
-   independently authorizes the delegation; step 9's publishing action needs a fresh,
-   separately authorized, EXPIRING approval), rule 3/4 (node autonomy + local authority
-   — step 10 rebuilds after control-plane restart from node data), rule 8 (one source
-   of truth — the remote result carries provenance + effective policy; projections
-   rebuild), and rule 1 (no dsh fork/patch/vendor) govern. RULE 13 APPLIES: M6.7 is the
-   M6 gate — on completion, recommend a fresh session and print a paste-ready M7.1
-   prompt, preserved in HANDOFF.md.
-2. HANDOFF.md — current state; M6.1–M6.6 complete, M6.7 next.
-3. ROADMAP.md — the Milestone 6 rows and the M6 Gate ("the complete MVP demonstration
-   passes on two nodes and two devices"). Read Milestone 7 (M7.1 service management) so
-   the gate close-out points at it.
-4. docs/mvp.md — steps 7–10 are the acceptance:
-   7. the session consults a small shared homelab knowledge collection and delegates
-      one bounded read-only question to node B's local agent;
-   8. display the remote result with node/session provenance and effective policy;
-   9. require a mobile approval for one separately authorized publishing action (a local
-      commit); the grant expires after use;
-   10. restart the UI/control plane and verify both nodes and the session remain valid
-       and reconstructible.
-   docs/architecture/overview.md and knowledge.md are the durable boundaries.
-5. The seams M6.7 composes (all shipped — M6.7 wires REAL instances, invents nothing):
-   M6.1 SharedEntityCatalog + M6.2 publishCollection (seed the shared collection), M6.3
-   searchSharedEntities (step 7 consult), M6.4 planDelegation/collectResult (step 7
-   delegate + collect the provenance-stamped result), M6.5 authorizeDelegation +
-   DelegationAuditTrail (node B INDEPENDENTLY authorizes the delegation and records the
-   audit trail — step 7/8's "effective policy" is the M6.5 EffectivePolicy flowing into
-   the M6.4 DelegationResult.effectivePolicy.tier), M5.3 authorizeCodingTool +
-   publishApprovalStatus with M2.6 ApprovalFreshness (step 9's commit gated by a fresh,
-   worktree-bound, EXPIRING approval — grant expires after use), the M4.2/M4.3/M5.1 UI
-   read models (step 8 display), and the M3.6/M5.5/M5.6 control-plane-loss pattern (step
-   10 restart-and-reconstruct). Deliver M6.7 as ONE deterministic, offline, integrated
-   scenario test in the M5.5/M5.6 style (tests/mvp-integration-scenario.test.ts or
-   similar) — NO real dsh runtime, network, socket, timer, or clock. Confirm no new
-   package/event/toolchain bump is needed (the M5.5/M5.6 precedent); record the
-   rationale.
+1. AGENTS.md — hard rules. M7.1 is the first hardening task, so these govern: rule 1 (never
+   fork/patch/vendor dsh — service lifecycle lives in @paios/* over documented dsh
+   services/profiles, not a dsh patch), rule 3 (node autonomy is architectural — a node's
+   service must start, survive reboot, and run admitted work with the UI/control plane
+   offline), rule 4 (local authority stays local — startup/shutdown/health/logs are
+   node-owned; do not centralize them), rule 6 (no unauthenticated network exposure — any
+   health endpoint stays on loopback or behind the authenticated transport), rule 8 (one
+   source of truth — health/lifecycle projections are rebuildable from node-owned state),
+   rule 9 (keep the system small — no general supervisor/scheduler/log platform; a bounded,
+   node-owned service contract), and rule 10 (evidence completes work — the acceptance is
+   demonstrated startup/shutdown/reboot-survival/health/retention behavior). Rule 13 does
+   NOT apply until the M7 gate (M7.7) completes — continue in the same session/branch across
+   M7.x until then.
+2. HANDOFF.md — current state; M6 complete, M7.1 next.
+3. ROADMAP.md — the Milestone 7 rows and the M7 gate ("sustained pilot operation with
+   documented SLOs, recovery procedures, and no architecture change required for a third
+   node or second UI workspace"). Read M7.2–M7.7 so M7.1's contract points at them.
+4. docs/architecture/overview.md and docs/security.md — the durable boundaries; find where
+   node service lifecycle, health, and log retention belong. Check for an existing M1.2
+   @paios/node-core health/disposal seam (bounded health + quiescent disposal) that M7.1
+   should EXTEND rather than duplicate (rule 9) — service management is the lifecycle
+   wrapper around the node kernel, not a new authority.
+5. The M1.x node kernel seams M7.1 builds on: @paios/node-core (identity, effect-scoped
+   capabilities, BOUNDED HEALTH, quiescent disposal), @paios/session-lifecycle (durable
+   create/dispose/resume), and the M1.7 restart-and-offline tests (sessions resume + admitted
+   work survives loss of all clients) — M7.1 is the service-level generalization of M1.7's
+   node autonomy: clean startup/shutdown, reboot survival, health checks, and bounded log
+   retention as a pure, deterministic, offline, node-owned contract.
 
-FIRST ACTION: create plans/m6.7-mvp-integration.md following plans/README.md's template
-and the M6.5/M6.6 plan style. Decide: how steps 7–10 map onto the shipped seams; the
-two-node/two-device fixture (the M5.5 Device harness + a node B knowledge fixture); how
-node B's independent authorization + audit trail (M6.5) produces the effective policy
-the UI displays (step 8); how step 9's expiring publish approval is modeled through M5.3
-+ M2.6 ApprovalFreshness (grant expires after use); how step 10 reconstructs both nodes
-+ the session + the shared catalog after control-plane loss (M3.6/M5.6); and the offline
-acceptance (the complete MVP flow, provenance + effective policy on the remote result,
-the expiring approval, byte-identical reconstruction, deterministic, no leak).
+FIRST ACTION: create plans/m7.1-service-management.md following plans/README.md's template
+and the M6.x plan style. Decide: whether M7.1 is a new @paios/* package or a module on
+@paios/node-core (justify against rule 9 — the M6.3/M6.6 same-datum vs M6.4/M6.5 new-package
+reasoning); the startup/shutdown state machine and its idempotent/quiescent transitions
+(reusing the M1.2 disposal contract); reboot survival as a fold of node-owned records (the
+M5.6/M3.6 rebuildable-from-node-data precedent, rules 3, 8); the health-check contract
+(bounded, redaction-safe, rebuildable — extending M1.2 bounded health, never a new wire
+endpoint unless behind the authenticated transport, rule 6); log retention as a bounded,
+node-local policy (no centralized log platform, rule 9; no session-log copying, rule 4);
+and the offline acceptance (deterministic startup→ready→draining→stopped, reboot survival,
+health transitions, retention bounds — no real process, signal, timer, filesystem, or dsh
+runtime).
 
-NON-GOALS (do not implement): a new package/protocol event/engine (rule 9 — composition
-only); real remote execution, a dsh runtime, network, socket, or timer; a real OIDC/mTLS
-transport (identity is the M2.2/M2.3 fixture seam, as in M5.5); Milestone 7 hardening;
-stock dsh HTTP exposure; forking/patching/vendoring dsh; a toolchain bump.
+NON-GOALS (do not implement): a general supervisor/init system, cluster scheduler, or log
+aggregation platform (rule 9); real process/signal/systemd integration, a real timer, or a
+real filesystem (model them as pure contracts over injected seams, the M5.x discipline);
+M7.2 observability, M7.3 budgets, or M7.4 security review; stock dsh HTTP exposure;
+forking/patching/vendoring dsh; a toolchain bump.
 
-EVIDENCE & CLOSE-OUT (AGENTS.md rules 5, 8, 10, 11, 13): write
-reference/findings/M6.7-mvp-integration.md; update ROADMAP.md (M6.7 → done, M6 gate →
-MET), plans/README.md, and HANDOFF.md; run pnpm typecheck, pnpm build, pnpm test
-(baseline 39 files / 457 tests), link checks, git diff --check, and the active-change
-credential/private-key/runtime/path scan. Commit with a conventional prefix. NOTE: M6.7
-IS the M6 gate, so rule 13 APPLIES — recommend a fresh session for Milestone 7 and print
-a self-contained, paste-ready M7.1 prompt, preserving it in HANDOFF.md. DO NOT rewrite
-existing history; origin/codex/foundation is at 80c1c6e and the M3.4–M6.6 commits are
-the only unpushed commits above it.
+EVIDENCE & CLOSE-OUT (AGENTS.md rules 8, 10, 11): write
+reference/findings/M7.1-service-management.md; update ROADMAP.md (M7.1 → done),
+plans/README.md, and HANDOFF.md; run pnpm typecheck, pnpm build, pnpm test (baseline 40
+files / 472 tests), git diff --check, and the active-change credential/private-key/runtime/
+path scan. Commit with a conventional prefix (e.g. node: or foundation:). Rule 13 does NOT
+apply (M7.1 is not the M7 gate) — continue in the same session toward M7.2. DO NOT rewrite
+existing history; origin/codex/foundation is at 80c1c6e and the M3.4–M6.7 commits are the
+only unpushed commits above it.
 
-Work only on M6.7 this session.
+Work only on M7.1 this session.
 ```
+</content>

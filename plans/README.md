@@ -5,15 +5,39 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
-entity schema), M6.2 (explicit publication), M6.3 (search and freshness), M6.4 (coordinator
-tools), M6.5 (destination authorization), and M6.6 (revocation/deletion) are done.** The
-next and **last** Milestone 6 task is **M6.7 (MVP integration)** — steps seven through ten
-of `docs/mvp.md` as one integrated scenario, **the Milestone 6 gate**. M6.6 is not the M6
-gate, so continue in this session/branch (rule 13 does not apply until M6.7 completes).
+**Milestone 6 (shared knowledge and bounded coordination) is COMPLETE — the M6 gate is
+MET (all of M6.1–M6.7 done).** The next task is **M7.1 (service management)**, the first
+Milestone 7 (pilot hardening) task. M6.7 **was** the M6 gate, so rule 13 applies: start
+Milestone 7 in a **fresh session** using the paste-ready M7.1 prompt at the bottom of
+[`HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
 
+- [`m6.7-mvp-integration.md`](./m6.7-mvp-integration.md) — the seventh and **last**
+  Milestone 6 task (**the Milestone 6 gate**): steps **seven through ten of `docs/mvp.md`**
+  reproduced as **one deterministic, offline, integrated scenario test**
+  (`tests/mvp-integration-scenario.test.ts`) in the M5.5/M5.6 style, composing **real
+  instances** of the shipped seams across **two nodes** (A coding, B knowledge) and **two
+  devices** — **no new package** (rule 9), event, ADR, dsh dependency, or toolchain bump.
+  **Key decision: a composition proof, not new surface** — steps 7–10 are already covered
+  by shipped seams, so M6.7 is evidence (a passing scenario), not product surface. **Key
+  decision: the effective policy the UI displays is the destination's own decision** —
+  node B's M6.5 `authorizeDelegation` allow yields an `EffectivePolicy { tier: observe }`
+  that node B stamps onto the M6.4 `DelegationResult.effectivePolicy.tier`, and
+  `collectResult` fail-closes anything broader (`effect-overreach`), so step 8's "effective
+  policy" is the destination's independently-decided scope, not a UI invention (rules 5, 8).
+  **Key decision: the delegation authorization and the publish approval are two independent
+  grants** — M6.5 authorizes *reading* node B (read-only, entity-scoped); step 9's approval
+  authorizes *writing* a local commit on node A (`repository.publish`, worktree-bound,
+  **single-use + time-bound**); neither rescues the other, and the commit grant expires
+  after use (rule 5). **Key decision: loss recovery is a fold of node-owned data** — the
+  registry, directory, shared catalog, coordination ledger, and node-B audit trail all
+  reconstruct byte-identically after a control-plane restart, and the delegation re-plans +
+  re-collects identically, with no event bus/replicated log/cache TTL (rules 3, 8).
+  Cross-cutting: node B's underlying source (local path, exact byte size), enrollment
+  credentials, and authenticated addresses never cross; the destination is derivable from
+  node data with no coordinator authority. Delivered a 15-test offline scenario (40 files /
+  472 tests) — **completing Milestone 6**. Rule 13 **applies** (M6.7 is the M6 gate)
 - [`m6.6-revocation-deletion.md`](./m6.6-revocation-deletion.md) — the sixth Milestone 6
   task: **revocation/deletion** — a source node's **explicit withdrawal** of a previously
   published record, propagated **predictably by revision through a tombstone** rather than

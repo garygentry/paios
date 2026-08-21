@@ -4,6 +4,7 @@ export {
   SharedEntityError,
   entitySourceSnapshotSchema,
   freshnessOf,
+  isFreshnessWindow,
   projectSharedEntity,
   referencesOf,
   type DocumentSharedEntity,
@@ -31,3 +32,12 @@ export {
   type IngestStatus,
   type RebuildOutcome,
 } from './catalog.js'
+
+export {
+  SEARCH_LIMITS,
+  searchSharedEntities,
+  type CallerScope,
+  type SearchHit,
+  type SearchRequest,
+  type SearchResult,
+} from './search.js'

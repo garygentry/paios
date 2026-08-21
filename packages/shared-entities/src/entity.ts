@@ -325,11 +325,21 @@ export interface FreshnessOptions {
  * M6.3.
  */
 export function freshnessOf(entity: SharedEntity, options: FreshnessOptions): EntityFreshness {
-  if (!timestampSchema.safeParse(options.now).success) throw new SharedEntityError('invalid-query')
-  if (!Number.isSafeInteger(options.maxAgeMs) || options.maxAgeMs < 0) {
-    throw new SharedEntityError('invalid-query')
-  }
+  if (!isFreshnessWindow(options.now, options.maxAgeMs)) throw new SharedEntityError('invalid-query')
   const age = Date.parse(options.now) - Date.parse(entity.provenance.observedAt)
   if (age < 0 || age > options.maxAgeMs) return 'stale'
   return 'fresh'
+}
+
+/**
+ * Whether a `{ now, maxAgeMs }` freshness window is well-formed (a strict UTC
+ * instant and a non-negative safe-integer age). Shared by `freshnessOf` and
+ * search so a malformed window fails closed identically in both.
+ */
+export function isFreshnessWindow(now: unknown, maxAgeMs: unknown): boolean {
+  return (
+    timestampSchema.safeParse(now).success
+    && Number.isSafeInteger(maxAgeMs)
+    && (maxAgeMs as number) >= 0
+  )
 }

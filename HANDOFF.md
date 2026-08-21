@@ -1,164 +1,163 @@
-# Handoff — M6.2 COMPLETE (explicit publication); M6.3 next
+# Handoff — M6.3 COMPLETE (search and freshness); M6.4 next
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS on
-`codex/foundation`.** Its first two tasks — **M6.1 (shared entity schema)** and
-**M6.2 (explicit publication)** — are **done**. Milestones 0–5 remain complete (the
-M5 gate is MET). **M6.2 is NOT a milestone gate**, so AGENTS.md rule 13 does **not**
-apply — continue in this session/branch on **M6.3 (search and freshness)**. The
-paste-ready M6.3 prompt is at the bottom of this file.
+`codex/foundation`.** Its first three tasks — **M6.1 (shared entity schema)**,
+**M6.2 (explicit publication)**, and **M6.3 (search and freshness)** — are **done**.
+Milestones 0–5 remain complete (the M5 gate is MET). **M6.3 is NOT a milestone
+gate**, so AGENTS.md rule 13 does **not** apply — continue in this session/branch on
+**M6.4 (coordinator tools)**. The paste-ready M6.4 prompt is at the bottom of this
+file.
 
-## What M6.2 built
+## What M6.3 built
 
-**Key decision — a new package `@paios/knowledge-publication` (rule 9 justified).**
-The source-node publisher holds the *local* documentation inventory (content digest
-source, exact byte size, local path map) and the *explicit publish policy*, and
-emits only the redacted shared shell. `@paios/shared-entities` (M6.1) is the pure
-shared-plane schema and deliberately models **no** local field — its
-structural-redaction guarantee depends on carrying no content/size/path. Folding a
-local inventory into it would break that guarantee (the M5.2 reasoning), so
-publication is its own package that imports shared-entities and validates its
-output through `projectSharedEntity`.
+**Key decision — no new package; a search module in `@paios/shared-entities`
+(rule 9).** Search is the **read-side of the same catalog datum** M6.1 defines: it
+reads `SharedEntityCatalog` and reuses `freshnessOf`, the M6.1 record, and the
+reserved `classification`/`lifecycle`. No new local datum/boundary emerges, so —
+following the M4.5/M4.7 sibling-read-model precedent — it lands as `src/search.ts`,
+not a new package. `packages/README.md` is unchanged.
 
-**Key decision — the redaction split keeps content, size, and path local (rules 4,
-5, 8).** A `LocalDocument` carries shared fields (documentId, collectionId, title,
-node/workspace refs, opaque `contentDigest`) and **local-only** `byteSize`/
-`localPathId` that never cross. Publication emits a `document` shell + a **coarse
-`sizeClass`** bucket derived from `byteSize` — the M5.1/M1.3 split, local half
-explicit. The package never sees content and imports no crypto/filesystem (the
-digest is the node's to compute, like path resolution in M5.2).
+**Key decision — authorization is a caller scope applied before retrieval,
+fail-closed (rule 5).** The request carries a `CallerScope` — the `classification`s
+the caller is cleared to see. A record is a candidate only if its `classification`
+is in the scope; an **empty scope returns nothing** (default deny). Today
+`classification` is only `'shared'`, so the *mechanism* (caller-scoped,
+filter-before-return, default-deny) is what M6.3 selects; **M6.5 widens** the scope
+(richer classifications, per-destination scope, an audit trail). Authorization is
+kept distinct from query narrowing (`kind`/`collectionId`/`text` are *what to
+find*; the scope is *what you may see*).
 
-**Key decision — publication is explicit, opt-in, fail-closed (rule 5).** The input
-is an explicit `PublicationSelection` allow-list; an unselected document is never
-published (default unpublished), an empty selection publishes nothing, and
-`unknown-document` / `collection-mismatch` / `invalid-selection` (duplicate/bad-ref/
-non-`shared` classification) fail closed. Every emitted shell is round-tripped
-through M6.1's `projectSharedEntity` — the single guard against an invalid or
-leak-shaped record.
-
-**Key decision — pure and rebuildable (rules 3, 8).** `publishCollection(inventory,
-selection)` is a pure function: identical inputs ⇒ byte-identical snapshots + a
-node-owned `PublicationManifest` (the ordered documentIds published for a
-collection at a revision, with provenance), order-independent over the inventory.
-The node re-derives the exact publication from its kept inventory + selection after
-any loss. `classification: 'shared'` only (M6.5 widens); emits `published` records
-only (M6.6 adds the `withdrawn` tombstone).
+**Key decision — full-text without an index; freshness on every hit (rules 9, 8).**
+`text` splits into bounded terms; a record matches if **every** term appears (AND,
+case-insensitive substring) in its `title` (document) or `label` (other kinds) — a
+deterministic containment test, no index/vector/ranking engine. Results order by
+`entityId` (deterministic, order-independent). Each `SearchHit` carries the M6.1
+record (with provenance + source revision) plus a `freshness` verdict; a **stale**
+record is **returned and labelled stale**, never silently current. A `withdrawn`
+tombstone is **never** a hit. The freshness window validates up front (a shared
+`isFreshnessWindow`), so a malformed `now`/`maxAgeMs` fails closed even on an empty
+match. Bounded + fail-closed (`invalid-query`), with `truncated` reported (no
+silent cap). A hit is the redacted shell + a freshness enum only — no content,
+token, or grant.
 
 ## Artifacts changed
 
-- **New package (rule 9 justified):** `packages/knowledge-publication/` —
-  `src/document.ts` (limits/thresholds/validators; the `LocalDocument` schema with
-  local-only `byteSize`/`localPathId`; `sizeClassOf`; `KnowledgePublicationError`),
-  `src/publication.ts` (`PublicationSelection`; `publishCollection` → validated
-  `DocumentSnapshot[]` + `PublicationManifest`), `src/index.ts`, `package.json`
-  (depends on `@paios/shared-entities`), `tsconfig.json`.
-- **Additions:** `tests/knowledge-publication.test.ts` — a 9-test offline suite.
-- **Edits:** none to existing source/packages.
-- **Docs:** `reference/findings/M6.2-explicit-publication.md`;
-  `plans/m6.2-explicit-publication.md`; `plans/README.md`; `ROADMAP.md` (M6.2 →
-  done); `packages/README.md` (new package); this handoff.
-- **Lockfile:** the only change is the new workspace importer
-  (`@paios/shared-entities`, zod/@types/node/typescript — no new external
-  dependency).
+- **`@paios/shared-entities` (existing package, no new package):**
+  - `src/search.ts` (new) — `SEARCH_LIMITS`, `CallerScope`/`SearchRequest`/
+    `SearchHit`/`SearchResult`, `searchSharedEntities`.
+  - `src/entity.ts` — extracted `isFreshnessWindow(now, maxAgeMs)`, reused by
+    `freshnessOf` and search.
+  - `src/index.ts` — search + `isFreshnessWindow` exports.
+- **Additions:** `tests/shared-entities-search.test.ts` — a 10-test offline suite.
+- **Docs:** `reference/findings/M6.3-search-and-freshness.md`;
+  `plans/m6.3-search-and-freshness.md`; `plans/README.md`; `ROADMAP.md` (M6.3 →
+  done); this handoff. `packages/README.md` unchanged (no new package).
+- **Lockfile:** unchanged (no new package/dependency).
 
 ## Repository state to preserve
 
 Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3);
 the unpushed commits above it are M3.4–M3.6, M4.1–M4.8, M5.1–M5.6, their handoff
-notes, and M6.1 (`2e01e34`), plus the new M6.2 commit.
+notes, M6.1 (`2e01e34`), and M6.2 (`3278510`), plus the new M6.3 commit.
 
 ## Validation
 
-- `pnpm test`: **35 files / 422 tests pass** (M6.1 baseline 34 / 413; +1 file /
-  +9 tests, all in `knowledge-publication`).
+- `pnpm test`: **36 files / 432 tests pass** (M6.2 baseline 35 / 422; +1 file /
+  +10 tests, all in `shared-entities-search`).
 - `pnpm typecheck` / `pnpm build`: pass for the root and all private packages.
-- `git diff --check`: clean. Active-change scan: no credential, private key, host
-  path, runtime state, socket, timer, `createHash`, `node:fs`, or `node:crypto` in
-  source or test.
+- `git diff --check`: clean; no lockfile change. Active-change scan: no credential,
+  private key, host path, runtime state, socket, timer, `createHash`, `node:fs`, or
+  `node:crypto`; the only secret literal is the synthetic sentinel the no-leak
+  assertion proves absent.
 
-## Next task (paste-ready prompt for M6.3 — continue on `codex/foundation`)
+## Next task (paste-ready prompt for M6.4 — continue on `codex/foundation`)
 
 ```
 Continue the paios roadmap on branch codex/foundation. MILESTONE 6 (shared
-knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared entity schema)
-and M6.2 (explicit publication) are COMPLETE (@paios/shared-entities: the schema +
-rebuildable SharedEntityCatalog; @paios/knowledge-publication: publishCollection
-turning an explicit selection into provenance-stamped `document` records; 35 files
-/ 422 tests). Milestones 0–5 are complete. Begin M6.3 — Search and freshness
-("Metadata/full-text query with authorization and source revision").
+knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared entity schema),
+M6.2 (explicit publication), and M6.3 (search and freshness) are COMPLETE
+(@paios/shared-entities: schema + SharedEntityCatalog + searchSharedEntities;
+@paios/knowledge-publication: publishCollection; 36 files / 432 tests). Milestones
+0–5 are complete. Begin M6.4 — Coordinator tools ("Discover source, delegate
+bounded request, collect result").
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. M6.3 is the READ/query side of the shared plane, so rule
-   5 (security stays on — "Search results are filtered by caller identity before
-   retrieval"; "A shared summary does not grant access to its underlying source"),
-   rule 9 (keep it small — metadata + ordinary full-text query only; NO embedding/
-   vector store, ranking model, or ingestion pipeline — knowledge.md MVP restraint),
-   rule 8 (one source of truth — query results carry provenance + source revision +
-   freshness; stale is shown as stale, never silently current), rule 4 (local
-   authority stays local — search returns the shared shell + a pointer, never
-   content or a grant to the source), rule 10 (evidence completes work), and rule 1
-   (no dsh fork/patch/vendor) all govern.
-2. HANDOFF.md — current state; M6.1+M6.2 complete, M6.3 next.
-3. ROADMAP.md — the Milestone 6 rows (M6.3 … through M6.7) and the M6 Gate. Read
-   M6.4 (coordinator tools discover a source), M6.5 (destination authorization
-   widens `classification` + filters retrieval by caller), and M6.6 (revocation via
-   the `withdrawn` tombstone) so M6.3's query leaves room: results must carry the
-   provenance/source-revision M6.4 delegates on, honor the `classification` M6.5
-   will filter by, and drop `withdrawn` tombstones.
-4. docs/architecture/knowledge.md ("shared discovery/search" in the query flow;
-   "Search results are filtered by caller identity before retrieval"; "Stale
-   context is shown as stale rather than silently treated as current"; the MVP
-   restraint: "metadata and full-text retrieval" BEFORE semantic indexing) and
-   docs/architecture/overview.md (Shared knowledge plane; Protocol separation item
-   4 "Knowledge access: search, retrieval, provenance, and source refresh").
-   docs/mvp.md step 7 (consult a small shared homelab knowledge collection) is the
-   flow M6.3 advances.
-5. The seams M6.3 builds on: the M6.1 @paios/shared-entities SharedEntityCatalog +
-   freshnessOf + provenance + the reserved `classification`/`lifecycle`; the M6.2
-   @paios/knowledge-publication `document` records it queries; the M3.1 bounded,
-   fail-closed query style (reachabilityOf-like classifiers; bounded result sets);
-   and the M6.1 redaction stance (opaque ids, digests, no content). Decide M6.3 as a
-   PURE, DETERMINISTIC, OFFLINE contract — a bounded metadata + full-text query over
-   the shared catalog that (a) filters by a caller-scope/classification predicate
-   (authorization), (b) carries provenance + source revision + freshness on every
-   hit, (c) drops `withdrawn` tombstones, and (d) returns only the shared shell +
-   a pointer, never content or a grant — WITHOUT a real dsh runtime, database,
-   network, socket, timer, embedding model, vector store, or ranking ML. Confirm
-   whether M6.3 lands in @paios/shared-entities (query is the read-side of the same
-   catalog datum — likely a new module there) or a new sibling package (only if a
-   genuinely new boundary emerges); record the rationale before deciding.
+1. AGENTS.md — hard rules. M6.4 is the first CROSS-NODE COORDINATION step, so rule 4
+   (local authority stays local — the coordinator records references, never
+   centralizes execution; "Cross-node task record: Coordinator; Central copy:
+   Node-local execution references"), rule 5 (security stays on — a delegation is
+   BOUNDED and read-only; the DESTINATION node independently authorizes, which is
+   M6.5 — M6.4 forms the request and collects a provenance-stamped result but grants
+   nothing and executes nothing), rule 9 (keep it small — ONE bounded delegation, no
+   general agent hierarchy, scheduler, or event bus), rule 3 (node autonomy — the
+   coordinator is optional; nodes execute), rule 8 (one source of truth — the result
+   carries source node/session provenance), rule 10 (evidence), and rule 1 (no dsh
+   fork/patch/vendor) all govern.
+2. HANDOFF.md — current state; M6.1–M6.3 complete, M6.4 next.
+3. ROADMAP.md — the Milestone 6 rows (M6.4 … through M6.7) and the M6 Gate. Read
+   M6.5 (destination authorization — the remote node independently approves scope +
+   records an audit trail; M6.4 must NOT do the destination's authorization) and
+   M6.7 (MVP integration). docs/mvp.md steps 7–8 (delegate one bounded read-only
+   question to node B's local agent; display the remote result with node/session
+   provenance and effective policy) are the flow M6.4 builds.
+4. docs/architecture/overview.md (Protocol separation item 3 "Agent delegation: one
+   agent asking another agent to perform bounded work" — "ACP or dsh subagent
+   providers MAY satisfy agent delegation … not assumed … until an explicit spike
+   proves the contract"; the source-of-truth row "Cross-node task record:
+   Coordinator; Node-local execution references") and docs/architecture/knowledge.md
+   (the query flow: "delegate to local node → result/summary + provenance").
+5. The seams M6.4 builds on: M6.3 searchSharedEntities (discover a source — the
+   SearchHit's sourceNodeId pointer + provenance), M3.5 @paios/routing resolveRoute
+   (resolve a source/session intent to its owning node — NO remote execution
+   authority), M2.6 @paios/capability (the bounded, read-only privilege tier a
+   delegation may carry, and the destination-authorization boundary M6.5 completes),
+   and M2.5 idempotent-command discipline. Decide M6.4 as a PURE, DETERMINISTIC,
+   OFFLINE contract — a coordinator that (a) discovers a source from a search hit,
+   (b) forms ONE bounded, read-only, capability-scoped delegation request bound to
+   that source (opaque ids, no host detail, no grant), and (c) collects and validates
+   a provenance-stamped result (source node/session + revision), recording a
+   cross-node task reference — WITHOUT real remote execution, a dsh runtime, network,
+   socket, timer, agent hierarchy, or scheduler. The destination's independent
+   approval + audit trail is M6.5, NOT M6.4. Confirm whether M6.4 is a new package
+   (e.g. @paios/coordinator or @paios/knowledge-delegation — likely, a genuinely new
+   cross-node coordination datum) or a module on an existing seam; record the
+   rationale before adding it.
 
-FIRST ACTION: create plans/m6.3-search-and-freshness.md following plans/README.md's
-template and the M6.1/M6.2 plan style. Decide: the bounded query shape (kind/
-collection/text terms + a caller-scope predicate); how full-text matches a bounded
-`title` (and any other bounded metadata) WITHOUT an index engine (a deterministic
-substring/term match over the in-memory catalog is fine — rule 9); how each hit
-carries provenance + source revision + a freshness verdict (reusing freshnessOf);
-how authorization filters results by caller identity/classification before they are
-returned (rule 5); that a `withdrawn` tombstone is never a hit; the redaction stance
-(shell + pointer only, no content/grant); and the offline acceptance (query
-matches, caller-filtering, freshness/staleness on hits, tombstone exclusion,
-bounded/fail-closed, deterministic/order-independent, and no leak/no grant).
+FIRST ACTION: create plans/m6.4-coordinator-tools.md following plans/README.md's
+template and the M6.1/M6.2/M6.3 plan style. Decide: the bounded delegation REQUEST
+shape (source node/session ref from a search hit, a read-only capability tier, a
+bounded question payload, an idempotency/request id — no grant, no host detail); how
+the coordinator discovers the source (reuse M6.3 search + M3.5 routing, no invented
+mapping); the RESULT shape it collects (a bounded summary/answer + source node/
+session provenance + source revision + effective policy, redaction-safe); the
+cross-node task RECORD it keeps (node-local execution references, rebuildable, rule
+4/8); the non-authority boundary (forms + collects, never executes/grants — the
+destination authorizes in M6.5); and the offline acceptance (discover → form bounded
+request → collect provenance-stamped result → record the task; fail-closed on an
+unroutable/unauthorized/over-broad request; deterministic/rebuildable; no leak/no
+grant).
 
-NON-GOALS (do not implement): M6.4–M6.7 (coordinator tools, destination
-authorization, revocation, MVP integration); any embedding/vector store, semantic
-or ML ranking, or automatic ingestion pipeline; a real full-text index engine,
-database, network, socket, or timer; retrieving or relaying document content;
-granting access to a source; centralizing node credentials/logs/repositories; stock
-dsh HTTP exposure; forking/patching/vendoring dsh; a toolchain bump.
+NON-GOALS (do not implement): M6.5–M6.7 (destination authorization + audit trail,
+revocation, MVP integration); the destination node's independent approval (that is
+M6.5); any real remote execution, cross-node agent loop, subagent provider wiring, a
+general agent hierarchy, scheduler, or event bus; a real dsh runtime, network,
+socket, or timer; retrieving or relaying document/source content; granting access or
+widening a capability; centralizing node credentials/logs/repositories/execution;
+stock dsh HTTP exposure; forking/patching/vendoring dsh; a toolchain bump.
 
-EVIDENCE & CLOSE-OUT (AGENTS.md rules 5, 8, 10, 11): write
-reference/findings/M6.3-search-and-freshness.md; update ROADMAP.md (M6.3 → done),
+EVIDENCE & CLOSE-OUT (AGENTS.md rules 4, 5, 8, 10, 11): write
+reference/findings/M6.4-coordinator-tools.md; update ROADMAP.md (M6.4 → done),
 plans/README.md, packages/README.md (if a package lands), and HANDOFF.md; run pnpm
-typecheck, pnpm build, pnpm test (baseline 35 files / 422 tests), link checks, git
+typecheck, pnpm build, pnpm test (baseline 36 files / 432 tests), link checks, git
 diff --check, and the active-change credential/private-key/runtime/path scan. Commit
-with a conventional prefix (knowledge:/docs: as fits). NOTE: M6.3 is NOT a milestone
-gate, so rule 13 does not apply — continue through Milestone 6. DO NOT rewrite
-existing history; origin/codex/foundation is at 80c1c6e and the M3.4–M6.2 commits
-are the only unpushed commits above it.
+with a conventional prefix (knowledge:/control:/docs: as fits). NOTE: M6.4 is NOT a
+milestone gate, so rule 13 does not apply — continue through Milestone 6. DO NOT
+rewrite existing history; origin/codex/foundation is at 80c1c6e and the M3.4–M6.3
+commits are the only unpushed commits above it.
 
-Work only on M6.3 this session.
+Work only on M6.4 this session.
 ```

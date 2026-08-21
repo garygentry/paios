@@ -6,13 +6,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
-entity schema) and M6.2 (explicit publication) are done.** The next task is **M6.3 (search
-and freshness)** — metadata/full-text query over the published `document` records with
-authorization and source revision. M6.2 is not the M6 gate, so continue in this
-session/branch (rule 13 does not apply).
+entity schema), M6.2 (explicit publication), and M6.3 (search and freshness) are done.** The
+next task is **M6.4 (coordinator tools)** — discover a source, delegate one bounded request,
+collect the result. M6.3 is not the M6 gate, so continue in this session/branch (rule 13
+does not apply).
 
 ## Completed plans
 
+- [`m6.3-search-and-freshness.md`](./m6.3-search-and-freshness.md) — the third Milestone 6
+  task: **search and freshness** — a bounded **metadata/full-text query** over the shared
+  catalog, **with authorization and source revision** — as a **pure, deterministic, offline
+  contract** in the M6.1/M3.1 discipline, delivered as a **new module** `src/search.ts` in
+  `@paios/shared-entities` (**no new package**, rule 9: search is the read-side of the same
+  catalog datum, the M4.5/M4.7 sibling-read-model precedent, not the M6.2 new-local-datum
+  precedent). **Key decision: authorization is a caller scope applied before retrieval,
+  fail-closed** — a `CallerScope` of cleared `classification`s filters candidates before they
+  are returned; an empty scope returns nothing (default deny); M6.5 widens the scope model
+  (rule 5, knowledge.md: "Search results are filtered by caller identity before retrieval").
+  **Key decision: full-text without an index** — every query term must appear (AND,
+  case-insensitive substring) in a record's `title`/`label`, a deterministic containment test
+  over the in-memory catalog, no index/vector/ranking engine (rule 9). Every `SearchHit`
+  carries **provenance + source revision + a `freshness` verdict** (rule 8); a stale record
+  is returned **and labelled stale**, never silently current; `withdrawn` tombstones are
+  never hits. Bounded + fail-closed (`invalid-query`), `truncated` reported (no silent cap),
+  a hit is the redacted M6.1 shell + a freshness enum only — no content, token, or grant
+  (rules 4, 5). Extracted a shared `isFreshnessWindow` so a malformed window fails closed even
+  on an empty match. Delivered a 10-test offline suite (36 files / 432 tests). No new package,
+  no dsh dependency, no protocol event, no toolchain bump. Rule 13 does **not** apply (M6.3 is
+  not the M6 gate)
 - [`m6.2-explicit-publication.md`](./m6.2-explicit-publication.md) — the second Milestone 6
   task: **explicit publication** — how one source node publishes **one selected
   documentation collection** into the shared plane — as a **pure, deterministic, offline

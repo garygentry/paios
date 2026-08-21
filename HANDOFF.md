@@ -68,7 +68,7 @@ Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.
 unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), the M4.8 handoff
 note (`219f20f`), M5.1 (`973c1df`), the M5.1 handoff note (`f8a6121`), M5.2 (`ec4163a`),
 the M5.2 handoff note (`c3a1bef`), M5.3 (`deb5f06`), the M5.3 handoff note (`31d7cb8`),
-and now M5.4.
+and M5.4 (`02c2a7f`).
 
 ## Validation
 

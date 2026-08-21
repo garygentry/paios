@@ -6,13 +6,35 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 7 (pilot hardening) is underway — M7.1 (service management), M7.2
-(observability), and M7.3 (resource governance) are DONE.** The next task is **M7.4
-(security review)** — threat tests in `docs/security.md`; secrets scan and recovery
-exercise. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
+(observability), M7.3 (resource governance), and M7.4 (security review) are DONE.** The next
+task is **M7.5 (upgrade drill)** — the next dsh pin upgrade through compatibility and
+vertical tests. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
 session/branch across M7.x.
 
 ## Completed plans
 
+- [`m7.4-security-review.md`](./m7.4-security-review.md) — the fourth Milestone 7 task
+  (pilot hardening): **security review** — threat tests in `docs/security.md`, a secrets
+  scan, and a recovery exercise — as an **evidence task** (the M5.5/M5.6/M6.7
+  composition-proof precedent, **no new package/surface**). **Key decision: prove the
+  shipped seams already defend the threats, don't add surface** — `tests/security-review.test.ts`
+  exercises each `docs/security.md` threat against **real seam instances** and asserts the
+  fail-closed outcome: coordinator over-reach (`tier-too-broad`/`scope-too-broad`/
+  `audience-mismatch`/`peer-unrecognized`, M6.4/M6.5); repeated consequential command
+  (identical `canonicalCommandDigest`, M2.5); wrong cert profile/audience + forged/expired
+  metadata (`wrong-profile`/`wrong-audience`/`untrusted-issuer`/`credential-expired`, M2.3);
+  replayed pairing/substituted fingerprint (`invalid-state`/`fingerprint-mismatch`/
+  `invalid-proof`, M2.2); lost-device monotonic revocation (`stale-revocation`, M2.2);
+  leak-into-projections (strict redaction rejects it; the local path/byte-size never cross,
+  M6.1/M6.2). **Key decision: the recovery exercise reuses the node-owned folds** — with the
+  control plane + in-memory managers discarded, the service registry, audit log, and budget
+  ledger rebuild byte-identically from node-owned records (M3.6/M5.6 generalized over
+  M7.1/M7.2/M7.3, rules 3, 8). The capability-layer equivalents (`grant-operation`,
+  `assertion-replay`, `approval-stale`) are cross-referenced to the seams' own suites. A
+  repeatable **secrets scan** over the tracked tree is recorded (clean — synthetic
+  redaction-rejection sentinels only). No defense gap found. Delivered a 14-test offline
+  suite (44 files / 525 tests). No new package, no dsh dependency, no protocol event, no
+  toolchain bump. Rule 13 does **not** apply (M7.4 is not the M7 gate)
 - [`m7.3-resource-governance.md`](./m7.3-resource-governance.md) — the third Milestone 7
   task (pilot hardening): **resource governance** — durable rate/token/tool/delegation
   budgets and backpressure — as a **pure, deterministic, offline, node-owned contract** in

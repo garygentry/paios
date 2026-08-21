@@ -74,9 +74,8 @@ command (rule 3; ADR-0003/0004), so a leaked/stale/forged notification grants no
 Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e`
 (M3.3); the unpushed commits above it are M3.4 (`a9657d9`), M3.5 (`0258020`),
 M3.6 (`be78fac`), M4.1 (`6ee8dcb`), M4.2 (`15a1a56`), M4.3 (`4d255ba`), M4.4
-(`64b38af`), M4.5 (`147cc85`), M4.6 (`cb917dc`), and this M4.7 commit (run
-`git log --oneline` for its hash). M4.7 adds two modules + one test file; no dsh
-dependency, no toolchain bump, no lockfile change.
+(`64b38af`), M4.5 (`147cc85`), M4.6 (`cb917dc`), and M4.7 (`19b4b88`). M4.7 adds two modules + one
+test file; no dsh dependency, no toolchain bump, no lockfile change.
 
 ## Validation
 

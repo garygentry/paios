@@ -1,104 +1,91 @@
-# Handoff — MVP-complete retrospective landed; **the M0–M7 MVP roadmap is COMPLETE**; next is an ADR-backed decision
+# Handoff — MVP complete; **Milestone 8 (real-deployment foundation) SCHEDULED (ADR-0006)**; next task is M8.1
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
-**The M0–M7 MVP roadmap on `codex/foundation` is COMPLETE** — every gate M0–M7 in
-`ROADMAP.md` is **MET**, and the `docs/mvp.md` success gate is demonstrated (M7.6 third
-node, M7.7 second UI workspace). This session was a **decision + scoping session** (rule
-13, applied at the M7 gate). The user chose the **retrospective/consolidation** direction
-(the lowest-risk, rule-10-native next step that turns the completed gates into the
-evidence the "Beyond the MVP" section requires before new work is scheduled).
+**The M0–M7 MVP roadmap on `codex/foundation` is COMPLETE** (all gates MET). The
+decision session following the M7 gate produced the MVP-complete retrospective
+([`docs/mvp-complete.md`](./docs/mvp-complete.md)) and then, on the user's decision,
+**accepted [`docs/decisions/0006-real-deployment-foundation.md`](./docs/decisions/0006-real-deployment-foundation.md)
+and scheduled Milestone 8 — Real-deployment foundation** in `ROADMAP.md`.
 
-**No package/module/protocol/ADR/dsh/toolchain change was made** — this is a docs-only
-evidence pass. Baseline unchanged: **47 files / 552 tests pass**; dsh `0.1.1-rc.2`; cordis
-`4.0.1`; 28 `@paios/*` packages; toolchain unmoved.
+Milestone 8 runs the offline-proven `@paios/*` contracts as **real processes on the
+loopback/authenticated boundary** — the running pilot the retrospective identified as
+the largest gap (every M0–M7 proof is deterministic and offline). M8 introduces **no**
+new architecture, package abstraction, or protocol surface (rule 9); loopback/private
+only (rule 6); no dsh fork or side-effect pin move (rules 1, 2); single-user; security
+on (rule 5).
+
+Baseline: **47 files / 552 tests pass**; dsh `0.1.1-rc.2`; cordis `4.0.1`; 28 `@paios/*`
+packages; toolchain unmoved.
 
 ## What this session did
 
-Produced **`docs/mvp-complete.md`** — the durable, citable MVP-complete retrospective, in
-three parts:
-
-1. **Status & baseline** — gates MET; the 10-step `docs/mvp.md` demonstration mapped to
-   the three integrated scenario suites (M5.5/M5.6, M6.7) plus the success-gate clauses
-   (M7.6/M7.7); verified test/pin/package counts.
-2. **Known gaps / evidence boundary** — the honest, load-bearing caveat: **every proof
-   is deterministic and offline**. Lists what was deliberately *not* exercised (real
-   transport/TLS/OIDC/socket/clock, a live dsh runtime, an LLM/model provider, a real
-   sqlite multi-process, a DOM/React/screen-reader renderer, a real homelab deployment)
-   and the documented benign install side effects (15 dsh leaf packages at `0.1.0-rc.6`).
-3. **Abstraction findings** — a defensible position for **every** "Beyond the MVP" track:
-   *additional UI workspaces* and *more nodes* are **proven-agnostic** (no new
-   abstraction); *semantic/graph knowledge*, *native mobile clients*, *offline/local
-   models*, *wider integrations* are **not-yet-justified** (rule 9); *richer IDE
-   features*, *multi-user separation*, *remote execution providers* are **ADR-gated**
-   (durable boundary). The conclusion: the largest gap is that the system is proven
-   **offline**, so the highest-leverage next step is a real loopback/authenticated
-   deployment scoped by its own ADR — not building any track prematurely.
+1. **Retrospective (docs-only):** `docs/mvp-complete.md` — status & baseline, the honest
+   offline-only evidence boundary, and per-track abstraction findings (additional UI
+   workspaces + more nodes **proven-agnostic**; semantic/graph knowledge, native mobile
+   clients, offline/local models, wider integrations **not-yet-justified** under rule 9;
+   richer IDE features, multi-user separation, remote execution providers **ADR-gated**).
+2. **Decision:** accepted **ADR-0006** and scheduled **Milestone 8** (M8.1–M8.4) with a
+   gate, per the user's choice. No implementation started — M8 begins next session.
 
 ## Artifacts changed
 
-- **New docs:** `docs/mvp-complete.md` (the retrospective); `plans/retrospective-mvp-complete.md`
-  (this pass's plan).
-- **Updated:** `ROADMAP.md` "Beyond the MVP" (now cites the retrospective as the decision
-  input); `plans/README.md`; this handoff.
-- **No `packages/` or `tests/` change.**
+- **New:** `docs/mvp-complete.md`; `docs/decisions/0006-real-deployment-foundation.md`
+  (accepted); `plans/retrospective-mvp-complete.md`.
+- **Updated:** `ROADMAP.md` (new Milestone 8 + reframed "Beyond the MVP"); `docs/decisions/README.md`
+  (ADR-0006 row); `plans/README.md`; this handoff.
+- **No `packages/` or `tests/` change** in this session.
 
 ## Repository state to preserve
 
-Do not rewrite completed history. This docs commit is **pushed**:
-`origin/codex/foundation` == `HEAD` == `06a7d96` (fully in sync, 0 ahead). The whole
-M3.4–M7.7 + retrospective history is now on the remote. (Note: an earlier handoff
-claimed origin was at `80c1c6e`; the real upstream had already advanced past that — the
-current, verified position is `06a7d96`.)
+Do not rewrite completed history. The retrospective commits are **pushed**;
+`origin/codex/foundation` and `HEAD` are in sync (the earlier "80c1c6e" note was stale —
+the real upstream had advanced). This session's ADR/roadmap commit is pushed on top.
 
 ## Validation
 
-- `pnpm test`: **47 files / 552 tests pass** (unchanged — docs-only).
+- `pnpm test`: **47 files / 552 tests pass** (unchanged — docs/decision only).
 - `git diff --check` clean; no credential/runtime/scratch added.
-- `git push`: clean fast-forward to `06a7d96`; origin and HEAD in sync.
 
-## Next task (paste-ready prompt for a FRESH session — an ADR-backed decision)
+## Next task (paste-ready prompt for a FRESH session — begin M8.1)
 
 ```
-The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE (all gates MET) and the
-MVP-complete retrospective has landed at docs/mvp-complete.md and is pushed. Baseline: 47 files /
-552 tests pass; dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. origin/codex/foundation == HEAD
-== 06a7d96 (in sync); the full M3.4–M7.7 + retrospective history is on the remote.
+The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE (all gates MET). The
+MVP-complete retrospective landed (docs/mvp-complete.md), ADR-0006 (real-deployment foundation)
+is ACCEPTED, and Milestone 8 is SCHEDULED in ROADMAP.md. Baseline: 47 files / 552 tests pass;
+dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. origin/codex/foundation and HEAD are in sync.
 
-This is a DECISION + SCOPING session. The retrospective is now the decision input the
-"Beyond the MVP" section required. Its load-bearing finding: additional UI workspaces and more
-nodes are PROVEN to need no new abstraction (M7.7/M7.6); semantic/graph knowledge, native mobile
-clients, offline/local models, and wider integrations are NOT-YET-JUSTIFIED (rule 9 — do not
-build without a measured need); richer IDE features, multi-user separation, and remote execution
-providers are ADR-GATED. Above all: the largest gap is that the ENTIRE system is proven OFFLINE,
-so the highest-leverage next step is a real (loopback, authenticated — rule 6) deployment of the
-offline-proven contracts, scoped by its OWN ADR.
+This session BEGINS M8.1 — Two-node loopback handshake (the first real-I/O slice). M8 runs the
+already-decided contracts (ADR-0003 gateway relay, ADR-0004 mTLS/OIDC, ADR-0005 dsh composition)
+as REAL processes on the loopback/authenticated boundary — it adds NO new architecture, package
+abstraction, or protocol surface (rule 9).
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. Governing rules for choosing next: rule 9 (keep the system small — no
-   event bus/scheduler/replicated log/vector platform/new agent hierarchy without a measured
-   milestone + ADR), rule 2 (pins are deliberate), rule 6 (no unauthenticated network exposure),
-   rule 10 (evidence completes work), rule 13 (fresh session after a gate — applied here).
+1. AGENTS.md — hard rules. Especially rule 6 (loopback/private only — no unauthenticated exposure,
+   no stock dsh HTTP surface), rule 1 (no dsh fork/patch/vendor), rule 2 (no side-effect pin move —
+   stays 0.1.1-rc.2), rule 5 (security on), rule 10 (evidence completes work).
 2. HANDOFF.md — current state.
-3. docs/mvp-complete.md — the retrospective (status, known gaps, abstraction findings).
-4. ROADMAP.md "Beyond the MVP" — the candidate tracks and their per-track findings.
+3. docs/decisions/0006-real-deployment-foundation.md — the governing decision and M8 boundaries.
+4. ROADMAP.md Milestone 8 — the M8.1–M8.4 tasks and the gate. docs/mvp-complete.md — the motivation.
+5. reference/findings/M2.2-*, M2.3-*, and M1.1-* — the enrollment/transport/seam contracts M8.1
+   now runs against real I/O; tests/security-review.test.ts (M7.4) for the fail-closed assertions
+   to mirror against a real handshake.
 
-FIRST ACTION: do NOT write code. Decide with the user which direction to open, and note that the
-retrospective RECOMMENDS the real-deployment direction because offline-only is the largest gap.
-Candidate directions:
-  - Real (non-offline) deployment hardening: an ADR scoping the first real thing to stand up
-    (e.g. two actual dsh node processes over the authenticated transport on loopback, rule 6),
-    then a single live enrollment smoke test. This is what a running pilot needs to reveal which
-    abstractions are genuinely required — the retrospective's recommended next step.
-  - Scope ONE ADR-gated track into an ADR + a new roadmap milestone (multi-user separation,
-    remote execution providers, or richer IDE features via a new protocol event) — only with a
-    concrete pilot-driven need.
+M8.1 ACCEPTANCE: two REAL node processes stand up the @paios/node-* seams over an actual dsh
+runtime and complete a mutually authenticated paios-node-protocol@1 handshake on LOOPBACK; a
+wrong-profile/forged/expired peer is refused against real I/O (mirroring M2.3/M7.4). The smoke
+harness generates/rotates its own THROWAWAY key material — never commit keys, $DSH_HOME, session
+logs, or runtime state. Record a reference/findings/M8.1-* finding (real handshake behavior,
+failure modes, any offline-vs-real-I/O divergence).
 
-Once chosen, write the ADR (docs/decisions/) and/or plan (plans/<id>-<slug>.md) BEFORE any
-non-trivial implementation, and update ROADMAP.md/HANDOFF.md. NON-GOALS without an explicit
-ADR-backed decision: a general event bus/scheduler/replicated log/vector platform (rule 9); a dsh
-pin move (rule 2); forking/patching/vendoring dsh (rule 1); stock dsh HTTP exposure (rule 6);
-building any NOT-YET-JUSTIFIED track (rule 9); rewriting completed history.
+FIRST ACTION: write plans/m8.1-two-node-loopback-handshake.md (objective, non-goals, dependencies/
+contracts, files expected to change, test/acceptance strategy, security/mobile implications,
+completion checklist) BEFORE non-trivial implementation. Then implement the smallest real handshake
+that satisfies the acceptance, and update ROADMAP.md (M8.1 → done) and HANDOFF.md.
+
+NON-GOALS this session: internet/public exposure or stock dsh HTTP (rule 6); a real model provider
+(that is M8.4 — M8.1/M8.2 stub the model); multi-user separation; any new rule-9 abstraction; a dsh
+pin move (rule 2); forking/patching dsh (rule 1); rewriting completed history.
 ```

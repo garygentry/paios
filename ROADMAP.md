@@ -153,6 +153,30 @@ and no architecture change required for a third node or second UI workspace.
 **Status: MET — Milestone 7 is fully complete (all of M7.1–M7.7 done). M7.6 proved
 the "third node" clause; M7.7 proved the "second UI workspace" clause.**
 
+## Milestone 8 — Real-deployment foundation
+
+**Outcome:** the offline-proven `@paios/*` contracts run as real processes on the
+loopback/authenticated boundary, and their real-I/O behavior is observed and
+recorded — the running pilot the "Beyond the MVP" decision requires. Governed by
+[`docs/decisions/0006-real-deployment-foundation.md`](./docs/decisions/0006-real-deployment-foundation.md)
+and motivated by [`docs/mvp-complete.md`](./docs/mvp-complete.md). Introduces **no**
+new architecture, package abstraction, or protocol surface (rule 9); loopback/private
+only, no unauthenticated exposure (rule 6); no dsh fork or side-effect pin move
+(rules 1, 2); single-user; security stays on (rule 5).
+
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M8.1 Two-node loopback handshake | pending | Two **real** node processes stand up the `@paios/node-*` seams over an actual dsh runtime and complete a mutually authenticated `paios-node-protocol@1` handshake on **loopback** (ADR-0004 mTLS; rule 6 — no stock dsh HTTP surface). A wrong-profile/forged/expired peer is refused against **real I/O**, mirroring the M2.3/M7.4 assertions. The smoke harness generates/rotates its own throwaway key material (never committed). Finding under `reference/findings/M8.1-*` |
+| M8.2 Live enrollment + bounded turn | pending | A second process enrolls a node, opens a session, drives **one bounded turn** (model call **stubbed** for this slice), and reads **durable replay + live tail** from the running node — the real-I/O analogue of the M5.5 step-1–6 flow. Real reconnect-from-sequence behavior is exercised and recorded. Finding under `reference/findings/M8.2-*` |
+| M8.3 Real restart recovery | pending | Node state survives a **real process restart**, rebuilt from node-owned data (the real-I/O analogue of M3.6/M5.6): the session resumes from its node-owned cursor with no gap/duplicate against real persistence. Any place a contract proven offline behaves differently against real I/O is recorded. Finding under `reference/findings/M8.3-*` |
+| M8.4 Real model provider | pending | Replace the M8.2 stub with **one real model provider** behind the pinned-adapter boundary (vision principle 10); a bounded turn runs end to end with real model cost/latency/failure observed and recorded. A provider adapter decision, if durable, gets its own ADR. Finding under `reference/findings/M8.4-*` |
+
+**Gate:** a live enrollment + bounded turn + durable replay/live-tail round-trip
+succeeds against two real, mutually authenticated node processes on loopback, and
+survives a real process restart, with real-I/O findings recorded that feed the next
+post-MVP decision. Failure may revise M8 adapters/config — never the ADR-0003/0004
+authority and protocol boundaries without a superseding ADR.
+
 ## Beyond the MVP
 
 Possible later tracks include richer IDE features, semantic/graph knowledge,
@@ -169,8 +193,9 @@ and **wider integrations** are not yet justified by evidence (rule 9 — do not
 build without a measured need); **richer IDE features**, **multi-user
 separation**, and **remote execution providers** are ADR-gated (each crosses a
 durable boundary — protocol event, authority model — needing an ADR + milestone
-when a concrete need appears). The retrospective's load-bearing conclusion: the
-largest gap is that the whole system is proven **offline**, so the
-highest-leverage next step is a real (loopback, authenticated — rule 6)
-deployment of the offline-proven contracts, scoped by its own ADR, rather than
-building any track prematurely.
+when a concrete need appears). The retrospective's load-bearing conclusion — the
+largest gap is that the whole system is proven **offline** — is now **acted on by
+Milestone 8** (ADR-0006): a real loopback/authenticated deployment of the
+offline-proven contracts. None of the feature tracks above is scheduled; each stays
+gated on what the M8 running pilot reveals about which abstractions are genuinely
+needed.

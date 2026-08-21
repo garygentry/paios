@@ -5,15 +5,14 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestones 0–7 are COMPLETE (the M7 gate is MET), and the MVP-complete retrospective has
-landed.** The decision + scoping session that follows the M7 gate chose the
-**retrospective/consolidation** direction: [`retrospective-mvp-complete.md`](./retrospective-mvp-complete.md)
-produced [`../docs/mvp-complete.md`](../docs/mvp-complete.md) — the status note, evidence
-boundary (every proof is offline), and per-track abstraction findings that the "Beyond the MVP"
-section requires before new work is scheduled. The next work is **an ADR-backed decision** —
-the retrospective recommends a real (loopback, authenticated — rule 6) deployment of the
-offline-proven contracts as the highest-leverage direction. Start it in a **fresh session**; see
-the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
+**Milestones 0–7 are COMPLETE; the MVP-complete retrospective landed; and Milestone 8
+(real-deployment foundation) is now SCHEDULED and accepted (ADR-0006).** The next task is
+**M8.1 — Two-node loopback handshake:** two real dsh node processes complete a mutually
+authenticated `paios-node-protocol@1` handshake on loopback (rule 6), with a forged/wrong-profile
+peer refused against real I/O. Before implementation, write `plans/m8.1-two-node-loopback-handshake.md`
+per the execution conventions. Start it in a **fresh session**; see the paste-ready prompt in
+[`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new architecture — it runs the offline-proven
+contracts for real (loopback/authenticated only, single-user, security on).
 
 ## Completed plans
 

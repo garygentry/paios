@@ -5,15 +5,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
-plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy), M5.4 (structured
-activity), and M5.5 (mobile-to-desktop scenario) are done.** The next and **last** M5 task
-is **M5.6 (failure recovery)** — node/UI/process interruption producing explicit,
-recoverable outcomes; it is the Milestone 5 gate (rule 13 applies on its completion). Start
-M5.6 in a fresh session using the paste-ready prompt in `HANDOFF.md`.
+**Milestone 5 (remote coding vertical slice) is COMPLETE — all of M5.1–M5.6 are done and
+the Milestone 5 gate is MET.** The next task is **M6.1 (shared entity schema)**, the first
+task of Milestone 6 (shared knowledge and bounded coordination). Start M6.1 in a fresh
+session using the paste-ready prompt in `HANDOFF.md` (rule 13).
 
 ## Completed plans
 
+- [`m5.6-failure-recovery.md`](./m5.6-failure-recovery.md) — the sixth and **last** Milestone
+  5 task (**the Milestone 5 gate**): node/UI/process interruption producing **explicit,
+  recoverable outcomes**, as **one deterministic, offline, integrated scenario test**
+  (`tests/failure-recovery.test.ts`) in the M3.6/M5.5 style hardening the same six-step flow
+  — **no new package** (rule 9), event, ADR, dsh dependency, or toolchain bump. **Key
+  decision: the node's own durable artifacts are the recovery source of truth** — a crash
+  discards only in-memory control-plane/manager state, so recovery is a pure fold of the
+  node-owned records/events (`WorktreeManager.fromRecords`, `projectActivitySummary`),
+  byte-identical to pre-crash (rules 3, 8). **Key decision: command idempotency expressed
+  purely** — the sqlite-backed `SessionCommandService` is not instantiated; the M2.5
+  property is asserted via the pure `canonicalCommandDigest` (identical for a retry, distinct
+  for a conflicting reuse) and typed closed/receipt values built through the public
+  `parseSessionCommandValue` schema. Four faults each resolve to a typed, bounded outcome:
+  (1) node crash/restart mid-turn rebuilds worktree registry + session projection
+  byte-identically (same `active`/`generation`/cursor, identical panels); (2) UI/control-plane
+  loss lets node A advance while a reconnecting device replays with no gap/duplicate
+  (M2.4/M3.3); (3) command interruption/retry is idempotent (same digest ⇒ no duplicate
+  message; conflicting reuse ⇒ explicit `conflict`; interrupt ⇒ explicit `interrupted`/
+  `cancelled`); (4) worktree teardown failure ⇒ explicit terminal `failed` (bounded reason,
+  no leaked git error), every tool denied `worktree-inactive` (rule 5), recovery a fresh
+  epoch (new `generation`) under the stable id, plus a crash-mid-`releasing` variant.
+  Holds no execution authority; the no-leak assertion proves nothing node-owned crosses any
+  projection, record, or outcome. Delivered a 12-test offline scenario (33 files / 398 tests)
+  — **completing Milestone 5**. Rule 13 **applies** (M5.6 is the M5 gate)
 - [`m5.5-mobile-to-desktop-scenario.md`](./m5.5-mobile-to-desktop-scenario.md) — the fifth
   Milestone 5 task: the first **six steps of `docs/mvp.md`** reproduced as **one
   deterministic, offline, integrated scenario test** (`tests/mobile-to-desktop-scenario.test.ts`)

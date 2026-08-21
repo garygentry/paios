@@ -1,162 +1,166 @@
-# Handoff — M5.5 COMPLETE (mobile-to-desktop scenario); M5.6 next (failure recovery, M5 gate)
+# Handoff — MILESTONE 5 COMPLETE (remote coding vertical slice); M6.1 next (new milestone)
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
-**Milestone 5 (remote coding vertical slice) is in progress on `codex/foundation`.**
-M5.1 (coding workspace plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy),
-M5.4 (structured activity), and M5.5 (mobile-to-desktop scenario) are **done**. Milestones
-0–4 remain complete (the M4 gate is met: the same active remote session is controllable on
-mobile and desktop, including reconnect and an approval, as a tested accessibility/mobile
-contract).
+**Milestone 5 (remote coding vertical slice) is COMPLETE on `codex/foundation`, and
+the Milestone 5 gate is MET.** M5.1 (coding workspace plugin), M5.2 (worktree
+lifecycle), M5.3 (coding tool policy), M5.4 (structured activity), M5.5 (mobile-to-
+desktop scenario), and M5.6 (failure recovery) are **done**. Milestones 0–4 remain
+complete. The M5 gate — "remote coding works as a coherent product flow, not a
+collection of manual dsh commands" — is demonstrated by two integrated offline
+scenarios: M5.5 (the clean six-step flow) and M5.6 (the same flow under faults).
 
-M5.5 delivered the **first six steps of `docs/mvp.md`** reproduced as **one deterministic,
-offline, integrated scenario test** — composing the shipped M2–M5.4 seams into one coherent
-product flow (the Milestone 5 gate intent) with **no new package** (rule 9), event, ADR, dsh
-dependency, or toolchain bump.
+**M5.6 completes a roadmap milestone GATE, so AGENTS.md rule 13 applies:** the
+recommendation is to **continue in a new session** on the next milestone, **M6.1
+(shared entity schema)**. The paste-ready M6.1 prompt is at the bottom of this file
+and is the source of truth if context is lost.
 
-**M5.5 does NOT complete the Milestone 5 gate, so AGENTS.md rule 13 does not apply.** The
-next and **last** M5 task is **M5.6 — Failure recovery**, which IS the M5 gate (rule 13
-applies on its completion). The paste-ready M5.6 prompt is at the bottom of this file;
-continuing in the same or a new session is fine.
+## What M5.6 built
 
-## What M5.5 built
+**Key decision — a composition proof under faults, not a new contract (rule 9).**
+M5.6 hardens the same six-step flow M5.5 proved: where M5.5's disconnect was a
+*clean* mid-turn handoff, M5.6's interruptions are *faults*. Like M3.6 and M5.5, it
+lands as one deterministic, offline `tests/` file (`tests/failure-recovery.test.ts`)
+wiring **real instances** of every seam. No source package changed.
 
-**Key decision — a composition proof, not a new contract (rule 9).** M5.5 is a
-*demonstration that the built seams compose*, so — like M3.6 (control-plane loss) and M4.4
-(device handoff) — it lands as one deterministic, offline `tests/` file wiring **real
-instances** of every seam over a small node fixture. No source package changed.
+**Key decision — the node's own durable artifacts are the recovery source of
+truth (rules 3, 8).** A crash discards only in-memory control-plane/manager state;
+the node-owned `WorktreeRecord[]`, projected events, and session descriptor cursor
+survive. Recovery is a pure fold of those artifacts (`WorktreeManager.fromRecords`,
+`projectActivitySummary`), byte-identical to pre-crash.
 
-**Key decision — one node-owned source of truth advances across the disconnect (rules 3,
-8).** Following the M3.6 `bravoCodeAfterWork` precedent, node A's session is described once
-and advances from revision 1 (mid-turn) to revision 2 (result recorded): the event stream,
-the directory descriptor's `lastEventSeq`, and the coding snapshots' `sourceSeq` move
-together. Both devices are independent projection consumers folding the same order and
-converge byte-identically (M3.4/M4.4); the desktop rebuilds from node data, never the phone.
+**Key decision — command idempotency expressed purely.** The sqlite-backed
+`SessionCommandService` is not instantiated (it touches `node:sqlite`/`node:fs`);
+the M2.5 property is asserted via the pure `canonicalCommandDigest` (identical for a
+retry, distinct for a conflicting reuse) and typed closed/receipt values built
+through the public `parseSessionCommandValue` schema.
 
-**Key decision — the "workspace-scoped coding agent" is an active M5.2 worktree.** Step 3
-materializes the agent as a real `WorktreeManager.request` + `activate` for
-`(workspaceId, taskId)`; step 4's "no host-wide privilege" then follows from M5.3
-(`authorizeCodingTool` binds every tool to that active worktree and denies commit/push/PR
-`approval-required`).
+The four interruptions and their explicit recoverable outcomes:
 
-The six steps map onto the seams as:
-
-1. **Enroll both nodes over an authenticated transport** — M2.2 `identityStateAt` + M2.3
-   `validateNodePeer`/`TransportTrustState`; every endpoint is `paios-node-protocol@1`
-   (never stock dsh HTTP/loopback — rule 6); impersonation/expiry fail closed.
-2. **Discover a repo from mobile** — phone-viewport M4.2 `projectRepoSelection` lists node
-   A's reachable repo + coding session count (knowledge session excluded).
-3. **Open a durable session + scoped agent** — the session is owned by / routable to node A
-   and resumable from its node-owned descriptor with the control plane discarded (rule 3);
-   the agent is an active, isolated M5.2 worktree derived from `(workspace, task)`.
-4. **Inspect/modify/test, present diff, NO host-wide privilege** — a planned `session.prompt`
-   (dispatchable to node A's endpoints) + the M5.4 activity feed (read → edit → test) + the
-   M5.1 diff/test panels; M5.3 allows inspect/edit/test in the active worktree and denies
-   commit/push/PR `approval-required`; an unknown worktree denies `worktree-inactive`.
-5. **Disconnect mobile mid-turn; node A continues and records the result** — the phone drops
-   holding a stale cursor; node A's own events + snapshots advance with no device
-   involvement; the result is re-derivable directly from node A's events (rule 8).
-6. **Open on desktop; replay then live, no gap/duplicate** — a fresh desktop cold-replays to
-   the result, its activity summary byte-identical to a one-shot consumer; the phone's M4.4
-   handoff ticket `meetsHandoffFloor`; re-applying the range is discarded idempotently; both
-   devices' coding panels are equal (viewport-independent) with identical controllability.
+1. **Node crash/restart mid-turn** — the worktree registry and session projection
+   rebuild byte-identically from node-owned records/events; the worktree is still
+   `active` at the same `generation`, the same cursor, identical coding panels — no
+   lost or re-done work.
+2. **UI/control-plane loss during the turn** — node A advances its own order to the
+   recorded result with every UI object discarded; a reconnecting device cold-
+   replays with no gap/duplicate, byte-identical to a one-shot consumer.
+3. **Command interruption/retry** — a retry has an identical `canonicalCommandDigest`
+   (dedup ⇒ no duplicate message); a conflicting reuse of a spent `requestId` is an
+   explicit `conflict`; an interrupt yields an explicit typed `interrupted`/
+   `cancelled` closed value (never a silent hang); the folded order is unchanged.
+4. **Worktree teardown failure** — `release` → `fail('remove-failed')` = explicit
+   terminal `failed` with a bounded reason (no leaked git error); every coding tool
+   then denies `worktree-inactive` (rule 5 — approval never rescues it); recovery is
+   a fresh epoch (new `generation`) under the stable id that re-activates and re-
+   admits tools; a crash-mid-`releasing` variant recovers as `releasing`, denied
+   until finished.
 
 ## Artifacts changed
 
-- **Additions** (no new package, rule 9): `tests/mobile-to-desktop-scenario.test.ts` — the
-  14-test integrated, deterministic, offline six-step scenario (a `Device` harness like M4.4,
-  a node A fixture advancing across the disconnect like M3.6, a real `WorktreeManager`, and
-  real transport enrollment validation for step 1).
+- **Additions** (no new package, rule 9): `tests/failure-recovery.test.ts` — the
+  12-test integrated, deterministic, offline four-interruption scenario (a real
+  `WorktreeManager` driven into `failed`/`releasing` + fresh epoch, a crash rebuild
+  via `fromRecords`, pure command-digest idempotency, and typed closed/receipt
+  outcomes over a `Device` replay harness).
 - **Edits:** none to source/packages.
-- **Docs:** `reference/findings/M5.5-mobile-to-desktop-scenario.md`;
-  `plans/m5.5-mobile-to-desktop-scenario.md`; `plans/README.md`; `ROADMAP.md` (M5.5 → done);
-  this handoff. `packages/README.md` unchanged (no new package). No lockfile change.
+- **Docs:** `reference/findings/M5.6-failure-recovery.md`;
+  `plans/m5.6-failure-recovery.md`; `plans/README.md`; `ROADMAP.md` (M5.6 → done,
+  Milestone 5 gate MET); this handoff. `packages/README.md` unchanged (no new
+  package). No lockfile change.
 
 ## Repository state to preserve
 
-Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
-unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), the M4.8 handoff
-note (`219f20f`), M5.1 (`973c1df`), the M5.1 handoff note (`f8a6121`), M5.2 (`ec4163a`),
-the M5.2 handoff note (`c3a1bef`), M5.3 (`deb5f06`), the M5.3 handoff note (`31d7cb8`),
-M5.4 (`02c2a7f`), the M5.4 handoff note (`74a9a0c`), and M5.5 (`60a7e19`).
+Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3);
+the unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), the M4.8
+handoff note (`219f20f`), M5.1 (`973c1df`), the M5.1 handoff note (`f8a6121`), M5.2
+(`ec4163a`), the M5.2 handoff note (`c3a1bef`), M5.3 (`deb5f06`), the M5.3 handoff
+note (`31d7cb8`), M5.4 (`02c2a7f`), the M5.4 handoff note (`74a9a0c`), M5.5
+(`60a7e19`), the M5.5 handoff note (`8014209`), and M5.6 (this commit).
 
 ## Validation
 
-- `pnpm test`: **32 files / 386 tests pass** (M5.4 baseline 31 / 372; +1 file / +14 tests,
-  all in `mobile-to-desktop-scenario`).
-- `pnpm typecheck` / `pnpm build`: pass for the root and all private packages; root `tsc`
-  (which includes `tests/**/*.ts`) is clean.
-- `git diff --check`: clean; no source/package/lockfile change (rule 9 — no new package).
-  Active-change scan: no credential, private key, portable path, runtime state, socket, or
-  timer; the only `sha256:`/secret-shaped literals are synthetic sentinels the no-leak
-  assertions prove **absent** from every projection and ticket.
+- `pnpm test`: **33 files / 398 tests pass** (M5.5 baseline 32 / 386; +1 file / +12
+  tests, all in `failure-recovery`).
+- `pnpm typecheck` / `pnpm build`: pass for the root and all private packages; root
+  `tsc` (which includes `tests/**/*.ts`) is clean.
+- `git diff --check`: clean; no source/package/lockfile change (rule 9 — no new
+  package). Active-change scan: no credential, private key, portable path, runtime
+  state, socket, or timer; the only `sha256:`/secret/git-error-shaped literals are
+  synthetic sentinels the no-leak assertions prove **absent** from every projection,
+  record, and outcome.
 
-## Next task (paste-ready prompt for M5.6)
+## Next task (paste-ready prompt for M6.1 — start a NEW session)
 
 ```
-Continue the paios roadmap on branch codex/foundation. Milestone 5 (remote coding vertical
-slice) is in progress: M5.1 (coding workspace plugin), M5.2 (worktree lifecycle), M5.3
-(coding tool policy), M5.4 (structured activity), and M5.5 (mobile-to-desktop scenario) are
-DONE. The whole read/plan coding surface + the mobile-to-desktop scenario now exist as pure,
-offline contracts and one integrated scenario test. Do the NEXT and LAST M5 task: M5.6 —
-Failure recovery, which IS the Milestone 5 gate (AGENTS.md rule 13 applies on completion).
+Continue the paios roadmap on branch codex/foundation. MILESTONE 5 (remote coding
+vertical slice) is COMPLETE — M5.1–M5.6 are all done and the M5 gate is MET (two
+integrated offline scenarios: tests/mobile-to-desktop-scenario.test.ts for the clean
+six-step flow, tests/failure-recovery.test.ts for the same flow under faults).
+Milestones 0–4 are also complete. Begin MILESTONE 6 (shared knowledge and bounded
+coordination) with its FIRST task: M6.1 — Shared entity schema ("Nodes, workspaces,
+repos, services, projects, documents, provenance").
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. M5.6 is about explicit, recoverable outcomes under interruption,
-   so rule 3 (node autonomy — admitted work survives loss of UI/control plane), rule 5
-   (security stays on — recovery never weakens enforcement or leaks state), rule 8 (one
-   source of truth — recovered state rebuilds from node/knowledge data, no duplicated
-   commands/messages), rule 10 (evidence completes work), and rule 13 (start fresh after a
-   milestone GATE — M5.6 completes the M5 gate, so on completion recommend a new session and
-   print + persist a paste-ready prompt) all govern.
-2. HANDOFF.md — current state; M5.1–M5.5 done, M5.6 next and last.
-3. ROADMAP.md — the M5.6 row ("Node/UI/process interruption produces explicit, recoverable
-   outcomes") and the Milestone 5 Gate ("remote coding works as a coherent product flow, not
-   a collection of manual dsh commands"). Read the Milestone 6 rows so M5.6 leaves room for
-   them (shared knowledge, cross-node delegation — OUT OF SCOPE for M5.6).
-4. docs/mvp.md — M5.6 hardens the SAME six-step flow M5.5 proved; steps 7–10 stay Milestone
-   6 and are OUT OF SCOPE. Study docs/security.md's failure/interruption expectations if
-   present.
-5. The seams M5.6 hardens (reuse, do not rebuild): M2.4 durable replay/live tail
-   (@paios/session-stream) + M2.5 idempotent commands (@paios/session-commands) for
-   command/turn recovery; M3.3 @paios/connection-manager (reconnect/backoff/stale-state) +
-   M3.4 @paios/projection-store (rebuild) for control-plane/UI recovery; M3.6
-   tests/control-plane-loss.test.ts and M5.5 tests/mobile-to-desktop-scenario.test.ts as the
-   STYLE model (a single deterministic, offline scenario over a small node fixture); M5.2
-   WorktreeManager (failed-state cleanup + terminal re-request as a fresh epoch) and M5.3
-   for coding-specific interruption. Decide M5.6 as a DETERMINISTIC, OFFLINE contract/test
-   over the existing seams — a fixture whose node-owned order + snapshots + worktree/command
-   state drive interruption and recovery — WITHOUT a real dsh runtime, git, filesystem,
-   network, socket, timer, or toolchain bump. Prefer an integrated test (like M3.6/M5.5)
-   over any new package (rule 9); add a package/helper only if a genuinely new reusable
-   recovery contract emerges, with the rationale recorded.
+1. AGENTS.md — hard rules. M6.1 introduces the shared-knowledge data model, so rule
+   8 (one source of truth per datum — shared records are authoritative WITH source
+   provenance and rebuildable; local/sensitive host data stays local), rule 9 (keep
+   the system small — no general vector platform; a schema/contract only, no engine),
+   rule 4 (local authority stays local — the shared plane must not centralize node
+   credentials, canonical logs, or repositories), rule 5 (security stays on), rule 10
+   (evidence completes work), and rule 1 (no dsh fork/patch/vendor) all govern.
+2. HANDOFF.md — current state; M5 complete, M6.1 next.
+3. ROADMAP.md — the Milestone 6 rows (M6.1 Shared entity schema … through M6.7 MVP
+   integration) and the Milestone 6 Gate ("the complete MVP demonstration passes on
+   two nodes and two devices"). Read the whole M6 table so M6.1's schema leaves room
+   for M6.2 publication, M6.3 search/freshness, M6.4 coordinator tools, M6.5
+   destination authorization, and M6.6 revocation/deletion.
+4. docs/architecture/overview.md (the "Shared knowledge plane" section) and
+   docs/architecture/knowledge.md — the durable boundaries for shared knowledge,
+   provenance, and what stays local by default. docs/mvp.md steps 7–10 are the flow
+   M6 will ultimately complete (NOT M6.1 alone).
+5. The seams M6.1 builds on / mirrors (reuse the discipline, do not rebuild): the
+   M2.1 protocol schema style (@paios/protocol — versioned, bounded, redaction-aware,
+   fail-closed), the M3.1 node-registry projection style (a node-owned source
+   snapshot → a pure, rebuildable, order-independent projection keyed by source
+   revision), and the M5.2 worktree-lifecycle rule-9 justification style (a NEW
+   package is warranted only when a genuinely new datum/boundary emerges). Decide
+   M6.1 as a PURE, DETERMINISTIC, OFFLINE contract — the shared entity schema
+   (nodes, workspaces, repos, services, projects, documents) with PROVENANCE (source
+   node, source revision, observed-at) and strict redaction/bounds — WITHOUT a real
+   dsh runtime, database, network, socket, timer, embedding model, or toolchain bump.
+   A new package (e.g. @paios/knowledge-schema or @paios/shared-entities) is likely
+   the right home (rule 9 justified — a distinct shared-knowledge datum neither the
+   node registry nor the session directory models); confirm the boundary and record
+   the rationale before adding it.
 
-FIRST ACTION: create plans/m5.6-failure-recovery.md following plans/README.md's template and
-the M3.6/M5.5 plan style. Decide the recovery contract: which interruptions (node crash/
-restart mid-turn; UI/control-plane loss; process/command interruption; worktree teardown
-failure) produce which EXPLICIT recoverable outcomes, how each is detected and recovered
-without duplicated commands/messages (M2.4/M2.5 idempotency + M3.4 rebuild), how node
-autonomy is preserved (rule 3), where it lands (prefer an integrated tests/ file, no new
-package), and the offline acceptance (each interruption reproducible, mobile matrix via M4.8,
-no real dsh/git/fs/socket/timer).
+FIRST ACTION: create plans/m6.1-shared-entity-schema.md following plans/README.md's
+template and the M5.x plan style. Decide: the entity taxonomy and each entity's
+bounded fields; how provenance is carried (source node + source revision +
+observed-at) so every shared record is authoritative-with-provenance and rebuildable
+(rule 8); what stays LOCAL and never enters the shared plane (credentials, canonical
+logs, repositories, sensitive host data — rules 4, 8); the redaction stance (opaque
+ids, no secret/host detail); where it lands (a new @paios/* package if the boundary
+is genuinely new, with rationale); and the offline acceptance (schema parse/round-
+trip, a pure rebuildable projection, order-independence, fail-closed, and no leak).
 
-NON-GOALS (do not implement): steps 7–10 of docs/mvp.md (Milestone 6); a real dsh runtime,
-git, filesystem, or network; live command execution; a general event bus/scheduler/
-replicated log; any file content, hunk, output, secret, or credential in a projection; stock
-dsh HTTP exposure; forking/patching/vendoring dsh; a toolchain bump.
+NON-GOALS (do not implement): M6.2–M6.7 (publication, search/freshness, coordinator
+tools, destination authorization, revocation, MVP integration); any retrieval engine,
+full-text index, embedding/vector store, or ingestion pipeline; a real database,
+network, socket, or timer; cross-node delegation or remote execution; centralizing
+node credentials/logs/repositories; stock dsh HTTP exposure; forking/patching/
+vendoring dsh; a toolchain bump.
 
-EVIDENCE & CLOSE-OUT (AGENTS.md rules 3, 5, 8, 10, 11, 13): write
-reference/findings/M5.6-failure-recovery.md; update ROADMAP.md (M5.6 → done AND mark the
-Milestone 5 gate MET), plans/README.md, packages/README.md (only if a package/helper lands),
-and HANDOFF.md; run pnpm typecheck, pnpm build, pnpm test (baseline 32 files / 386 tests),
-link checks, git diff --check, and the active-change credential/private-key/runtime/path
-scan. Commit with a conventional prefix (control:/node:/docs: as fits). NOTE: M5.6 COMPLETES
-the Milestone 5 gate — so rule 13 DOES apply: on completion, recommend the user continue in a
-new session and print a self-contained, paste-ready prompt for the next milestone (M6.1),
-preserving that prompt in HANDOFF.md. DO NOT rewrite existing history; origin/codex/foundation
-is at 80c1c6e and the M3.4–M5.5 commits are the only unpushed commits above it.
+EVIDENCE & CLOSE-OUT (AGENTS.md rules 8, 5, 10, 11): write
+reference/findings/M6.1-shared-entity-schema.md; update ROADMAP.md (M6.1 → done),
+plans/README.md, packages/README.md (if a package lands), and HANDOFF.md; run pnpm
+typecheck, pnpm build, pnpm test (baseline 33 files / 398 tests), link checks, git
+diff --check, and the active-change credential/private-key/runtime/path scan. Commit
+with a conventional prefix (knowledge:/docs: as fits). NOTE: M6.1 is NOT a milestone
+gate, so rule 13 does not apply on its completion — continue through Milestone 6.
+DO NOT rewrite existing history; origin/codex/foundation is at 80c1c6e and the
+M3.4–M5.6 commits are the only unpushed commits above it.
 
-Work only on M5.6 this session.
+Work only on M6.1 this session.
 ```

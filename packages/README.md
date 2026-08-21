@@ -15,8 +15,14 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/transport`, `@paios/session-stream`, `@paios/session-commands`,
 `@paios/capability`, `@paios/protocol-test-kit`, `@paios/node-registry`,
 `@paios/session-directory`, `@paios/connection-manager`,
-`@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`, and
-`@paios/conversation`. The experimental `triggers`,
+`@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
+`@paios/conversation`, and `@paios/worktree-lifecycle`. The last is a new
+boundary (M5.2, rule 9 justified): a pure, node-owned contract for ephemeral
+per-task Git worktrees — stable path-independent identity, a create/collide/
+cleanup state machine, and a rebuildable registry — that neither the immutable
+`@paios/workspace-catalog` (configured repo roots) nor the dsh-runtime-coupled
+`@paios/session-lifecycle` (dsh `AgentHandle`s) models. The experimental
+`triggers`,
 `resident`, and `budget`
 packages are available from `experiment/dsh-rc6-poc-final` but are not product
 dependencies by default.

@@ -1,0 +1,25 @@
+{
+  "name": "@paios/worktree-lifecycle",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Worktree lifecycle — a pure, node-owned contract for isolated per-task Git worktrees with stable identity, collision rules, cleanup, and a rebuildable registry; no real git, filesystem, or path",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

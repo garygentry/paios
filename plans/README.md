@@ -6,14 +6,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
-plugin) is done.** The next task is **M5.2 (worktree lifecycle)** — isolated task
-worktrees with cleanup and collision rules. The M5.1 contracts leave room for it: the
-coding seams are optional and snapshot-shaped, so a later projection can supply them
-without changing the presentation view-model. Start M5.2 in a fresh session using the
+plugin) and M5.2 (worktree lifecycle) are done.** The next task is **M5.3 (coding tool
+policy)** — inspect/edit/test allowed; commit/push/PR separately gated. The M5.2
+`WorktreePlan` intents (create/remove) are the natural gate points, and the M5.1 coding
+seams remain optional and snapshot-shaped. Start M5.3 in a fresh session using the
 paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m5.2-worktree-lifecycle.md`](./m5.2-worktree-lifecycle.md) — the second Milestone 5
+  task: the worktree lifecycle — isolated per-task Git worktrees with collision rules and
+  cleanup — as a **pure, deterministic, offline, node-owned contract** in the M1.x/M4.x
+  discipline, delivered as a **new package** `@paios/worktree-lifecycle` (rule 9 justified:
+  an ephemeral per-task worktree is a datum/boundary neither the immutable
+  `@paios/workspace-catalog` nor the dsh-coupled `@paios/session-lifecycle` models). It is
+  **path-free** — `worktreeId`/`branchId`/`pathId` derive deterministically from
+  `(workspaceId, taskId)` via a length-prefixed FNV-1a hash (same task ⇒ same worktree,
+  idempotent recovery; distinct tasks ⇒ distinct worktrees, isolation), and the node maps
+  ids → real path/branch locally and never relays them (rules 4, 8). `src/registry.ts`
+  adds the node-owned `WorktreeRecord` + `foldWorktreeRegistry` → frozen
+  `WorktreeRegistry` (order-independent, transition-validating, fail-closed
+  `identity-mismatch`/`seq-gap`/`illegal-transition`/bounds). `src/manager.ts` adds
+  `WorktreeManager` — the authority driving `planned → active → releasing → removed`
+  (+ `failed`): `request` is idempotent by identity (active `reuse`, planned re-drive,
+  terminal fresh-epoch, `releasing-conflict` mid-teardown), `activate`/`release`/`remove`/
+  `fail` drive cleanup, `WorktreePlan` (create/remove/reuse) carries only opaque ids and
+  grants nothing, and `records`/`registry`/`fromRecords` make the state rebuildable after
+  loss (node autonomy, rule 3). Holds no execution authority; commit/push/PR (M5.3) and
+  structured output (M5.4) stay out of scope. Delivered a 25-test offline suite (29 files /
+  346 tests) proving identity, creation, idempotent recovery, collision/isolation, cleanup,
+  rebuildable/order-independent fold, fail-closed, and no-leak. No dsh dependency, no event,
+  no toolchain bump
 - [`m5.1-coding-workspace-plugin.md`](./m5.1-coding-workspace-plugin.md) — the first
   Milestone 5 task (remote coding vertical slice): the coding workspace surface —
   repo/session selection, conversation, files/context, diff, and test status — as **pure,

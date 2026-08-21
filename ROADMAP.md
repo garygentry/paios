@@ -67,7 +67,7 @@ session and capability directory.
 
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
-| M3.1 Node registry | pending | Enrollment records, endpoints, versions, health, and capabilities |
+| M3.1 Node registry | done | Enrollment records, endpoints, versions, health, and capabilities |
 | M3.2 Session directory | pending | Maps session IDs to authoritative nodes without copying full logs |
 | M3.3 Connection manager | pending | Reconnect/backoff, stale-state semantics, and bounded subscriptions |
 | M3.4 Projection store | pending | Rebuildable activity/session summaries with source revisions |

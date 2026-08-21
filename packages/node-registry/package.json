@@ -1,0 +1,27 @@
+{
+  "name": "@paios/node-registry",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rebuildable node registry — a projection of node-owned enrollment, endpoint, version, health, and capability data",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/identity": "workspace:*",
+    "@paios/protocol": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

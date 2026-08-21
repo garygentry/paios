@@ -5,12 +5,19 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M2 is complete. M3.1 is next (node registry — the first thin-control-plane
-task): a rebuildable directory of enrollment records, endpoints, versions,
-health, and capabilities, derived from node data and never an authority over it.
+M3.1 is complete. M3.2 is next (session directory): map session IDs to their
+authoritative nodes without copying full logs, as a rebuildable projection over
+the `@paios/node-registry` directory and node-owned session descriptors.
 
 ## Completed plans
 
+- [`m3.1-node-registry.md`](./m3.1-node-registry.md) — selected the node source
+  snapshot (reusing the M2.1 descriptor and M2.2 enrollment schemas), the pure
+  `projectRegistryRecord` projection with monotonic order-independent
+  ingest/rebuild, and bounded fail-closed capability/health queries; delivered
+  `@paios/node-registry` and a suite proving the directory rebuilds
+  byte-identically from node data after total loss and that a node stays
+  directly reachable with the registry discarded
 - [`m2.7-protocol-test-kit.md`](./m2.7-protocol-test-kit.md) — selected the
   transport-agnostic IUT adapter seam, the versioned deterministic vector
   format, and the schema/transport/replay/idempotency/capability behaviors the

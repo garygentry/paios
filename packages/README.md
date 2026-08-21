@@ -13,6 +13,6 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/session-lifecycle`, `@paios/dynamic-coding-preset`,
 `@paios/resident-lifecycle`, `@paios/protocol`, `@paios/identity`,
 `@paios/transport`, `@paios/session-stream`, `@paios/session-commands`,
-`@paios/capability`, and `@paios/protocol-test-kit`. The experimental
-`triggers`, `resident`, and `budget` packages are available from
+`@paios/capability`, `@paios/protocol-test-kit`, and `@paios/node-registry`. The
+experimental `triggers`, `resident`, and `budget` packages are available from
 `experiment/dsh-rc6-poc-final` but are not product dependencies by default.

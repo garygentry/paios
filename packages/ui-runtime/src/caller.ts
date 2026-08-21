@@ -12,7 +12,7 @@ export const UI_RUNTIME_LIMITS = Object.freeze({
  * Fail-closed failure codes. Location/authorization *results* are returned as
  * data (an outcome), never thrown; only malformed inputs throw.
  */
-export type UiRuntimeFailureCode = 'invalid-caller' | 'invalid-query'
+export type UiRuntimeFailureCode = 'invalid-caller' | 'invalid-query' | 'invalid-source'
 
 export class UiRuntimeError extends Error {
   override readonly name = 'UiRuntimeError'

@@ -3,6 +3,7 @@ import type { NodeRegistryRecord } from '@paios/node-registry'
 import type { ActivitySummary, NotificationsProjection, OpenApprovalsProjection } from '@paios/projection-store'
 import type { RoutingViews } from '@paios/routing'
 import type { SessionDirectoryEntry } from '@paios/session-directory'
+import type { CodingContextView, WorkspaceCatalogView } from './coding.js'
 
 /**
  * Structural read seams the UI runtime projects over. The M3 read-model classes
@@ -54,4 +55,15 @@ export interface UiRuntimeViews {
   readonly connections: ConnectionView
   readonly activity: ActivityView
   readonly routing: RoutingViews
+  /**
+   * The node-owned coding workspace catalog (M5.1). Optional: absent ⇒ no
+   * repository is advertised, so selection lists none — the runtime never
+   * invents a repo.
+   */
+  readonly workspaces?: WorkspaceCatalogView
+  /**
+   * A session's node-owned coding state — working set, diff, test status (M5.1).
+   * Optional: absent ⇒ the panels are not projected, never invented.
+   */
+  readonly coding?: CodingContextView
 }

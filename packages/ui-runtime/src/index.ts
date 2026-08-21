@@ -39,6 +39,30 @@ export {
 } from './command.js'
 export { UiRuntime, type SnapshotSource } from './runtime.js'
 export {
+  CODING_LIMITS,
+  CODING_VERSION,
+  projectDiffSummary,
+  projectRepoSelection,
+  projectSessionContext,
+  projectSessionDiff,
+  projectSessionTests,
+  projectTestStatus,
+  projectWorkspaceContext,
+  type CodingContextView,
+  type CodingSessionEntry,
+  type CodingWorkspaceEntry,
+  type DiffChange,
+  type DiffFileEntry,
+  type DiffSummary,
+  type RepoEntry,
+  type RepoSelection,
+  type TestRunStatus,
+  type TestStatus,
+  type WorkspaceCatalogView,
+  type WorkspaceContext,
+  type WorkspaceFileEntry,
+} from './coding.js'
+export {
   appManifest,
   cachePolicyFor,
   cachePolicyForResource,

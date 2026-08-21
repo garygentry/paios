@@ -5,14 +5,39 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 4 is fully complete (M4.1–M4.8 done).** The gate is met — the same active
-session is fully controllable on mobile and desktop, including reconnect and an approval,
-without desktop-only steps, and the accessibility/mobile matrix is a tested contract.
-Milestone 5 (remote coding vertical slice) is next; **M5.1 (coding workspace plugin)** is
-the first task — start it in a fresh session using the paste-ready prompt in `HANDOFF.md`.
+**Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
+plugin) is done.** The next task is **M5.2 (worktree lifecycle)** — isolated task
+worktrees with cleanup and collision rules. The M5.1 contracts leave room for it: the
+coding seams are optional and snapshot-shaped, so a later projection can supply them
+without changing the presentation view-model. Start M5.2 in a fresh session using the
+paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m5.1-coding-workspace-plugin.md`](./m5.1-coding-workspace-plugin.md) — the first
+  Milestone 5 task (remote coding vertical slice): the coding workspace surface —
+  repo/session selection, conversation, files/context, diff, and test status — as **pure,
+  offline view-models** with **no new package** (rule 9), no new protocol event, no dsh
+  dependency, no toolchain bump. Because M2.1 has no diff/file/test event, the working
+  set, diff, and test status are modeled as **node-owned source snapshots** projected into
+  bounded, redaction-safe view-models (the M3.2 `projectSessionEntry` pattern), tested
+  offline against fixtures. `@paios/ui-runtime` `src/coding.ts` adds
+  `projectWorkspaceContext`/`projectDiffSummary`/`projectTestStatus` → frozen
+  `WorkspaceContext`/`DiffSummary`/`TestStatus` (strict `zod`, fail-closed `invalid-source`,
+  single-source), the optional `workspaces?`/`coding?` seams on `UiRuntimeViews`, and
+  `projectRepoSelection` (repos with M3.1 `reachabilityOf` + coding sessions with M3.2
+  `routabilityOf`, order-independent). `@paios/conversation` `src/coding.ts` adds
+  `projectCodingWorkspace` composing the selection + the M4.3 `ConversationView` + the
+  three panels in the `details` region (phone `sheet` / desktop `panel`, conversation
+  primary), fail-closed and dropping a snapshot that names a different session/node. The
+  redaction stance is strict — paths as opaque `pathId`s (the node keeps the path map
+  local), diffs as change kinds + line counts (no hunk), tests as a status enum + outcome
+  counts (no output). Holds no execution authority: any dispatch flows through the embedded
+  `conversation.controls`; session creation, worktrees (M5.2), commit/push/PR (M5.3), and
+  structured output (M5.4) are out of scope. Delivered a 21-test offline suite (28 files /
+  321 tests) proving selection, the three projections' redaction/single-source/truncation/
+  fail-closed behavior, composition and responsive placement, the mobile matrix via the
+  M4.8 accessibility contract, and no leak
 - [`m4.8-accessibility-mobile-matrix.md`](./m4.8-accessibility-mobile-matrix.md) — the
   last M4 task (accessibility and mobile matrix; NFR-09), as a **pure projection of a
   projection** in `@paios/conversation` `src/accessibility.ts` (no new package, rule 9),

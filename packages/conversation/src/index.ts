@@ -58,6 +58,13 @@ export {
   type NotificationKind,
 } from './notification.js'
 export {
+  projectCodingWorkspace,
+  type CodingNotice,
+  type CodingPanelPlacement,
+  type CodingTarget,
+  type CodingWorkspaceView,
+} from './coding.js'
+export {
   MIN_TOUCH_TARGET_PX,
   projectAccessibilityView,
   type A11yAnnouncement,

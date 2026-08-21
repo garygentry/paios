@@ -104,7 +104,7 @@ on a remote node.
 
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
-| M5.1 Coding workspace plugin | pending | Repo/session selection, conversation, files/context, diff, test status |
+| M5.1 Coding workspace plugin | done | `@paios/ui-runtime` coding read contracts (`projectWorkspaceContext`/`projectDiffSummary`/`projectTestStatus` over node-owned snapshots — opaque `pathId`s, change/outcome counts, never content/hunk/output; optional `workspaces`/`coding` seams on `UiRuntimeViews`) + `projectRepoSelection` (repos with M3.1 reachability, coding sessions with M3.2 routability); `@paios/conversation` `projectCodingWorkspace` composing selection + the M4.3 `ConversationView` + the three panels in the `details` region (phone `sheet`/desktop `panel`, conversation primary). Projection-consumer, fail-closed, holds no execution authority; mobile matrix via the M4.8 accessibility contract. No new package (rule 9), event, or toolchain bump |
 | M5.2 Worktree lifecycle | pending | Isolated task worktrees with cleanup and collision rules |
 | M5.3 Coding tool policy | pending | Inspect/edit/test allowed; commit/push/PR separately gated |
 | M5.4 Structured activity | pending | Tool progress and outputs project into useful mobile/desktop nodes |

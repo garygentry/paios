@@ -58,7 +58,7 @@ DOM/jsdom, React harness, browser, screen reader, socket, or timer). No new pack
 Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
 unpushed commits above it are M3.4 (`a9657d9`), M3.5 (`0258020`), M3.6 (`be78fac`), M4.1
 (`6ee8dcb`), M4.2 (`15a1a56`), M4.3 (`4d255ba`), M4.4 (`64b38af`), M4.5 (`147cc85`), M4.6
-(`cb917dc`), M4.7 (`19b4b88`), the M4.7 handoff note (`73372b8`), and M4.8 (this session).
+(`cb917dc`), M4.7 (`19b4b88`), the M4.7 handoff note (`73372b8`), and M4.8 (`6ae9771`).
 M4.8 adds one module + one test file; no dsh dependency, no toolchain bump, no lockfile
 change.
 

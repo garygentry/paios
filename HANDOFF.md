@@ -77,7 +77,7 @@ the unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), 
 handoff note (`219f20f`), M5.1 (`973c1df`), the M5.1 handoff note (`f8a6121`), M5.2
 (`ec4163a`), the M5.2 handoff note (`c3a1bef`), M5.3 (`deb5f06`), the M5.3 handoff
 note (`31d7cb8`), M5.4 (`02c2a7f`), the M5.4 handoff note (`74a9a0c`), M5.5
-(`60a7e19`), the M5.5 handoff note (`8014209`), and M5.6 (this commit).
+(`60a7e19`), the M5.5 handoff note (`8014209`), and M5.6 (`8e6fd41`).
 
 ## Validation
 

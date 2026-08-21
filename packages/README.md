@@ -16,13 +16,19 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/capability`, `@paios/protocol-test-kit`, `@paios/node-registry`,
 `@paios/session-directory`, `@paios/connection-manager`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
-`@paios/conversation`, and `@paios/worktree-lifecycle`. The last is a new
-boundary (M5.2, rule 9 justified): a pure, node-owned contract for ephemeral
-per-task Git worktrees — stable path-independent identity, a create/collide/
-cleanup state machine, and a rebuildable registry — that neither the immutable
-`@paios/workspace-catalog` (configured repo roots) nor the dsh-runtime-coupled
-`@paios/session-lifecycle` (dsh `AgentHandle`s) models. The experimental
-`triggers`,
+`@paios/conversation`, `@paios/worktree-lifecycle`, and
+`@paios/coding-tool-policy`. `@paios/worktree-lifecycle` (M5.2, rule 9 justified)
+is a pure, node-owned contract for ephemeral per-task Git worktrees — stable
+path-independent identity, a create/collide/cleanup state machine, and a
+rebuildable registry — that neither the immutable `@paios/workspace-catalog`
+(configured repo roots) nor the dsh-runtime-coupled `@paios/session-lifecycle`
+(dsh `AgentHandle`s) models. `@paios/coding-tool-policy` (M5.3, rule 9 justified)
+is a pure, node-local contract classifying coding tools onto the M2.6 privilege
+tiers and gating commit/push/PR behind a fresh, worktree-bound approval — a
+distinct enforcement point (node-local tool gating) that composes
+`@paios/capability` (tier vocabulary) × `@paios/worktree-lifecycle` (worktree
+state), keeping capability's remote-command-authorization charter and the preset's
+live-composition charter intact. The experimental `triggers`,
 `resident`, and `budget`
 packages are available from `experiment/dsh-rc6-poc-final` but are not product
 dependencies by default.

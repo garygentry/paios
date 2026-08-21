@@ -6,14 +6,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
-plugin) and M5.2 (worktree lifecycle) are done.** The next task is **M5.3 (coding tool
-policy)** — inspect/edit/test allowed; commit/push/PR separately gated. The M5.2
-`WorktreePlan` intents (create/remove) are the natural gate points, and the M5.1 coding
-seams remain optional and snapshot-shaped. Start M5.3 in a fresh session using the
-paste-ready prompt in `HANDOFF.md`.
+plugin), M5.2 (worktree lifecycle), and M5.3 (coding tool policy) are done.** The next
+task is **M5.4 (structured activity)** — tool progress and outputs project into useful
+mobile/desktop nodes. It can fill the M5.1 optional coding seam from streamed node events
+(possibly via a projection store) and project M5.3 gate state (e.g. "commit needs
+approval") without changing the pure policy or presentation view-models. Start M5.4 in a
+fresh session using the paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m5.3-coding-tool-policy.md`](./m5.3-coding-tool-policy.md) — the third Milestone 5
+  task: the coding tool policy — which coding tools a node authorizes inside an isolated
+  worktree, and how commit/push/PR are separately gated — as a **pure, deterministic,
+  offline, node-local contract**, delivered as a **new package**
+  `@paios/coding-tool-policy` (rule 9 justified: a distinct enforcement point — node-local
+  tool gating — that composes `@paios/capability`'s tier vocabulary × the M5.2 worktree
+  state via seams, keeping capability's remote-command-authorization charter and the M1.5
+  preset's live-composition charter intact). Inspect/edit/test (`read`/`git-inspect`/
+  `write`/`edit`/`test`) are node-authorized inside an **active** worktree; commit/push/PR
+  map to the M2.6 `repository.publish` operation at the `publish` tier and require a fresh,
+  worktree-bound approval (`publishApprovalStatus` → `ApprovalFreshnessState`). Every tool
+  is worktree-bound (isolation — a non-active/unknown worktree denies `worktree-inactive`;
+  a publish approval never rescues an inactive worktree). `authorizeCodingTool` is a pure,
+  fail-closed decision (active-worktree gate → node-authorized allow or approval-freshness
+  check) that executes nothing, grants nothing, and weakens no enforcement (rule 5); the
+  approval seam is consulted only for gated tools. Delivered a 15-test offline suite
+  (30 files / 361 tests, wiring a real `WorktreeManager`) proving taxonomy, allowed
+  inspect/edit/test, gated commit/push/PR, worktree binding, fail-closed, and no-leak. No
+  dsh dependency, no event, no toolchain bump
 - [`m5.2-worktree-lifecycle.md`](./m5.2-worktree-lifecycle.md) — the second Milestone 5
   task: the worktree lifecycle — isolated per-task Git worktrees with collision rules and
   cleanup — as a **pure, deterministic, offline, node-owned contract** in the M1.x/M4.x

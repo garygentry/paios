@@ -72,7 +72,7 @@ session and capability directory.
 | M3.3 Connection manager | done | Reconnect/backoff, stale-state semantics, and bounded subscriptions |
 | M3.4 Projection store | done | Rebuildable activity/session summaries with source revisions |
 | M3.5 Routing API | done | Resolve workspace/session intent to a node; no remote execution authority |
-| M3.6 Control-plane-loss test | pending | Nodes continue work and reconcile projections after recovery |
+| M3.6 Control-plane-loss test | done | Nodes continue work and reconcile projections after recovery |
 
 **Gate:** register two nodes, list their workspaces and sessions, restart the
 control plane, and reconstruct an accurate directory from node data.

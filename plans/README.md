@@ -5,11 +5,23 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M3.5 is complete. M3.6 is next (control-plane-loss test): nodes continue work and
-reconcile projections after control-plane recovery — the Milestone 3 exit gate.
+Milestone 3 is complete (M3.6 closed the exit gate). M4.1 is next (dsh
+client-extension spike): decide precisely which stock dsh shell/slots/modules the
+mobile-first application shell reuses or replaces.
 
 ## Completed plans
 
+- [`m3.6-control-plane-loss-test.md`](./m3.6-control-plane-loss-test.md) — the
+  Milestone 3 exit gate: an integrated, deterministic, offline test (no new
+  package) that derives all four M3 projections (registry, directory, projection
+  store, routing) plus the connection-manager re-seed from a single per-session
+  node-owned description over a two-node fixture, then proves node autonomy while
+  the control plane is discarded, byte-identical reconstruction of registry +
+  directory + store after total loss (order-independent, routing identical), and
+  reconciliation of node-owned work done during the outage after recovery;
+  delivered `tests/control-plane-loss.test.ts` demonstrating "register two nodes,
+  list their workspaces and sessions, restart the control plane, and reconstruct
+  an accurate directory from node data"
 - [`m3.5-routing-api.md`](./m3.5-routing-api.md) — selected the bounded, ID-only
   routing intent (`session` / `workspace`, the latter with an optional `node`
   scope) and its fail-closed `RoutingDecision` (a destination present only when

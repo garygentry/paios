@@ -18,6 +18,12 @@ import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
+  // 0.1.1-rc.2 split the one projection table into a host fold-state map
+  // (`SessionProjectionStateMap`) and a client-view map (`SessionProjectionMap`);
+  // a client-visible unit declares its key in both.
+  interface SessionProjectionStateMap {
+    paiosContractEventCount: number
+  }
   interface SessionProjectionMap {
     paiosContractEventCount: number
   }
@@ -44,17 +50,21 @@ function appendCompletedTurn(session: Session, text: string) {
   session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
 }
 
-describe('dsh rc.6 public session and persistence seams', () => {
+describe('dsh 0.1.1-rc.2 public session and persistence seams', () => {
   it('persists contiguous authoritative events and reads a cold suffix without resuming', async () => {
     const ctx = await mountDurableContext()
     const changes: Array<{ key: string; seq: number; value: unknown }> = []
     ctx.sessionProjections.register({
       key: 'paiosContractEventCount',
-      schema: z.number().int().nonnegative(),
+      // 0.1.1-rc.2: state schema is `stateSchema`; the client view moved into `wire`.
+      stateSchema: z.number().int().nonnegative(),
       stateVersion: 1,
       init: () => 0,
       apply: count => count + 1,
-      view: count => count,
+      wire: {
+        viewSchema: z.number().int().nonnegative(),
+        view: count => count,
+      },
     })
     ctx.sessionProjections.onChanged((_session, key, value, seq) => {
       changes.push({ key, value, seq })
@@ -161,7 +171,7 @@ function createContractFactory(ctx: Context): AgentFactory {
   }
 }
 
-describe('dsh rc.6 public agent registry and inbox seams', () => {
+describe('dsh 0.1.1-rc.2 public agent registry and inbox seams', () => {
   it('keeps activation identity equal to session identity across disposal and resume', async () => {
     const ctx = await mountDurableContext()
     await ctx.plugin(AgentRegistry)
@@ -202,7 +212,7 @@ describe('dsh rc.6 public agent registry and inbox seams', () => {
   })
 })
 
-describe('dsh rc.6 approval and delegation boundaries', () => {
+describe('dsh 0.1.1-rc.2 approval and delegation boundaries', () => {
   it('fails approval closed and durably pairs the audit events', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)

@@ -2,7 +2,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 
 export const NODE_CORE_API_VERSION = 1 as const
 export const PAIOS_PRODUCT_VERSION = '0.0.0' as const
-export const DSH_VERSION = '0.1.0-rc.6' as const
+export const DSH_VERSION = '0.1.1-rc.2' as const
 
 const MAX_NODE_ID_LENGTH = 128
 const MAX_LABEL_LENGTH = 80

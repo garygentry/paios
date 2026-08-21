@@ -26,7 +26,7 @@ describe('@paios/node-core identity and portable metadata', () => {
       label: 'Alpha node',
       lifecycle: 'alive',
       product: { name: 'paios', version: '0.0.0' },
-      runtime: { dshVersion: '0.1.0-rc.6' },
+      runtime: { dshVersion: '0.1.1-rc.2' },
       compatibility: { nodeCoreApiVersion: 1, nodeProtocolVersion: null },
     })
     expect(Number.isNaN(Date.parse(first.service.startedAt))).toBe(false)

@@ -6,13 +6,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 7 (pilot hardening) is underway — M7.1 (service management), M7.2
-(observability), M7.3 (resource governance), and M7.4 (security review) are DONE.** The next
-task is **M7.5 (upgrade drill)** — the next dsh pin upgrade through compatibility and
-vertical tests. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
+(observability), M7.3 (resource governance), M7.4 (security review), and M7.5 (upgrade drill)
+are DONE.** The next task is **M7.6 (third-node test)** — add a node without UI rebuild or
+topology change. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
 session/branch across M7.x.
 
 ## Completed plans
 
+- [`m7.5-upgrade-drill.md`](./m7.5-upgrade-drill.md) — the fifth Milestone 7 task (pilot
+  hardening): **upgrade drill** — the next dsh pin upgrade through compatibility and vertical
+  tests, **the** deliberate-upgrade task (AGENTS.md rule 2). **Key decision: a newer pin
+  existed, so M7.5 LANDED a real upgrade** — `0.1.0-rc.6` → the latest `0.1.1-rc.2` (a minor
+  bump), not the doc-only fallback the handoff anticipated for an rc.6-terminal case. **Key
+  outcome: the upgrade is clean** — every `@paios/*` package builds and typechecks on the new
+  pin with **no source change**; the **only** paios accommodation was the M1.1 seam contract
+  test absorbing **one** real dsh API change (`@deepseek-ai/dsh-session-projection`
+  `register()`/`ProjectionDefinition` split into a host `SessionProjectionStateMap` + client
+  `SessionProjectionMap`, `schema`→`stateSchema`, `view`→a `wire` sub-object), fixed in paios
+  code, **never** a dsh patch (rule 1). **Key decision: re-verify the compatibility gate, don't
+  trust the bump** — the M1.1 upgrade contract set (all 8 items), the M2.7 conformance runner,
+  and the dsh-coupled vertical suites all pass on `0.1.1-rc.2`; cordis stays `4.0.1` and the
+  toolchain is unmoved (no side-effect bump, rule 2). **Key decision: a version-pin guard makes
+  future drift loud** — `tests/dsh-version-guard.test.ts` fails if the pin drifts across the
+  root + six consuming manifests (catching the root-only-bump pitfall that pulls a parallel
+  rc.6 subtree); `DSH_VERSION` → `0.1.1-rc.2`. Two benign, documented install side effects: 15
+  lower-level dsh **leaf** packages remain transitively at `0.1.0-rc.6` (dsh-internal, not
+  paios seams; consistent resolution proven by clean typecheck/build), and `pnpm-workspace.yaml`
+  gained an auto-populated `minimumReleaseAgeExclude` (the age-gate admitting the fresh pins).
+  The finding records the **repeatable upgrade procedure + compatibility checklist** — the M7
+  gate's "documented upgrade path". Delivered a new guard suite (45 files / 530 tests). No new
+  package (rule 9), no protocol event, no toolchain bump. Rule 13 does **not** apply (M7.5 is
+  not the M7 gate)
 - [`m7.4-security-review.md`](./m7.4-security-review.md) — the fourth Milestone 7 task
   (pilot hardening): **security review** — threat tests in `docs/security.md`, a secrets
   scan, and a recovery exercise — as an **evidence task** (the M5.5/M5.6/M6.7

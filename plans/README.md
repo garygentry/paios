@@ -6,13 +6,45 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
-entity schema), M6.2 (explicit publication), M6.3 (search and freshness), and M6.4
-(coordinator tools) are done.** The next task is **M6.5 (destination authorization)** — the
-remote node independently approves a delegation's scope and records an audit trail. M6.4 is
-not the M6 gate, so continue in this session/branch (rule 13 does not apply).
+entity schema), M6.2 (explicit publication), M6.3 (search and freshness), M6.4 (coordinator
+tools), and M6.5 (destination authorization) are done.** The next task is **M6.6
+(revocation/deletion)** — shared records invalidate predictably (the M6.1 `withdrawn`
+tombstone propagated by revision). M6.5 is not the M6 gate, so continue in this
+session/branch (rule 13 does not apply).
 
 ## Completed plans
 
+- [`m6.5-destination-authorization.md`](./m6.5-destination-authorization.md) — the fifth
+  Milestone 6 task: **destination authorization** — the **destination node** independently
+  approves the scope of one bounded cross-node delegation against its OWN local policy and
+  records an audit trail — as a **pure, deterministic, offline contract** in the M2.6/M6.4
+  discipline, delivered as a **new package** `@paios/delegation-authorization` (rule 9
+  justified, the M5.3 reasoning: a distinct destination-side enforcement point + node-owned
+  audit datum that neither `@paios/coordinator` — the control plane that "forms and collects,
+  never executes or grants" — nor `@paios/capability` — which authorizes a `ProtocolCommand`
+  with a signed `NodeGrant` over a transport context — models; it **composes** capability's
+  tier/audit vocabulary, no new engine). **Key decision: the coordinator's intent is input,
+  never trusted** — `authorizeDelegation` re-parses the raw request with the destination's
+  OWN `destinationRequestSchema` (accepting **any** `PrivilegeTier`, not M6.4's
+  `observe`-literal) precisely so an over-broad tier becomes an auditable `scope-too-broad`
+  **deny** rather than being trusted (rule 5); structural misuse it cannot key throws
+  `invalid-input`. **Key decision: decide on OWN policy; allow narrows to exactly the
+  entity** — a `DestinationPolicy` seam (the M2.6 `LocalPolicy` style) supplies
+  `recognizesPeer` (a local check, not centralized credentials — rule 4), `sharingCeiling`
+  (or `undefined` ⇒ `entity-unavailable`), and `isSharingEnabled`; the delegating peer id
+  comes from the authenticated transport (M2.2/M2.3); an allow yields `EffectivePolicy
+  { tier, resource: entityRef }` capped by the ceiling (`minTier`, never widened) and scoped
+  to the single entity — narrower than the target workspace (knowledge.md: "a shared summary
+  does not grant access to its underlying source"). **Key decision: bounded, rebuildable
+  audit** — every decision (allow AND every deny) is returned **as data** with a
+  redaction-safe `DelegationAuditEntry` (ids/enums/timestamps only), and
+  `DelegationAuditTrail` rebuilds entries by `requestId` (order-independent, idempotent,
+  fail-closed `audit-conflict`/`capacity`), so the node-local audit is rebuildable after loss
+  (rules 4, 8). It executes nothing and issues no signed grant (the `EffectivePolicy` is a
+  scope decision, not a credential); a type-only `DelegationRequest` compat assertion proves
+  it authorizes exactly the M6.4 shape. Delivered a 9-test offline suite (38 files / 450
+  tests). No dsh dependency, no protocol event, no toolchain bump. Rule 13 does **not** apply
+  (M6.5 is not the M6 gate)
 - [`m6.4-coordinator-tools.md`](./m6.4-coordinator-tools.md) — the fourth Milestone 6 task:
   **coordinator tools** — discover a source, delegate one bounded request, collect the result
   — as a **pure, deterministic, offline contract** in the M3.5/M6.3 discipline, delivered as a

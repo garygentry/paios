@@ -18,7 +18,31 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
 `@paios/coding-tool-policy`, `@paios/shared-entities`,
-`@paios/knowledge-publication`, and `@paios/coordinator`.
+`@paios/knowledge-publication`, `@paios/coordinator`, and
+`@paios/delegation-authorization`.
+`@paios/delegation-authorization` (M6.5, rule 9 justified) is a pure,
+deterministic, offline contract for the **destination node** to independently
+approve the scope of one bounded cross-node delegation against its OWN local
+policy and record an audit trail — the destination-side counterpart of the M6.4
+coordinator. `authorizeDelegation(rawRequest, peerNodeId, policy, decidedAt)`
+treats the coordinator's request as **input, never trusted**: it re-parses it with
+the destination's own schema (accepting **any** tier, not M6.4's `observe`-literal)
+so an over-broad tier becomes an auditable `scope-too-broad` **deny** (rule 5). A
+`DestinationPolicy` seam (the M2.6 `LocalPolicy` style) supplies `recognizesPeer`
+(a **local** check, not centralized credentials — rule 4), `sharingCeiling`, and
+`isSharingEnabled`; an allow yields `EffectivePolicy { tier, resource: entityRef }`
+capped by the ceiling and scoped to exactly the referenced entity — narrower than
+the target workspace, never its source. Every decision (allow and every deny) is
+returned as data with a bounded, redaction-safe `DelegationAuditEntry` (ids/enums/
+timestamps only), and `DelegationAuditTrail` rebuilds entries by `requestId`
+(order-independent, fail-closed) so the node-local audit is rebuildable after loss
+(rules 4, 8). It **composes** M2.6's tier/audit vocabulary (no new authorization
+engine, rule 9), **executes nothing and issues no signed grant** (the effective
+policy is a scope decision, not a credential), and `@paios/coordinator` does not
+depend on it (no cycle). It is a distinct destination-side enforcement point +
+node-owned audit datum that neither the coordinator (which "forms and collects,
+never executes or grants") nor `@paios/capability` (which authorizes a
+`ProtocolCommand` with a signed grant over a transport context) models.
 `@paios/coordinator` (M6.4, rule 9 justified) is a pure, deterministic, offline
 contract to discover a source from an M6.3 search hit, form one bounded,
 read-only delegation request bound to that source (reusing M3.5 routing to

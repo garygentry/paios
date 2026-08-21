@@ -5,15 +5,39 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 7 (pilot hardening) is underway — M7.1 (service management), M7.2
-(observability), M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill), and
-M7.6 (third-node test) are DONE.** The next task is **M7.7 (second workspace type)** — the
-knowledge UI validates shared platform contracts beyond coding, and is **the M7 gate**. Rule 13
-**applies** at M7.7 (start a fresh session on gate completion); continue in the same
-session/branch through M7.6.
+**Milestone 7 (pilot hardening) is COMPLETE — M7.1 (service management), M7.2 (observability),
+M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill), M7.6 (third-node test),
+and M7.7 (second workspace type) are all DONE; the M7 gate is MET.** Milestones 0–7 are complete.
+The next work is **Milestone 8 or a post-MVP track** — start it in a **fresh session** (Rule 13
+applied at the M7 gate); see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
 
+- [`m7.7-second-workspace-type.md`](./m7.7-second-workspace-type.md) — the seventh and **last**
+  Milestone 7 task (**the M7 gate**): **second workspace type** — "Knowledge UI validates shared
+  platform contracts beyond coding" (the gate clause "no architecture change required for a …
+  second UI workspace"; M7.6 proved the "third node" clause) — as an **evidence task** (the
+  M5.5/M5.6/M6.7/M7.6 composition-proof precedent, **no new package/module/surface**, rule 9):
+  `tests/second-workspace-type.test.ts` drives a **knowledge** session through the shipped UI
+  platform. **Key decision: evidence-only — the platform is ALREADY workspace-type-agnostic, so
+  a second workspace type needs ZERO new code** (the strongest proof of "no architecture
+  change"). `ConversationView.kind` (M4.3), `SessionNavEntry.kind` (M4.2), and the directory
+  `kind` already enumerate `coding/knowledge/operations/general`; the conversation/approval/
+  notification/accessibility/routing/snapshot projections read `kind` as **data** and branch on
+  none of it, and the coding-only panels hang off the **optional** `views.coding`/
+  `views.workspaces` seams (M5.1/M5.4), so a knowledge node gets them **cleanly omitted, never
+  forced**. **Key evidence: byte-identical except kind** — the same node/session/event fixture
+  projected as `knowledge` vs `coding` yields a `ConversationView` differing in **exactly** the
+  `kind` field; routing is identical (workspace-type-independent). **Key decision: the knowledge
+  workspace's context is the shipped M6 shared-knowledge plane** (publish/search/provenance) —
+  the analogue of coding's diff/test, composed with the **same** conversation surface;
+  `projectCodingWorkspace` on a knowledge session omits `files`/`diff`/`tests`/`activity`
+  entirely. The **mobile matrix (rule 7)** is re-run for `knowledge` (phone/desktop focus
+  order/landmarks, an `external.effect` knowledge-publish approval through the same surface,
+  notification feed, suspension, byte-identical device-handoff). Leaks nothing node-owned.
+  Delivered a 12-test offline scenario (47 files / 552 tests) — **completing Milestone 7**. No
+  new package, no dsh dependency, no protocol event, no toolchain bump. Rule 13 **applies**
+  (M7.7 is the M7 gate)
 - [`m7.6-third-node-test.md`](./m7.6-third-node-test.md) — the sixth Milestone 7 task (pilot
   hardening): **third-node test** — "add a node without UI rebuild or topology change" — as an
   **evidence task** (the M5.5/M5.6/M6.7 composition-proof precedent, **no new package/surface**,

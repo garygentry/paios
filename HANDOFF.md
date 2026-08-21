@@ -1,137 +1,120 @@
-# Handoff — M7.6 COMPLETE (third-node test); MILESTONE 7 underway; M7.7 next (the M7 GATE)
+# Handoff — M7.7 COMPLETE (second workspace type); **MILESTONE 7 COMPLETE — the M7 gate is MET**; the M0–M7 MVP roadmap is COMPLETE
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
-**Milestone 7 (pilot hardening) is underway on `codex/foundation` — M7.1 (service
-management), M7.2 (observability), M7.3 (resource governance), M7.4 (security review), M7.5
-(upgrade drill), and M7.6 (third-node test) are COMPLETE.** Milestones 0–6 remain complete (the
-M6 gate is MET). The next task, **M7.7 (second workspace type)**, is **the M7 gate** — Rule 13
-**applies** when M7.7 completes (start a fresh session + print a paste-ready prompt). Continue
-in the **same session/branch** through M7.6 → M7.7.
+**Milestone 7 (pilot hardening) is COMPLETE on `codex/foundation`** — M7.1 (service management),
+M7.2 (observability), M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill),
+M7.6 (third-node test), and **M7.7 (second workspace type)** are all done. **The M7 gate is MET.**
+Milestones 0–6 remain complete. **With M7 complete, the entire M0–M7 MVP roadmap in `ROADMAP.md`
+is complete.** Rule 13 **applies** (M7.7 is the M7 gate): **start the next work in a fresh
+session** using the paste-ready prompt at the bottom of this file.
 
-## What M7.6 did
+## What M7.7 did
 
-**An evidence task (the M5.5/M5.6/M6.7 composition-proof precedent, no new package/surface,
-rule 9):** `tests/third-node.test.ts` adds a **third node C (`node_charlie`)** to the shipped
-two-node fixtures and proves "add a node without UI rebuild or topology change".
+**An evidence task (the M5.5/M5.6/M6.7/M7.6 composition-proof precedent, no new
+package/module/surface, rule 9):** `tests/second-workspace-type.test.ts` drives a **knowledge**
+session through the shipped **workspace-type-agnostic** UI platform and proves the M7-gate clause
+"no architecture change required for a … second UI workspace" (M7.6 proved the "third node"
+clause).
 
-- **The control plane and UI are N-agnostic projections of node-owned records.** No central
-  topology (no fixed node list, cluster membership, or hardcoded-2 structure); C enters through
-  the **same** ingest path as A and B, and the existing A/B records + UI entries are
-  **byte-identical** whether or not C exists.
-- **No topology change:** the registry/directory record shape and the `resolveRoute` decision
-  shape are invariant with 2 vs 3 nodes (only the count grows); C's session/workspace route to C
-  with no invented mapping. The control-plane builder is parameterized by a **list** of node
-  specs (the M3.6 shape generalized), so the invariance is structural.
-- **No UI rebuild:** `projectUiSnapshot` (M4.2) maps over the registry/directory lists, so the
-  2- and 3-node snapshots share the identical top-level + per-entry structure; C's nav/session
-  entries only **append** (`nodes.length` 2 → 3), never a new field or re-render.
-- **C is a first-class peer in every plane:** authenticated (M2.2/M2.3 `validateNodePeer`,
-  impostor rejected — rule 5/6), registered + routable (M3.1/M3.2/M3.5), and a
-  **knowledge/coordination peer** (M6.1–M6.5) — C publishes its own collection into the same
-  shared catalog (search finds both B's and C's runbooks, provenance-stamped), and a coordinator
-  on A delegates a bounded read-only request whose destination is **derived from node data** (no
-  coordinator authority), with C **independently** authorizing on its OWN `DestinationPolicy`
-  (allow narrows to exactly C's entity; deny `peer-unrecognized`).
-- **Loss + autonomy generalize to three nodes:** the plane rebuilds byte-identically and routes
-  identically after control-plane loss (M3.6 generalized); a **solo-C** plane still
-  resolves/resumes/re-derives C's data independent of A/B and the control plane (rule 3).
-- **Leaks nothing node-owned:** cross-node artifacts carry no local source/credential/address
-  (M6.4 relays no endpoint); the UI nav carries only each node's own reachability endpoint
-  (rules 4, 8).
+- **Decision: evidence-only — the platform is ALREADY agnostic, so a second workspace type needs
+  ZERO new code** (the strongest proof of "no architecture change"). `ConversationView.kind`
+  (M4.3), `SessionNavEntry.kind` (M4.2), and the directory `kind` already enumerate
+  `coding/knowledge/operations/general`; the conversation, approval, notification, accessibility,
+  routing, and UI-snapshot projections read `kind` as **data** and branch on none of it.
+- **The coding-only panels hang off the OPTIONAL `views.coding`/`views.workspaces` seams**
+  (M5.1/M5.4), so a knowledge node — providing neither — gets them **cleanly omitted, never
+  forced**. `projectCodingWorkspace` on a knowledge session yields no `files`/`diff`/`tests`/
+  `activity`.
+- **Byte-identical except kind:** the same node/session/event fixture projected as `knowledge` vs
+  `coding` yields a `ConversationView` (and the accessibility/nav views over it) differing in
+  **exactly** the `kind` field; the routing decision is identical (workspace-type-independent).
+- **The knowledge workspace's context is the shipped M6 shared-knowledge plane**
+  (publish/search/provenance, M6.1–M6.3) — the analogue of coding's diff/test, composed with the
+  **same** conversation surface (the session publishes its collection; search finds it
+  provenance-stamped + `fresh`).
+- **The mobile matrix (rule 7) is re-run for `knowledge`:** the same `Device` harness proves
+  phone/desktop focus order/landmarks, an `external.effect` knowledge-publish approval (a
+  non-coding privilege tier) through the same approval surface (inline-panel/composer-takeover),
+  the notification feed, suspension (`connection-stale` inoperable), and a **byte-identical
+  accessibility view on a device-handoff**.
+- **Leaks nothing node-owned:** the local path/exact byte size never cross; the accessibility view
+  drops the opaque `approvalId`; the shared context crosses only shell + coarse `sizeClass` +
+  provenance.
 
 ## Artifacts changed
 
-- **New test:** `tests/third-node.test.ts` — a 10-test offline three-node scenario.
+- **New test:** `tests/second-workspace-type.test.ts` — a 12-test offline scenario.
 - **No `packages/` source change** — a pure composition/evidence proof.
-- **Docs:** `plans/m7.6-third-node-test.md`; `reference/findings/M7.6-third-node-test.md`;
-  `ROADMAP.md` (M7.6 → done); `plans/README.md`; this handoff.
+- **Docs:** `plans/m7.7-second-workspace-type.md`; `reference/findings/M7.7-second-workspace-type.md`;
+  `ROADMAP.md` (M7.7 → done AND the M7 gate → MET); `plans/README.md`; this handoff.
 
 ## Repository state to preserve
 
-Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
-unpushed commits above it are M3.4–M6.7, M7.1–M7.5, plus the new M7.6 commit.
+Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the unpushed
+commits above it are M3.4–M6.7, M7.1–M7.6, plus the new M7.7 commit.
 
 ## Validation
 
-- `pnpm test`: **46 files / 540 tests pass** (M7.5 baseline 45 / 530; +1 file / +10 tests, all
-  in `third-node`).
+- `pnpm test`: **47 files / 552 tests pass** (M7.6 baseline 46 / 540; +1 file / +12 tests, all in
+  `second-workspace-type`).
 - `pnpm typecheck` / `pnpm build`: pass for the root and all 28 private packages on `0.1.1-rc.2`.
 - `git diff --check`: clean. Active-change credential/private-key/runtime/path scan: clean (the
-  synthetic `donotleak`/`path_charlie`/`.internal:8443`/`sha256:` sentinels are each proven
-  never to cross the relevant boundary). No real network/TLS/OIDC/socket/clock.
+  synthetic `note-secret-body`/`path_notes_donotleak`/`.internal:8443`/`sha256:` sentinels are
+  each proven never to cross the relevant boundary). No real network/TLS/OIDC/socket/clock.
 
-## Next task (paste-ready prompt for M7.7 — the M7 GATE — CONTINUE in the SAME session on `codex/foundation`)
+## Next task (paste-ready prompt for a FRESH session — the M0–M7 MVP roadmap is COMPLETE)
 
 ```
-Continue the paios roadmap on branch codex/foundation. MILESTONE 7 (pilot hardening) is
-underway — M7.1 (service management), M7.2 (observability), M7.3 (resource governance), M7.4
-(security review), M7.5 (upgrade drill), and M7.6 (third-node test) are COMPLETE. Milestones 0–6
-are complete. 46 files / 540 tests pass; the dsh pin is 0.1.1-rc.2. Continue with M7.7 — SECOND
-WORKSPACE TYPE: "Knowledge UI validates shared platform contracts beyond coding." M7.7 is THE M7
-GATE — Rule 13 APPLIES on completion (recommend a fresh session + print a paste-ready prompt,
-and mirror it in HANDOFF.md).
+The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE — every milestone gate in
+ROADMAP.md is MET (M4, M5, M6, and now M7). Milestone 7 (pilot hardening) completed with M7.7
+(second workspace type); the M7 gate ("sustained pilot operation with documented SLOs, recovery
+procedures, and no architecture change required for a third node or second UI workspace") is MET.
+Current baseline: 47 files / 552 tests pass; the dsh pin is 0.1.1-rc.2; cordis 4.0.1; toolchain
+unmoved.
+
+This session is a DECISION + SCOPING session, not a milestone-execution session — because
+ROADMAP.md's "Beyond the MVP" section deliberately schedules NO next task ("None is scheduled
+until the MVP gates show which abstractions are genuinely needed"). Do NOT invent a Milestone 8
+or start implementing a post-MVP track without an explicit, ADR-backed decision.
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. M7.7 is governed by rule 9 (keep the system small — the shared
-   platform contracts must serve a SECOND workspace type with NO new UI framework, event bus, or
-   per-workspace fork; a knowledge workspace REUSES the M4.x/M5.x seams), rule 8 (one source of
-   truth; projections rebuildable from node data), rule 7 (mobile — the knowledge workflow must
-   define/test narrow-screen/reconnect/suspension/handoff like coding did), and rule 10 (evidence
-   completes work). Rule 13 APPLIES (M7.7 is the M7 gate).
-2. HANDOFF.md — current state; M7.1–M7.6 complete, M7.7 next (the gate).
-3. ROADMAP.md — the Milestone 7 rows and the M7 gate ("sustained pilot operation with documented
-   SLOs, recovery procedures, and no architecture change required for a third node or second UI
-   workspace"). M7.6 proved the "third node" clause; M7.7 proves the "second UI workspace" clause.
-4. The SHARED platform contracts a second workspace type must validate WITHOUT change:
-   - M4.2 @paios/ui-runtime (projectUiSnapshot — SessionNavEntry.kind ALREADY includes
-     'knowledge'; parseCallerContext; planCommand);
-   - M4.3 @paios/conversation projectConversation/ConversationView (the responsive view-model),
-     M4.5 approvals, M4.7 notifications, M4.8 projectAccessibilityView (the mobile matrix);
-   - M5.1 @paios/ui-runtime coding read models (projectWorkspaceContext/projectDiffSummary/
-     projectTestStatus) + M5.4 projectToolActivity — these are CODING-SPECIFIC; M7.7 must show
-     the knowledge workspace uses the workspace-type-AGNOSTIC surfaces (conversation, approvals,
-     notifications, accessibility, routing) WITHOUT coding-only assumptions, and either reuses or
-     cleanly omits the coding-only panels for a knowledge session (no coding diff/test panel
-     forced onto a knowledge workspace).
-   - The M6 knowledge plane (M6.1–M6.6) is the DATA the knowledge workspace surfaces
-     (publish/search/withdraw shared entities) — M7.7 is the UI/workspace validation that the
-     shared platform renders and operates a knowledge session as a first-class workspace.
-5. The two-node knowledge fixture already in tests/mvp-integration-scenario.test.ts (node B is a
-   'knowledge'-kind session in ws_homelab_notes) and tests/third-node.test.ts (node C has a
-   'knowledge' session) — M7.7 GENERALIZES the UI/conversation surface to a knowledge session the
-   way M5.1/M5.5 did for coding.
+1. AGENTS.md — hard rules. The governing rules for choosing what's next are rule 9 (keep the
+   system small — do NOT introduce a general event bus, cluster scheduler, replicated log, vector
+   platform, or new agent hierarchy without a measured milestone requirement and ADR), rule 2
+   (pins are deliberate), rule 10 (evidence completes work — a spike completes only when it
+   changes a contract/ADR/plan), and rule 13 (fresh session after a gate — already applied here).
+2. HANDOFF.md — current state: M0–M7 complete, the M7 gate MET.
+3. ROADMAP.md — read the "Beyond the MVP" section: the candidate later tracks (richer IDE
+   features, semantic/graph knowledge, native mobile clients, multi-user separation, remote
+   execution providers, additional UI workspaces, offline/local models, wider integrations).
+4. docs/vision.md and docs/mvp.md — confirm the MVP intent is fully delivered and identify which
+   post-MVP abstraction (if any) the pilot has shown is genuinely needed.
 
-FIRST ACTION: create plans/m7.7-second-workspace-type.md following plans/README.md's template
-and the M7.x plan style. Decide FIRST whether M7.7 is an evidence-only scenario (STRONGLY
-preferred — the M5.5/M6.7 precedent: prove the shipped shared contracts already serve a knowledge
-workspace) or whether a genuine, minimal knowledge-workspace read model is needed (if the
-conversation surface needs a knowledge-specific panel analogous to M5.1's coding panels — keep it
-minimal, node-owned, redaction-safe, mobile-matrix'd via M4.8, and justify any new module under
-rule 9 with the M6.3/M6.6 same-datum or M5.1 no-new-package precedent — prefer NO new package).
-Decide: which shared contracts the knowledge workspace validates unchanged (conversation,
-approvals, notifications, accessibility, routing, UI snapshot); how a knowledge session's
-workspace surface differs from coding (no diff/test panel; instead shared-knowledge
-search/publish/provenance as the workspace context); and the mobile matrix (rule 7) + fail-closed
-+ no-leak assertions.
+FIRST ACTION: do NOT write code. Present the user a short menu of well-scoped next directions,
+each with (a) which "Beyond the MVP" track it advances, (b) whether it needs a new ADR and/or a
+new ROADMAP milestone under rule 9, and (c) a rough first executable slice. Recommend one, and ask
+the user to choose. Candidate directions to weigh:
+  - A pilot-operation retrospective/consolidation pass (docs: an MVP-complete status note, a
+    known-gaps list, and a "what the pilot proved about which abstractions are needed" writeup) —
+    the lowest-risk, rule-10-native next step that turns the completed gates into the evidence the
+    "Beyond the MVP" section says must precede scheduling new work.
+  - Scoping ONE post-MVP track into a new ADR + a new roadmap milestone (e.g. multi-user
+    separation, remote execution providers, or semantic/graph knowledge) — only if the user has a
+    concrete pilot-driven need for it.
+  - A real (non-offline) integration/deployment hardening pass, IF the user wants to move from the
+    offline composition proofs toward an actual homelab pilot deployment (this would need its own
+    ADR for the transport/runtime it exercises — rule 6 stays in force).
 
-NON-GOALS (do not implement): a new UI framework, event bus, per-workspace plugin hierarchy, or
-cluster/scheduler (rule 9); a coding-only assumption forced onto the knowledge workspace; a dsh
-pin move (M7.5 landed 0.1.1-rc.2 — do NOT bump); M7.6 is already done (do not redo the third
-node); stock dsh HTTP exposure; forking/patching/vendoring dsh (rule 1); a real
-network/multi-host deployment.
+NON-GOALS (do not implement without an explicit ADR-backed decision this session): a general event
+bus, cluster scheduler, replicated log, or vector/graph platform (rule 9); a dsh pin move (rule 2
+— M7.5 landed 0.1.1-rc.2); forking/patching/vendoring dsh (rule 1); stock dsh HTTP exposure
+(rule 6); rewriting completed history (origin/codex/foundation is at 80c1c6e; M3.4–M7.7 are the
+unpushed commits above it).
 
-EVIDENCE & CLOSE-OUT (AGENTS.md rules 7, 8, 9, 10, 11, 13): write
-reference/findings/M7.7-second-workspace-type.md; update ROADMAP.md (M7.7 → done AND the M7 gate
-status → MET), plans/README.md, and HANDOFF.md; run pnpm typecheck, pnpm build, pnpm test
-(baseline 46 files / 540 tests), git diff --check, and the active-change
-credential/private-key/runtime/path scan. Commit with a ui: or knowledge: prefix. RULE 13
-APPLIES: M7.7 completes the M7 gate — recommend the user continue in a NEW session and print a
-self-contained, paste-ready prompt for that session (Milestone 8 or the post-MVP tracks), and
-mirror that prompt in HANDOFF.md. DO NOT rewrite existing history; origin/codex/foundation is at
-80c1c6e and the M3.4–M7.6 commits are the only unpushed commits above it.
-
-Work only on M7.7 this session.
+Once the user chooses a direction, create its plan (plans/<id>-<slug>.md) or ADR
+(docs/decisions/) following the repo conventions BEFORE any non-trivial implementation, and update
+ROADMAP.md/HANDOFF.md accordingly.
 ```

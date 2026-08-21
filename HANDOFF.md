@@ -47,21 +47,25 @@ three parts:
 
 ## Repository state to preserve
 
-Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
-unpushed commits above it are M3.4–M7.7 plus this docs commit.
+Do not rewrite completed history. This docs commit is **pushed**:
+`origin/codex/foundation` == `HEAD` == `06a7d96` (fully in sync, 0 ahead). The whole
+M3.4–M7.7 + retrospective history is now on the remote. (Note: an earlier handoff
+claimed origin was at `80c1c6e`; the real upstream had already advanced past that — the
+current, verified position is `06a7d96`.)
 
 ## Validation
 
 - `pnpm test`: **47 files / 552 tests pass** (unchanged — docs-only).
 - `git diff --check` clean; no credential/runtime/scratch added.
+- `git push`: clean fast-forward to `06a7d96`; origin and HEAD in sync.
 
 ## Next task (paste-ready prompt for a FRESH session — an ADR-backed decision)
 
 ```
 The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE (all gates MET) and the
-MVP-complete retrospective has landed at docs/mvp-complete.md. Baseline: 47 files / 552 tests
-pass; dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. origin/codex/foundation is at 80c1c6e;
-M3.4–M7.7 plus the retrospective docs commit are unpushed above it.
+MVP-complete retrospective has landed at docs/mvp-complete.md and is pushed. Baseline: 47 files /
+552 tests pass; dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. origin/codex/foundation == HEAD
+== 06a7d96 (in sync); the full M3.4–M7.7 + retrospective history is on the remote.
 
 This is a DECISION + SCOPING session. The retrospective is now the decision input the
 "Beyond the MVP" section required. Its load-bearing finding: additional UI workspaces and more

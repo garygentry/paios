@@ -46,3 +46,8 @@ export {
   parseHandoffTicket,
   type HandoffTicket,
 } from './handoff.js'
+export {
+  DEEP_LINK_SCHEME,
+  deepLinkFor,
+  parseDeepLink,
+} from './deeplink.js'

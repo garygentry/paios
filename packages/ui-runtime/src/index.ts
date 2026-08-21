@@ -37,3 +37,18 @@ export {
   type DispatchablePlan,
 } from './command.js'
 export { UiRuntime, type SnapshotSource } from './runtime.js'
+export {
+  appManifest,
+  cachePolicyFor,
+  cachePolicyForResource,
+  projectAppLifecycle,
+  type AppLifecycle,
+  type AppLifecycleInput,
+  type AppLifecyclePhase,
+  type AppVisibility,
+  type CacheDirective,
+  type InstallState,
+  type ResourceRole,
+  type WebAppIcon,
+  type WebAppManifest,
+} from './install.js'

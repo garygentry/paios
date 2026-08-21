@@ -5,13 +5,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.5 is complete (approval surface). **Milestone 4's gate is met** — the same active
-session is fully controllable on mobile and desktop, including reconnect and an
-approval, without desktop-only steps. M4.6 is next (installable web app): manifest,
-icons, safe caching, deep links, and lifecycle behavior.
+M4.6 is complete (installable web app). **Milestone 4's gate remains met** — the same
+active session is fully controllable on mobile and desktop, including reconnect and an
+approval, without desktop-only steps. M4.7 is next (notification adapter):
+completion/approval/failure notifications without sensitive payloads.
 
 ## Completed plans
 
+- [`m4.6-installable-web-app.md`](./m4.6-installable-web-app.md) — the M4.6 roadmap
+  row (manifest, icons, safe caching, deep links, lifecycle) as **pure contracts and
+  view-models**, tested offline (no service worker/socket/timer/DOM), split across
+  their owning packages (no new package, rule 9): `@paios/ui-runtime` `src/install.ts`
+  holds the host-free `appManifest` + icon set, the fail-closed caching policy
+  (`cachePolicyFor`/`cachePolicyForResource` — only `app-shell`/`static-asset` are
+  `cache-shell`; `projection` is `network-only`; `session-log`/`node-authority`/
+  `credential` and any unrecognized input are `never-store`, so no node-owned resource
+  is ever cached — rules 3, 6, 8), and `projectAppLifecycle` (suspend/reconnect/
+  resume with `mustRederive` + the M2.4 `resumeFromSeq`, rule 7); `@paios/conversation`
+  `src/deeplink.ts` makes a deep link the **URL form of the M4.4 handoff ticket**
+  (`deepLinkFor`/`parseDeepLink`, `paios://session/<id>?node=<id>[&seq=<n>]`),
+  validated through the *same* `handoffTicketSchema` (fail-closed `invalid-deep-link`),
+  resolving to a session through the same routing + `meetsHandoffFloor` seams and
+  carrying no authority/credential/log. Delivered a 13-test offline acceptance
+  (25 files / 277 tests) proving the manifest is static/host-free, the caching
+  invariant (nothing node-owned is ever `cache-shell`; unknown ⇒ `never-store`), deep
+  links round-trip and resolve with no desktop-only step, fail-closed link parsing, an
+  unknown-session link resolving to no authority, the lifecycle phases and
+  re-derivation, and no leak — no new ADR, no new package, no dsh dependency, no
+  toolchain bump
 - [`m4.5-approval-surface.md`](./m4.5-approval-surface.md) — the Milestone 4 gate's
   approval clause: each in-flight, node-owned approval is projected into a bounded,
   redaction-safe, touch-friendly view-model (operation tier, requested-at, and grant

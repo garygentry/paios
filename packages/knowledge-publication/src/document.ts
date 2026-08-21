@@ -46,6 +46,7 @@ export type KnowledgePublicationFailureCode =
   | 'unknown-document'
   | 'collection-mismatch'
   | 'capacity-exceeded'
+  | 'stale-withdrawal'
 
 export class KnowledgePublicationError extends Error {
   override readonly name = 'KnowledgePublicationError'

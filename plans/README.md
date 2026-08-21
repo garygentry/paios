@@ -7,13 +7,36 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
 entity schema), M6.2 (explicit publication), M6.3 (search and freshness), M6.4 (coordinator
-tools), and M6.5 (destination authorization) are done.** The next task is **M6.6
-(revocation/deletion)** — shared records invalidate predictably (the M6.1 `withdrawn`
-tombstone propagated by revision). M6.5 is not the M6 gate, so continue in this
-session/branch (rule 13 does not apply).
+tools), M6.5 (destination authorization), and M6.6 (revocation/deletion) are done.** The
+next and **last** Milestone 6 task is **M6.7 (MVP integration)** — steps seven through ten
+of `docs/mvp.md` as one integrated scenario, **the Milestone 6 gate**. M6.6 is not the M6
+gate, so continue in this session/branch (rule 13 does not apply until M6.7 completes).
 
 ## Completed plans
 
+- [`m6.6-revocation-deletion.md`](./m6.6-revocation-deletion.md) — the sixth Milestone 6
+  task: **revocation/deletion** — a source node's **explicit withdrawal** of a previously
+  published record, propagated **predictably by revision through a tombstone** rather than
+  best-effort cache expiry — as a **pure, deterministic, offline contract** in the M6.2/M6.1
+  discipline, delivered as a **new module** `src/withdrawal.ts` in
+  `@paios/knowledge-publication` (**no new package**, rule 9: the M6.3 same-datum precedent —
+  the source-node publisher that emits `published` records is exactly the owner that emits
+  the `withdrawn` tombstone, the counterpart of `publishCollection`). **Key decision: withdraw
+  from kept published snapshots, not the live inventory** — `withdrawCollection(published,
+  selection)` takes the node's kept `DocumentSnapshot`s so revocation works even when the
+  underlying document is **deleted** locally; the tombstone reuses the exact published shell,
+  flipping only `lifecycle` and stamping a higher revision, guarded by `projectSharedEntity`
+  (rules 3, 4, 8). **Key decision: supersede by revision, fail-closed** — the withdraw
+  revision must strictly exceed each published record's revision or it throws
+  `stale-withdrawal`, so **no resurrection** holds both at emission and at the catalog's
+  monotonic reconciliation; fail-closed `unknown-document`/`collection-mismatch`/
+  `invalid-selection`/`invalid-source`. **Key decision: the read-side already existed,
+  reserved for M6.6** — `SharedEntityCatalog` retains the tombstone and reconciles by
+  revision, M6.3 `searchSharedEntities` already excludes it, and a catalog-backed M6.5
+  `sharingCeiling` yields `entity-unavailable`, so the whole chain invalidates predictably
+  from node data alone, with no event bus, replicated log, or cache TTL (rule 9). Delivered a
+  7-test offline suite (39 files / 457 tests). No dsh dependency, no protocol event, no
+  toolchain bump. Rule 13 does **not** apply (M6.6 is not the M6 gate)
 - [`m6.5-destination-authorization.md`](./m6.5-destination-authorization.md) — the fifth
   Milestone 6 task: **destination authorization** — the **destination node** independently
   approves the scope of one bounded cross-node delegation against its OWN local policy and

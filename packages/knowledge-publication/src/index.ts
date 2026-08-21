@@ -19,3 +19,11 @@ export {
   type PublicationResult,
   type PublicationSelection,
 } from './publication.js'
+
+export {
+  withdrawCollection,
+  withdrawalSelectionSchema,
+  type WithdrawalManifest,
+  type WithdrawalResult,
+  type WithdrawalSelection,
+} from './withdrawal.js'

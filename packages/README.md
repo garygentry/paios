@@ -66,7 +66,16 @@ emits only the shell + a coarse `sizeClass` + provenance, opt-in and fail-closed
 policy that `@paios/shared-entities` deliberately models none of (folding them in
 would break that package's structural-redaction guarantee), and validates every
 emitted shell through `projectSharedEntity`. It imports no filesystem, hashing,
-index, database, network, socket, or clock.
+index, database, network, socket, or clock. Its `src/withdrawal.ts` module (M6.6)
+adds `withdrawCollection` — the **revocation counterpart** of `publishCollection`:
+the source node explicitly withdraws a previously published record by emitting a
+`withdrawn` **tombstone** (reusing the kept published shell, so revocation works even
+when the underlying document is deleted locally) that **supersedes by a higher
+revision** (`stale-withdrawal` fail-closed, so no resurrection is possible). The
+read-side tombstone propagation already lives in `@paios/shared-entities`
+(`SharedEntityCatalog` reconciles by revision and retains tombstones;
+`searchSharedEntities` excludes them), so invalidation propagates predictably by
+revision with no event bus, replicated log, or cache TTL (rules 8, 9).
 `@paios/shared-entities` (M6.1, rule 9 justified) is a pure, deterministic,
 offline schema/contract for the shared knowledge plane — a discriminated
 `SharedEntity` over nodes, workspaces, repos, services, projects, and documents

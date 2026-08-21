@@ -72,7 +72,9 @@ export interface DocumentSnapshot {
     readonly sizeClass: DocumentSizeClass
   }
   readonly classification: 'shared'
-  readonly lifecycle: 'published'
+  // Publish emits `published`; M6.6 `withdrawCollection` emits `withdrawn` tombstones
+  // of the same shape — the union lets both paths share this snapshot type.
+  readonly lifecycle: 'published' | 'withdrawn'
   readonly provenance: EntityProvenance
 }
 

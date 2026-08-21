@@ -159,3 +159,18 @@ Possible later tracks include richer IDE features, semantic/graph knowledge,
 native mobile clients, multi-user separation, remote execution providers,
 additional UI workspaces, offline/local models, and wider integrations. None is
 scheduled until the MVP gates show which abstractions are genuinely needed.
+
+The MVP-complete retrospective — [`docs/mvp-complete.md`](./docs/mvp-complete.md)
+— is the decision input for scheduling any of these. It records the finding for
+each track: **additional UI workspaces** and **more nodes** are proven to need no
+new abstraction (M7.7/M7.6 — implementing contracts, not redesigning topology);
+**semantic/graph knowledge**, **native mobile clients**, **offline/local models**,
+and **wider integrations** are not yet justified by evidence (rule 9 — do not
+build without a measured need); **richer IDE features**, **multi-user
+separation**, and **remote execution providers** are ADR-gated (each crosses a
+durable boundary — protocol event, authority model — needing an ADR + milestone
+when a concrete need appears). The retrospective's load-bearing conclusion: the
+largest gap is that the whole system is proven **offline**, so the
+highest-leverage next step is a real (loopback, authenticated — rule 6)
+deployment of the offline-proven contracts, scoped by its own ADR, rather than
+building any track prematurely.

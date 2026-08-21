@@ -5,13 +5,31 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 7 (pilot hardening) is COMPLETE — M7.1 (service management), M7.2 (observability),
-M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill), M7.6 (third-node test),
-and M7.7 (second workspace type) are all DONE; the M7 gate is MET.** Milestones 0–7 are complete.
-The next work is **Milestone 8 or a post-MVP track** — start it in a **fresh session** (Rule 13
-applied at the M7 gate); see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
+**Milestones 0–7 are COMPLETE (the M7 gate is MET), and the MVP-complete retrospective has
+landed.** The decision + scoping session that follows the M7 gate chose the
+**retrospective/consolidation** direction: [`retrospective-mvp-complete.md`](./retrospective-mvp-complete.md)
+produced [`../docs/mvp-complete.md`](../docs/mvp-complete.md) — the status note, evidence
+boundary (every proof is offline), and per-track abstraction findings that the "Beyond the MVP"
+section requires before new work is scheduled. The next work is **an ADR-backed decision** —
+the retrospective recommends a real (loopback, authenticated — rule 6) deployment of the
+offline-proven contracts as the highest-leverage direction. Start it in a **fresh session**; see
+the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
+
+- [`retrospective-mvp-complete.md`](./retrospective-mvp-complete.md) — the MVP-complete
+  retrospective / consolidation pass (docs-only, no roadmap number): produced
+  [`../docs/mvp-complete.md`](../docs/mvp-complete.md) — (1) status & baseline (gates MET; 47
+  files / 552 tests on `0.1.1-rc.2`; the 10-step `docs/mvp.md` demonstration mapped to its
+  proving suite); (2) known gaps / evidence boundary (**every proof is deterministic and
+  offline** — no real transport/TLS/OIDC/socket/clock, live dsh runtime, LLM provider, sqlite
+  multi-process, DOM/React renderer, or homelab deployment); (3) abstraction findings per
+  "Beyond the MVP" track (additional UI workspaces + more nodes **proven-agnostic**;
+  semantic/graph knowledge, native mobile clients, offline/local models, wider integrations
+  **not-yet-justified** under rule 9; richer IDE features, multi-user separation, remote
+  execution providers **ADR-gated**). Load-bearing conclusion: the largest gap is offline-only
+  proof, so a real loopback/authenticated deployment (its own ADR) is the recommended next step.
+  No package/module/protocol/ADR/dsh/toolchain change
 
 - [`m7.7-second-workspace-type.md`](./m7.7-second-workspace-type.md) — the seventh and **last**
   Milestone 7 task (**the M7 gate**): **second workspace type** — "Knowledge UI validates shared

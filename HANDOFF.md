@@ -1,120 +1,100 @@
-# Handoff — M7.7 COMPLETE (second workspace type); **MILESTONE 7 COMPLETE — the M7 gate is MET**; the M0–M7 MVP roadmap is COMPLETE
+# Handoff — MVP-complete retrospective landed; **the M0–M7 MVP roadmap is COMPLETE**; next is an ADR-backed decision
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
-**Milestone 7 (pilot hardening) is COMPLETE on `codex/foundation`** — M7.1 (service management),
-M7.2 (observability), M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill),
-M7.6 (third-node test), and **M7.7 (second workspace type)** are all done. **The M7 gate is MET.**
-Milestones 0–6 remain complete. **With M7 complete, the entire M0–M7 MVP roadmap in `ROADMAP.md`
-is complete.** Rule 13 **applies** (M7.7 is the M7 gate): **start the next work in a fresh
-session** using the paste-ready prompt at the bottom of this file.
+**The M0–M7 MVP roadmap on `codex/foundation` is COMPLETE** — every gate M0–M7 in
+`ROADMAP.md` is **MET**, and the `docs/mvp.md` success gate is demonstrated (M7.6 third
+node, M7.7 second UI workspace). This session was a **decision + scoping session** (rule
+13, applied at the M7 gate). The user chose the **retrospective/consolidation** direction
+(the lowest-risk, rule-10-native next step that turns the completed gates into the
+evidence the "Beyond the MVP" section requires before new work is scheduled).
 
-## What M7.7 did
+**No package/module/protocol/ADR/dsh/toolchain change was made** — this is a docs-only
+evidence pass. Baseline unchanged: **47 files / 552 tests pass**; dsh `0.1.1-rc.2`; cordis
+`4.0.1`; 28 `@paios/*` packages; toolchain unmoved.
 
-**An evidence task (the M5.5/M5.6/M6.7/M7.6 composition-proof precedent, no new
-package/module/surface, rule 9):** `tests/second-workspace-type.test.ts` drives a **knowledge**
-session through the shipped **workspace-type-agnostic** UI platform and proves the M7-gate clause
-"no architecture change required for a … second UI workspace" (M7.6 proved the "third node"
-clause).
+## What this session did
 
-- **Decision: evidence-only — the platform is ALREADY agnostic, so a second workspace type needs
-  ZERO new code** (the strongest proof of "no architecture change"). `ConversationView.kind`
-  (M4.3), `SessionNavEntry.kind` (M4.2), and the directory `kind` already enumerate
-  `coding/knowledge/operations/general`; the conversation, approval, notification, accessibility,
-  routing, and UI-snapshot projections read `kind` as **data** and branch on none of it.
-- **The coding-only panels hang off the OPTIONAL `views.coding`/`views.workspaces` seams**
-  (M5.1/M5.4), so a knowledge node — providing neither — gets them **cleanly omitted, never
-  forced**. `projectCodingWorkspace` on a knowledge session yields no `files`/`diff`/`tests`/
-  `activity`.
-- **Byte-identical except kind:** the same node/session/event fixture projected as `knowledge` vs
-  `coding` yields a `ConversationView` (and the accessibility/nav views over it) differing in
-  **exactly** the `kind` field; the routing decision is identical (workspace-type-independent).
-- **The knowledge workspace's context is the shipped M6 shared-knowledge plane**
-  (publish/search/provenance, M6.1–M6.3) — the analogue of coding's diff/test, composed with the
-  **same** conversation surface (the session publishes its collection; search finds it
-  provenance-stamped + `fresh`).
-- **The mobile matrix (rule 7) is re-run for `knowledge`:** the same `Device` harness proves
-  phone/desktop focus order/landmarks, an `external.effect` knowledge-publish approval (a
-  non-coding privilege tier) through the same approval surface (inline-panel/composer-takeover),
-  the notification feed, suspension (`connection-stale` inoperable), and a **byte-identical
-  accessibility view on a device-handoff**.
-- **Leaks nothing node-owned:** the local path/exact byte size never cross; the accessibility view
-  drops the opaque `approvalId`; the shared context crosses only shell + coarse `sizeClass` +
-  provenance.
+Produced **`docs/mvp-complete.md`** — the durable, citable MVP-complete retrospective, in
+three parts:
+
+1. **Status & baseline** — gates MET; the 10-step `docs/mvp.md` demonstration mapped to
+   the three integrated scenario suites (M5.5/M5.6, M6.7) plus the success-gate clauses
+   (M7.6/M7.7); verified test/pin/package counts.
+2. **Known gaps / evidence boundary** — the honest, load-bearing caveat: **every proof
+   is deterministic and offline**. Lists what was deliberately *not* exercised (real
+   transport/TLS/OIDC/socket/clock, a live dsh runtime, an LLM/model provider, a real
+   sqlite multi-process, a DOM/React/screen-reader renderer, a real homelab deployment)
+   and the documented benign install side effects (15 dsh leaf packages at `0.1.0-rc.6`).
+3. **Abstraction findings** — a defensible position for **every** "Beyond the MVP" track:
+   *additional UI workspaces* and *more nodes* are **proven-agnostic** (no new
+   abstraction); *semantic/graph knowledge*, *native mobile clients*, *offline/local
+   models*, *wider integrations* are **not-yet-justified** (rule 9); *richer IDE
+   features*, *multi-user separation*, *remote execution providers* are **ADR-gated**
+   (durable boundary). The conclusion: the largest gap is that the system is proven
+   **offline**, so the highest-leverage next step is a real loopback/authenticated
+   deployment scoped by its own ADR — not building any track prematurely.
 
 ## Artifacts changed
 
-- **New test:** `tests/second-workspace-type.test.ts` — a 12-test offline scenario.
-- **No `packages/` source change** — a pure composition/evidence proof.
-- **Docs:** `plans/m7.7-second-workspace-type.md`; `reference/findings/M7.7-second-workspace-type.md`;
-  `ROADMAP.md` (M7.7 → done AND the M7 gate → MET); `plans/README.md`; this handoff.
+- **New docs:** `docs/mvp-complete.md` (the retrospective); `plans/retrospective-mvp-complete.md`
+  (this pass's plan).
+- **Updated:** `ROADMAP.md` "Beyond the MVP" (now cites the retrospective as the decision
+  input); `plans/README.md`; this handoff.
+- **No `packages/` or `tests/` change.**
 
 ## Repository state to preserve
 
-Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the unpushed
-commits above it are M3.4–M6.7, M7.1–M7.6, plus the new M7.7 commit.
+Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
+unpushed commits above it are M3.4–M7.7 plus this docs commit.
 
 ## Validation
 
-- `pnpm test`: **47 files / 552 tests pass** (M7.6 baseline 46 / 540; +1 file / +12 tests, all in
-  `second-workspace-type`).
-- `pnpm typecheck` / `pnpm build`: pass for the root and all 28 private packages on `0.1.1-rc.2`.
-- `git diff --check`: clean. Active-change credential/private-key/runtime/path scan: clean (the
-  synthetic `note-secret-body`/`path_notes_donotleak`/`.internal:8443`/`sha256:` sentinels are
-  each proven never to cross the relevant boundary). No real network/TLS/OIDC/socket/clock.
+- `pnpm test`: **47 files / 552 tests pass** (unchanged — docs-only).
+- `git diff --check` clean; no credential/runtime/scratch added.
 
-## Next task (paste-ready prompt for a FRESH session — the M0–M7 MVP roadmap is COMPLETE)
+## Next task (paste-ready prompt for a FRESH session — an ADR-backed decision)
 
 ```
-The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE — every milestone gate in
-ROADMAP.md is MET (M4, M5, M6, and now M7). Milestone 7 (pilot hardening) completed with M7.7
-(second workspace type); the M7 gate ("sustained pilot operation with documented SLOs, recovery
-procedures, and no architecture change required for a third node or second UI workspace") is MET.
-Current baseline: 47 files / 552 tests pass; the dsh pin is 0.1.1-rc.2; cordis 4.0.1; toolchain
-unmoved.
+The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE (all gates MET) and the
+MVP-complete retrospective has landed at docs/mvp-complete.md. Baseline: 47 files / 552 tests
+pass; dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. origin/codex/foundation is at 80c1c6e;
+M3.4–M7.7 plus the retrospective docs commit are unpushed above it.
 
-This session is a DECISION + SCOPING session, not a milestone-execution session — because
-ROADMAP.md's "Beyond the MVP" section deliberately schedules NO next task ("None is scheduled
-until the MVP gates show which abstractions are genuinely needed"). Do NOT invent a Milestone 8
-or start implementing a post-MVP track without an explicit, ADR-backed decision.
+This is a DECISION + SCOPING session. The retrospective is now the decision input the
+"Beyond the MVP" section required. Its load-bearing finding: additional UI workspaces and more
+nodes are PROVEN to need no new abstraction (M7.7/M7.6); semantic/graph knowledge, native mobile
+clients, offline/local models, and wider integrations are NOT-YET-JUSTIFIED (rule 9 — do not
+build without a measured need); richer IDE features, multi-user separation, and remote execution
+providers are ADR-GATED. Above all: the largest gap is that the ENTIRE system is proven OFFLINE,
+so the highest-leverage next step is a real (loopback, authenticated — rule 6) deployment of the
+offline-proven contracts, scoped by its OWN ADR.
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. The governing rules for choosing what's next are rule 9 (keep the
-   system small — do NOT introduce a general event bus, cluster scheduler, replicated log, vector
-   platform, or new agent hierarchy without a measured milestone requirement and ADR), rule 2
-   (pins are deliberate), rule 10 (evidence completes work — a spike completes only when it
-   changes a contract/ADR/plan), and rule 13 (fresh session after a gate — already applied here).
-2. HANDOFF.md — current state: M0–M7 complete, the M7 gate MET.
-3. ROADMAP.md — read the "Beyond the MVP" section: the candidate later tracks (richer IDE
-   features, semantic/graph knowledge, native mobile clients, multi-user separation, remote
-   execution providers, additional UI workspaces, offline/local models, wider integrations).
-4. docs/vision.md and docs/mvp.md — confirm the MVP intent is fully delivered and identify which
-   post-MVP abstraction (if any) the pilot has shown is genuinely needed.
+1. AGENTS.md — hard rules. Governing rules for choosing next: rule 9 (keep the system small — no
+   event bus/scheduler/replicated log/vector platform/new agent hierarchy without a measured
+   milestone + ADR), rule 2 (pins are deliberate), rule 6 (no unauthenticated network exposure),
+   rule 10 (evidence completes work), rule 13 (fresh session after a gate — applied here).
+2. HANDOFF.md — current state.
+3. docs/mvp-complete.md — the retrospective (status, known gaps, abstraction findings).
+4. ROADMAP.md "Beyond the MVP" — the candidate tracks and their per-track findings.
 
-FIRST ACTION: do NOT write code. Present the user a short menu of well-scoped next directions,
-each with (a) which "Beyond the MVP" track it advances, (b) whether it needs a new ADR and/or a
-new ROADMAP milestone under rule 9, and (c) a rough first executable slice. Recommend one, and ask
-the user to choose. Candidate directions to weigh:
-  - A pilot-operation retrospective/consolidation pass (docs: an MVP-complete status note, a
-    known-gaps list, and a "what the pilot proved about which abstractions are needed" writeup) —
-    the lowest-risk, rule-10-native next step that turns the completed gates into the evidence the
-    "Beyond the MVP" section says must precede scheduling new work.
-  - Scoping ONE post-MVP track into a new ADR + a new roadmap milestone (e.g. multi-user
-    separation, remote execution providers, or semantic/graph knowledge) — only if the user has a
-    concrete pilot-driven need for it.
-  - A real (non-offline) integration/deployment hardening pass, IF the user wants to move from the
-    offline composition proofs toward an actual homelab pilot deployment (this would need its own
-    ADR for the transport/runtime it exercises — rule 6 stays in force).
+FIRST ACTION: do NOT write code. Decide with the user which direction to open, and note that the
+retrospective RECOMMENDS the real-deployment direction because offline-only is the largest gap.
+Candidate directions:
+  - Real (non-offline) deployment hardening: an ADR scoping the first real thing to stand up
+    (e.g. two actual dsh node processes over the authenticated transport on loopback, rule 6),
+    then a single live enrollment smoke test. This is what a running pilot needs to reveal which
+    abstractions are genuinely required — the retrospective's recommended next step.
+  - Scope ONE ADR-gated track into an ADR + a new roadmap milestone (multi-user separation,
+    remote execution providers, or richer IDE features via a new protocol event) — only with a
+    concrete pilot-driven need.
 
-NON-GOALS (do not implement without an explicit ADR-backed decision this session): a general event
-bus, cluster scheduler, replicated log, or vector/graph platform (rule 9); a dsh pin move (rule 2
-— M7.5 landed 0.1.1-rc.2); forking/patching/vendoring dsh (rule 1); stock dsh HTTP exposure
-(rule 6); rewriting completed history (origin/codex/foundation is at 80c1c6e; M3.4–M7.7 are the
-unpushed commits above it).
-
-Once the user chooses a direction, create its plan (plans/<id>-<slug>.md) or ADR
-(docs/decisions/) following the repo conventions BEFORE any non-trivial implementation, and update
-ROADMAP.md/HANDOFF.md accordingly.
+Once chosen, write the ADR (docs/decisions/) and/or plan (plans/<id>-<slug>.md) BEFORE any
+non-trivial implementation, and update ROADMAP.md/HANDOFF.md. NON-GOALS without an explicit
+ADR-backed decision: a general event bus/scheduler/replicated log/vector platform (rule 9); a dsh
+pin move (rule 2); forking/patching/vendoring dsh (rule 1); stock dsh HTTP exposure (rule 6);
+building any NOT-YET-JUSTIFIED track (rule 9); rewriting completed history.
 ```

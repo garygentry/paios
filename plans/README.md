@@ -5,13 +5,36 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 7 (pilot hardening) is underway — M7.1 (service management) and M7.2
-(observability) are DONE.** The next task is **M7.3 (resource governance)** — durable
-rate/token/tool/delegation budgets and backpressure. Rule 13 does **not** apply until the
-M7 gate (M7.7), so continue in the same session/branch across M7.x.
+**Milestone 7 (pilot hardening) is underway — M7.1 (service management), M7.2
+(observability), and M7.3 (resource governance) are DONE.** The next task is **M7.4
+(security review)** — threat tests in `docs/security.md`; secrets scan and recovery
+exercise. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
+session/branch across M7.x.
 
 ## Completed plans
 
+- [`m7.3-resource-governance.md`](./m7.3-resource-governance.md) — the third Milestone 7
+  task (pilot hardening): **resource governance** — durable rate/token/tool/delegation
+  budgets and backpressure — as a **pure, deterministic, offline, node-owned contract** in
+  the M7.1/M7.2 discipline, delivered as a **new package** `@paios/resource-governance`
+  (rule 9 justified — the M6.4/M6.5/M5.2 reasoning: a durable, rebuildable, multi-dimension
+  budget datum that neither `@paios/capability` — in-flight per-grant in-memory use counting
+  — nor `@paios/dynamic-coding-preset` — a live tool counter — nor the read-only
+  `@paios/observability` models; **not** the M6.3/M6.6 same-datum precedent). **Key
+  decision: durable, rebuildable ledger** — `foldBudgetLedger` folds node-owned consumption
+  records into a per-scope `BudgetLedger` (cumulative token/tool/delegation totals +
+  a bounded recent rate window; order-independent, byte-identical on rebuild — rules 4, 8).
+  **Key decision: return a decision as data, compose the M2.6 deny** — `evaluateBudget`
+  yields `allow`/`throttle`/`exhausted` (the M6.5 pattern); a spent cumulative cap is
+  `exhausted` carrying `code: 'usage-exhausted'`, pinned by a **type-only compat assertion**
+  as a `CapabilityDenyCode`, so the authorizer's existing deny path enforces it (rule 5).
+  **Key decision: explicit backpressure** — a full rate window (`maxRequests` in `windowMs`)
+  is `throttle` with a `retryAfterMs` hint derived by pure comparison of the injected `now`;
+  the window slides deterministically. It enforces nothing — the capability authorizer /
+  preset / coordinator remain the enforcement points; node-owned, never a wire endpoint
+  (rule 6); no scheduler or distributed limiter (rule 9). Delivered a 10-test offline suite
+  (43 files / 511 tests). No dsh dependency, no protocol event, no toolchain bump. Rule 13
+  does **not** apply (M7.3 is not the M7 gate)
 - [`m7.2-observability.md`](./m7.2-observability.md) — the second Milestone 7 task
   (pilot hardening): **observability** — metrics, traces, and a durable audit log for
   node/session/task/policy/transport state — as a **pure, deterministic, offline,

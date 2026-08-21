@@ -19,8 +19,27 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
 `@paios/coding-tool-policy`, `@paios/shared-entities`,
 `@paios/knowledge-publication`, `@paios/coordinator`,
-`@paios/delegation-authorization`, `@paios/service-lifecycle`, and
-`@paios/observability`.
+`@paios/delegation-authorization`, `@paios/service-lifecycle`,
+`@paios/observability`, and `@paios/resource-governance`.
+`@paios/resource-governance` (M7.3, rule 9 justified) is a pure, deterministic,
+offline, node-owned contract for **durable rate/token/tool/delegation budgets and
+an explicit backpressure decision** (`allow`/`throttle`/`exhausted`). It is a new
+package for the M6.4/M6.5/M5.2 reasons: a durable, rebuildable, multi-dimension
+budget datum that neither `@paios/capability` (in-flight per-grant in-memory use
+counting) nor `@paios/dynamic-coding-preset` (a live tool counter) nor the
+read-only `@paios/observability` models — **not** the M6.3/M6.6 same-datum
+precedent. A `BudgetRecord` (scopeId/dimension/amount/seq/instant — **no payload**)
+folds via `foldBudgetLedger` into a rebuildable per-scope `BudgetLedger` (cumulative
+token/tool/delegation totals + a bounded recent rate window; order-independent,
+fail-closed — rules 4, 8). `evaluateBudget(ledger, scopeId, request, policy, now)`
+returns a decision **as data** (the M6.5 pattern): a spent cumulative cap is
+`exhausted` carrying `code: 'usage-exhausted'` (the M2.6 map, pinned by a
+**type-only compat assertion** as a `CapabilityDenyCode`, erased at build — rule 5);
+a full rate window is `throttle` with a `retryAfterMs` backpressure hint derived by
+pure comparison of the injected `now`; an absent policy dimension is ungoverned. It
+enforces nothing — the capability authorizer / preset / coordinator remain the
+enforcement points; node-owned, never a wire endpoint (rule 6); no scheduler or
+distributed limiter (rule 9).
 `@paios/observability` (M7.2, rule 9 justified) is a pure, deterministic, offline,
 node-owned contract projecting **one normalized, redaction-safe record stream**
 into **metrics, traces, and a rebuildable audit log** across

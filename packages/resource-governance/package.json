@@ -1,0 +1,26 @@
+{
+  "name": "@paios/resource-governance",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Resource governance — a pure, deterministic, offline, node-owned contract for durable rate/token/tool/delegation budgets and an explicit backpressure decision (allow/throttle/exhausted), rebuildable from node-owned consumption records; no scheduler, rate limiter, clock, timer, or dsh runtime",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/capability": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

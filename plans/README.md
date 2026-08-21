@@ -6,13 +6,36 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 7 (pilot hardening) is underway — M7.1 (service management), M7.2
-(observability), M7.3 (resource governance), M7.4 (security review), and M7.5 (upgrade drill)
-are DONE.** The next task is **M7.6 (third-node test)** — add a node without UI rebuild or
-topology change. Rule 13 does **not** apply until the M7 gate (M7.7), so continue in the same
-session/branch across M7.x.
+(observability), M7.3 (resource governance), M7.4 (security review), M7.5 (upgrade drill), and
+M7.6 (third-node test) are DONE.** The next task is **M7.7 (second workspace type)** — the
+knowledge UI validates shared platform contracts beyond coding, and is **the M7 gate**. Rule 13
+**applies** at M7.7 (start a fresh session on gate completion); continue in the same
+session/branch through M7.6.
 
 ## Completed plans
 
+- [`m7.6-third-node-test.md`](./m7.6-third-node-test.md) — the sixth Milestone 7 task (pilot
+  hardening): **third-node test** — "add a node without UI rebuild or topology change" — as an
+  **evidence task** (the M5.5/M5.6/M6.7 composition-proof precedent, **no new package/surface**,
+  rule 9): `tests/third-node.test.ts` adds a **third node C** to the shipped two-node fixtures.
+  **Key decision: the control plane and UI are N-agnostic PROJECTIONS of node-owned records** —
+  no central topology (no fixed node list/cluster membership/hardcoded-2); C enters through the
+  **same** ingest path as A and B, and the existing A/B records + UI entries are **byte-identical**
+  whether or not C exists. **Key evidence: no topology change** — the registry/directory record
+  shape and `resolveRoute` decision shape are invariant with 2 vs 3 nodes (only the count grows;
+  C routes to C with no invented mapping). **Key evidence: no UI rebuild** — `projectUiSnapshot`
+  (M4.2) maps over the registry/directory lists, so the 2- and 3-node snapshots share the
+  identical top-level + per-entry structure; C's entries only **append**. **Key decision: C is a
+  first-class peer in every plane** — authenticated (M2.2/M2.3, impostor rejected), routable
+  (M3.1/M3.2/M3.5), and a knowledge/coordination peer (M6.1–M6.5): C publishes into the same
+  shared catalog (search finds both B's and C's runbooks) and is a delegation destination whose
+  address is **derived from node data** (no coordinator authority), authorizing on its OWN policy
+  (deny `peer-unrecognized`). **Key decision: loss + autonomy generalize to three nodes** — the
+  plane rebuilds byte-identically and routes identically after control-plane loss (M3.6
+  generalized), and a solo-C plane still resolves/resumes/re-derives C's data independent of A/B
+  (rule 3). Leaks nothing node-owned (rules 4, 8). Delivered a 10-test offline scenario (46 files
+  / 540 tests). No dsh dependency, no protocol event, no toolchain bump. Rule 13 does **not**
+  apply (M7.6 is not the M7 gate)
 - [`m7.5-upgrade-drill.md`](./m7.5-upgrade-drill.md) — the fifth Milestone 7 task (pilot
   hardening): **upgrade drill** — the next dsh pin upgrade through compatibility and vertical
   tests, **the** deliberate-upgrade task (AGENTS.md rule 2). **Key decision: a newer pin

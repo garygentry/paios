@@ -17,8 +17,21 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/session-directory`, `@paios/connection-manager`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
-`@paios/coding-tool-policy`, `@paios/shared-entities`, and
-`@paios/knowledge-publication`. `@paios/knowledge-publication` (M6.2, rule 9
+`@paios/coding-tool-policy`, `@paios/shared-entities`,
+`@paios/knowledge-publication`, and `@paios/coordinator`.
+`@paios/coordinator` (M6.4, rule 9 justified) is a pure, deterministic, offline
+contract to discover a source from an M6.3 search hit, form one bounded,
+read-only delegation request bound to that source (reusing M3.5 routing to
+resolve it and the M2.6 `observe` tier as the read-only floor), and collect a
+provenance-stamped result as a node-local cross-node task **reference**. The
+coordinator forms and collects but never executes or grants — the destination
+independently authorizes (M6.5) — and keeps references only (ids, revision,
+timestamps), never an endpoint/address, grant, content, or log. The cross-node
+task record is a control-plane datum (`Coordinator; Node-local execution
+references`) that `@paios/routing` (stateless location), `@paios/capability`
+(node-side authorization), and `@paios/shared-entities` (discovery/read) each
+model no part of. `CoordinationLedger` rebuilds it by `requestId`.
+`@paios/knowledge-publication` (M6.2, rule 9
 justified) is a pure, deterministic, offline, node-owned contract turning a
 source node's **explicit selection** of one documentation collection into
 bounded, provenance-stamped M6.1 `document` reference records — the write-side of

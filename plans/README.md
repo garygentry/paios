@@ -6,13 +6,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
-entity schema), M6.2 (explicit publication), and M6.3 (search and freshness) are done.** The
-next task is **M6.4 (coordinator tools)** — discover a source, delegate one bounded request,
-collect the result. M6.3 is not the M6 gate, so continue in this session/branch (rule 13
-does not apply).
+entity schema), M6.2 (explicit publication), M6.3 (search and freshness), and M6.4
+(coordinator tools) are done.** The next task is **M6.5 (destination authorization)** — the
+remote node independently approves a delegation's scope and records an audit trail. M6.4 is
+not the M6 gate, so continue in this session/branch (rule 13 does not apply).
 
 ## Completed plans
 
+- [`m6.4-coordinator-tools.md`](./m6.4-coordinator-tools.md) — the fourth Milestone 6 task:
+  **coordinator tools** — discover a source, delegate one bounded request, collect the result
+  — as a **pure, deterministic, offline contract** in the M3.5/M6.3 discipline, delivered as a
+  **new package** `@paios/coordinator` (rule 9 justified: the cross-node task record is a
+  control-plane datum — "Coordinator; Node-local execution references" — that `@paios/routing`
+  (stateless location), `@paios/capability` (node-side authorization), and
+  `@paios/shared-entities` (discovery/read) each model no part of; coordination composes them
+  into a new boundary). **Key decision: discovery reuses M3.5 routing; the coordinator holds
+  no address** — `planDelegation` derives the source `(nodeId, workspaceId)` from a hit,
+  resolves it via an injected `RouteResolver` (`routeResolverFor` adapts `resolveRoute`), and
+  keeps only the resolved `nodeId`, never the endpoints/addresses routing returns (rules 3, 4).
+  **Key decision: the request is bounded and read-only** — a `DelegationRequest` may carry
+  only `observe` (`PRIVILEGE_TIERS[0]`, the M2.6 read-only floor; broader ⇒ `tier-too-broad`)
+  and no grant/credential/address; `collectResult` fail-closes unless a destination-produced
+  result **binds** (`requestId`, `sourceNodeId`) and carries provenance
+  (`sourceSessionId`/`sourceRevision`) with an effective policy no broader than read-only
+  (`request-mismatch`/`effect-overreach`) (rules 5, 8). **Key decision: the task record keeps
+  node-local references, rebuildable** — `deriveTaskRecord` is pure and body-free (no summary/
+  log; the answer stays on the source node), and `CoordinationLedger` rebuilds records by
+  `requestId` (order-independent, fail-closed). The coordinator **forms and collects, never
+  executes or grants** — the destination independently authorizes in M6.5. Delivered a 9-test
+  offline suite (37 files / 441 tests). No dsh dependency, no protocol event, no remote
+  execution/scheduler/agent hierarchy, no toolchain bump. Rule 13 does **not** apply (M6.4 is
+  not the M6 gate)
 - [`m6.3-search-and-freshness.md`](./m6.3-search-and-freshness.md) — the third Milestone 6
   task: **search and freshness** — a bounded **metadata/full-text query** over the shared
   catalog, **with authorization and source revision** — as a **pure, deterministic, offline

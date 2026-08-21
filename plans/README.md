@@ -5,14 +5,18 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M2.7 is next (protocol test kit — the M2 gate). Its first action is to create
-`m2.7-protocol-test-kit.md` and select the conformance-runner contract: the
-node-implementation-under-test interface, the fixture/vector format, and the
-authenticated-transport, durable-replay, idempotent-command, and capability-
-enforcement behaviors it asserts against any node implementation.
+M2 is complete. M3.1 is next (node registry — the first thin-control-plane
+task): a rebuildable directory of enrollment records, endpoints, versions,
+health, and capabilities, derived from node data and never an authority over it.
 
 ## Completed plans
 
+- [`m2.7-protocol-test-kit.md`](./m2.7-protocol-test-kit.md) — selected the
+  transport-agnostic IUT adapter seam, the versioned deterministic vector
+  format, and the schema/transport/replay/idempotency/capability behaviors the
+  runner asserts; delivered `@paios/protocol-test-kit` and a reference run
+  proving it passes a conforming node and fails deliberately broken ones,
+  closing the M2 gate
 - [`m2.6-capability-enforcement.md`](./m2.6-capability-enforcement.md) — proved
   the strict caller assertion, node-self-signed grant, narrowing delegation,
   operation/tier mapping, approval freshness, revocation/offline tolerance,

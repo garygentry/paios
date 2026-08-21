@@ -82,6 +82,28 @@ importers:
         specifier: 4.4.3
         version: 4.4.3
 
+  packages/capability:
+    dependencies:
+      '@paios/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@paios/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@paios/transport':
+        specifier: workspace:*
+        version: link:../transport
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/dynamic-coding-preset:
     dependencies:
       '@deepseek-ai/cordis':

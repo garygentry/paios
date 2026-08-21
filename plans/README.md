@@ -5,14 +5,18 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M2.6 is next. Its first action is to create
-`m2.6-capability-enforcement.md` and select the strict caller assertion,
-node-issued grant, operation/resource mapping, approval freshness,
-revocation/local-policy, offline/stale, audit, and authorization-before-
-idempotency contract before wiring destination-node policy decisions.
+M2.7 is next (protocol test kit — the M2 gate). Its first action is to create
+`m2.7-protocol-test-kit.md` and select the conformance-runner contract: the
+node-implementation-under-test interface, the fixture/vector format, and the
+authenticated-transport, durable-replay, idempotent-command, and capability-
+enforcement behaviors it asserts against any node implementation.
 
 ## Completed plans
 
+- [`m2.6-capability-enforcement.md`](./m2.6-capability-enforcement.md) — proved
+  the strict caller assertion, node-self-signed grant, narrowing delegation,
+  operation/tier mapping, approval freshness, revocation/offline tolerance,
+  audit-safe denials, and the authorization-before-idempotency boundary
 - [`m2.5-idempotent-commands.md`](./m2.5-idempotent-commands.md) — proved
   bounded node-owned request binding, duplicate/conflict behavior, conservative
   interrupted recovery, and public rc.6 prompt/steer/interrupt/approval seams

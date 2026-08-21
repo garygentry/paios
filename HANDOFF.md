@@ -1,89 +1,92 @@
-# Handoff — M2.5 idempotent commands complete
+# Handoff — M2.6 capability enforcement complete
 
 **Last updated:** 2026-08-20
 
 ## Current state
 
-M2.5 is complete on `codex/foundation`. The branch began this task clean at
-`0e77579`, exactly three commits above `origin/codex/foundation` at `6a30ae7`;
-the protected history through M2.4 was preserved without rewriting or pushing.
-M2.5 is committed as `protocol: add idempotent session commands`; resolve its
-hash from Git.
+M2.6 is complete on `codex/foundation`. The branch began this task clean at
+`8f47f25` (M2.5), four commits above `origin/codex/foundation` at `6a30ae7`;
+the protected history through M2.5 was preserved without rewriting or pushing.
+M2.6 is committed with a `security:` prefix; resolve its hash from Git.
 
-The new private `@paios/session-commands` package supplies strict command-v1
-receipts/closed values inside M2.3 framing, exact canonical request digests, a
-versioned bounded node-local SQLite request store, atomic claim/completion and
-expiry transitions, non-evicting tombstones, concurrent duplicate joining,
-different-payload conflicts, `expectedEventSeq` enforcement, client-loss
-independence, conservative restart interruption, and quiescent disposal.
+The new private `@paios/capability` package supplies destination-node
+authorization for every session and workspace command. Its
+`CapabilityAuthorizer.admission()` is wired into `@paios/session-commands`
+through the existing `SessionCommandAdmission` seam, which was widened
+backward-compatibly to carry the in-frame `{ assertion, grant }` authorization
+envelope (`SessionCommandAdmission` gained an optional third argument;
+`SessionCommandSubmitOptions` gained `authorization`). All M2.5 behavior and its
+tests are unchanged.
 
-The private exact-pinned rc.6 adapter uses public live Agent/Session,
-followup/steer, inbox, cancel/whenIdle, approval request, session event, and
-flush seams. M2.4 now projects the reviewed durable `approval/decided` fact to
-M2.1 `approval.outcome`; all other raw command, approval, prompt, and runtime
-data stays private. The gateway can relay/retry but owns no command log,
-ordering, deduplication, or execution.
-
-M2.5 adds no caller assertion, grant, authorization policy, delegation
-enforcement, protocol conformance kit, remote execution, UI, worktree,
-scheduler, event bus, general agent hierarchy, external model, credential,
-runtime state, or stock dsh HTTP exposure. Authentication and descriptive
-capabilities still grant no command authority; M2.6 remains required.
+Authorization runs at the M2.5 seam strictly before the canonical digest and
+the idempotency-store lookup. Every fine-grained deny collapses to the M2.5
+`forbidden` closed value on the wire, so denials leak no oracle; the reason
+lives only in the durable audit record.
 
 ## Proven contract
 
-- SHA-256 binds each `requestId` to an exact versioned tuple of every M2.1
-  command field. The durable record stores the digest and reviewed metadata,
-  never prompt/steer text or approval payload.
-- The node transactionally assigns `commandSeq` and commits an in-flight claim
-  before dsh invocation. Normal completion captures the authoritative dsh
-  `throughEventSeq`, awaits `ctx.sessions.flush`, then commits the final receipt.
-- An identical in-flight retry receives the same accepted receipt; a completed
-  retry receives the exact final value; different content conflicts. One
-  distinct command owns a session boundary at a time and no command queue is
-  introduced.
-- Defaults are 1,024 durable bindings, 4 MiB logical record bytes, 24-hour full
-  results, 32 active executions, 32 duplicate waiters, 64 pending approvals,
-  8 KiB command values, and M2.3's existing 128 KiB carrier frame.
-- Expired results become permanent digest tombstones and return
-  `stale-request`; they are not silently forgotten or re-executed. A full
-  bounded tombstone set refuses new unique commands until a future explicit
-  store-generation/reset contract exists.
-- Client/gateway loss cancels only its wait; admitted node work continues.
-  Service shutdown aborts private adapters and drains listeners. On restart,
-  every crash-left in-flight record becomes retained non-retryable
-  `interrupted`; completed records remain exact.
-- A local rc.6 SQLite/Cordis integration proves prompt, steer, interrupt to
-  idle, approval asked/decided, flush ordering, listener disposal, fresh-node
-  session resume, and completed command retry without a second model call.
+- **Caller assertion:** strict, frozen, single-request value validated for
+  signature, `audienceNodeId === nodeId === command.nodeId`,
+  `gatewayServiceId === context.peerId`, `requestId === command.requestId`,
+  freshness, and a ≤ 5-minute lifetime. An identical retry is honored; a
+  distinct assertion for a still-seen request is `assertion-replay`.
+- **Node grant:** strict, **node-self-signed** value binding grantId, node,
+  principal, scope (workspace/session), operations, resource selectors, tier,
+  requiredApprovalLevel, expiry, and maxUses. The gateway may relay but cannot
+  forge or widen it.
+- **Delegation:** a bounded (depth 4) narrowing chain; any widening of
+  operations, resources, tier, or expiry is `delegation-overreach`; the leaf
+  principal must match the assertion. The chain is validated, never executed
+  across nodes.
+- **Operation/tier map:** prompt/steer/interrupt and `approval.respond(deny)`
+  are Workspace-tier, non-consequential; `approval.respond(approve)` derives its
+  operation and tier from the pending approval (Workspace/Operate/Publish), with
+  unknown pending treated as conservative Operate-tier consequential. No session
+  command reaches Administer.
+- **Approval freshness:** consequential operations require both a fresh
+  operation-bound approval and step-up authentication within 5 minutes; network
+  membership never suffices.
+- **Revocation/offline:** revoked principal or grant deny closed. When the
+  signed revocation status is stale, the node finishes already-admitted narrow
+  work (admitted-grant cache, tier < Publish) but denies new or broad remote
+  work with `status-stale`. The admitted-grant cache is authorization-local
+  state, never the idempotency store.
+- **Usage:** distinct requests per grant are bounded by maxUses; idempotent
+  retries do not consume a use; tracking maps are bounded (`capacity`).
+- **Audit:** every allow and deny emits a durable, frozen, bounded record with
+  no signature, token, key, prompt/steer text, or approval payload.
 
-This is an at-most-one-dispatch-attempt boundary, not exactly-once side
-effects. Rc.6 has no public downstream durable session-event registration, and
-the request store cannot share a transaction with dsh persistence. M2.5 does
-not patch that catalog, invent an event sequence, or hide the crash window.
-Full rationale is in
-[`Finding M2.5`](./reference/findings/M2.5-idempotent-commands.md), with
-executable evidence in
-[`tests/session-commands.test.ts`](./tests/session-commands.test.ts).
+M2.6 adds no M2.7 conformance kit, remote execution, UI, delegation execution,
+scheduling, event bus, agent hierarchy, external model, credential, runtime
+state, or stock dsh HTTP exposure. Signature verification, local policy,
+revocation status, the pending-approval directory, and approval freshness are
+injected primitives; real key distribution and OIDC/WebAuthn step-up remain
+later work behind those seams.
 
 ## Immediate next task
 
-Execute M2.6 Capability enforcement from [`ROADMAP.md`](./ROADMAP.md).
+Execute **M2.7 Protocol test kit** from [`ROADMAP.md`](./ROADMAP.md). It closes
+the M2 gate: a conformance runner usable against any node implementation.
 
-The first action is to create `plans/m2.6-capability-enforcement.md` and,
-before wiring policy decisions, specify the strict short-lived caller
-assertion, node-issued grant, delegation, approval-freshness,
-revocation/local-policy inputs, operation/resource mapping for every existing
-M2.1/M2.5 request, deny codes, durable audit record, offline/stale behavior,
-and the exact authorization-before-idempotency lookup boundary. Reuse M2.2
-identities, M2.3 authenticated context, M2.4 session coverage, and M2.5 stable
-request binding. Do not add M2.7 conformance infrastructure, remote execution,
-UI, delegation execution, scheduling, an event bus, or stock dsh HTTP early.
+The first action is to create `plans/m2.7-protocol-test-kit.md` and select the
+conformance-runner contract before implementation: the interface a
+node-implementation-under-test must expose, the fixture/vector format, and the
+authenticated-transport (M2.3), durable-replay (M2.4), idempotent-command
+(M2.5), and capability-enforcement (M2.6) behaviors the kit asserts — including
+the audit-safe denial and authorization-before-idempotency guarantees. Reuse the
+M2.1 protocol schemas, M2.2 identities, M2.3 transport context, M2.4 stream
+coverage, M2.5 request binding, and M2.6 authorizer. Do not add remote
+execution, UI, or a scheduler.
+
+Because M2.7 closes the M2 milestone gate, follow AGENTS.md rule 13 at its
+completion: recommend a fresh session and print a self-contained, paste-ready
+prompt for M3.1, preserved in this file.
 
 ## Repository state to preserve
 
-The completed history beneath M2.5 is:
+The completed history beneath M2.6 is:
 
+- `8f47f25` `protocol: add idempotent session commands`
 - `0e77579` `protocol: add durable session stream`
 - `78a0559` `security: add authenticated transport`
 - `38d908a` `identity: add enrollment state machine`
@@ -96,19 +99,19 @@ The completed history beneath M2.5 is:
 - `02d622f` `node: add explicit workspace catalog`
 - `c5f79d2` `node: add minimal node core service`
 
-Do not rewrite this history. M2.2 through M2.5 have not been pushed by this
+Do not rewrite this history. M2.2 through M2.6 have not been pushed by this
 session; `origin/codex/foundation` remains at `6a30ae7`.
 
 ## Validation
 
-- `pnpm typecheck`: passes for root contracts and all ten private packages
-- `pnpm build`: passes for all ten private packages
-- `pnpm test`: 12 files, 105 tests pass, including TLS loopback and rc.6 SQLite
-- Targeted M2.5 evidence: 1 file, 15 tests pass
+- `pnpm typecheck`: passes for root contracts and all eleven private packages
+- `pnpm build`: passes for all private packages
+- `pnpm test`: 13 files, 125 tests pass (M2.5 baseline was 12 / 105)
+- Targeted M2.6 evidence: 1 file, 20 tests pass
 - Canonical/active Markdown links: all local targets resolve
 - `git diff --check`: passes
-- Active-change credential/private-key/runtime/path/sensitive/raw-event/queue
-  scan: passes; terms occur only in contracts, documentary exclusions,
-  synthetic sentinels, private adapter types, and bounded test state; no
-  private material, portable path, runtime state, or unbounded command queue is
-  tracked
+- Active-change credential/private-key/runtime/path/raw-event/queue scan:
+  passes; the only sensitive-looking strings are synthetic HMAC test secrets and
+  a synthetic prompt sentinel in test fixtures; no private material, portable
+  path, runtime state, or unbounded queue is tracked. The only lockfile change
+  links the new `@paios/capability` workspace package with no dependency drift.

@@ -54,7 +54,7 @@ the stock unauthenticated web endpoint.
 | M2.3 Authenticated transport | done | Encrypted mutual authentication under ADR-0003/0004 |
 | M2.4 Durable replay/live tail | done | Resume from revision with no gaps/duplicates, bounded payloads and backpressure |
 | M2.5 Idempotent commands | done | Prompt/steer/interrupt/approve tolerate reconnect and retry |
-| M2.6 Capability enforcement | pending | Destination-node authorization for session and workspace operations |
+| M2.6 Capability enforcement | done | Destination-node authorization for session and workspace operations |
 | M2.7 Protocol test kit | pending | Conformance runner usable against any node implementation |
 
 **Gate:** a second process operates a node over the authenticated protocol,

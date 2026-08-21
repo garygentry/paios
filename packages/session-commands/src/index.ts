@@ -64,10 +64,12 @@ export interface SessionCommandTarget {
 export type SessionCommandAdmission = (
   context: Readonly<TransportIdentityContext>,
   command: ProtocolCommand,
+  authorization?: unknown,
 ) => boolean | Promise<boolean>
 
 export interface SessionCommandSubmitOptions {
   readonly signal?: AbortSignal
+  readonly authorization?: unknown
 }
 
 export class SessionCommandTargetError extends Error {
@@ -160,7 +162,7 @@ export class SessionCommandService {
       return boundClosed('unauthenticated', command, true, false)
     }
     let allowed = false
-    try { allowed = await this.admit(context, command) }
+    try { allowed = await this.admit(context, command, options.authorization) }
     catch { allowed = false }
     if (!allowed) return boundClosed('forbidden', command, false, false)
     if (options.signal?.aborted) return boundClosed('cancelled', command, true, false)

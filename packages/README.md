@@ -18,8 +18,32 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
 `@paios/coding-tool-policy`, `@paios/shared-entities`,
-`@paios/knowledge-publication`, `@paios/coordinator`, and
-`@paios/delegation-authorization`.
+`@paios/knowledge-publication`, `@paios/coordinator`,
+`@paios/delegation-authorization`, and `@paios/service-lifecycle`.
+`@paios/service-lifecycle` (M7.1, rule 9 justified) is a pure, deterministic,
+offline, node-owned contract wrapping the M1.2 node kernel with **clean
+startup/shutdown, reboot survival, health checks, and log retention** — the
+service-level generalization of M1.7's node autonomy. It is a new package for the
+M6.4/M6.5/M5.2 reasons: a distinct node-owned datum **and** purity that neither
+`@paios/node-core` (a live cordis kernel modeling only `alive|stopping` node
+health) nor the dsh-coupled `@paios/session-lifecycle` models — **not** the
+M6.3/M6.6 same-datum precedent, since the datum, charter, and purity all differ. A
+`starting → ready → draining → stopped` (+ `failed`) **phase machine** with
+idempotent transitions and a `generation` epoch (the M5.2 fresh-epoch rule); a
+clean `stop` requires a prior `drain` (no abrupt-kill edge) **and** a quiesced
+`QuiescenceProbe` seam, reusing the M1.2 quiescent-disposal contract as a pure
+injected probe. **Reboot survival** (`foldServiceLifecycle`/`fromRecords`) is a
+byte-identical, order-independent, fail-closed fold of node-owned records (the
+M5.6/M3.6 precedent, rules 3, 8). The **health check** `projectServiceHealth`
+**extends** M1.2 bounded health with the operational `phase` (the kernel
+`state`/`issues` carried verbatim, proven node-core's by a **type-only compat
+assertion**, erased at build so `dist` imports only zod) as a redaction-safe read
+model — never a new wire endpoint (the M5.4 node-owned-snapshot precedent, rule 6).
+**Log retention** `planRetention` is a bounded, node-local retain/prune decision
+over the node's OWN log-segment **metadata** (opaque ids + coarse `sizeUnits`,
+never a path/body) at an injected `now` — a decision not a deletion, no centralized
+log platform (rule 9), no session-log copy (rule 4). The manager **executes
+nothing**: an opaque `LifecyclePlan` grants nothing.
 `@paios/delegation-authorization` (M6.5, rule 9 justified) is a pure,
 deterministic, offline contract for the **destination node** to independently
 approve the scope of one bounded cross-node delegation against its OWN local

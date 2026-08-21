@@ -5,14 +5,40 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 6 (shared knowledge and bounded coordination) is COMPLETE — the M6 gate is
-MET (all of M6.1–M6.7 done).** The next task is **M7.1 (service management)**, the first
-Milestone 7 (pilot hardening) task. M6.7 **was** the M6 gate, so rule 13 applies: start
-Milestone 7 in a **fresh session** using the paste-ready M7.1 prompt at the bottom of
-[`HANDOFF.md`](../HANDOFF.md).
+**Milestone 7 (pilot hardening) is underway — M7.1 (service management) is DONE.** The
+next task is **M7.2 (observability)** — metrics/traces/audit for node, session, task,
+policy, and transport state. Rule 13 does **not** apply until the M7 gate (M7.7), so
+continue in the same session/branch across M7.x.
 
 ## Completed plans
 
+- [`m7.1-service-management.md`](./m7.1-service-management.md) — the first Milestone 7
+  task (pilot hardening): **service management** — clean startup/shutdown, reboot
+  survival, health checks, and log retention — as a **pure, deterministic, offline,
+  node-owned contract** in the M5.2/M1.7 discipline, delivered as a **new package**
+  `@paios/service-lifecycle` (rule 9 justified — the M6.4/M6.5/M5.2 new-package reasoning:
+  a distinct node-owned datum **and** purity that neither `@paios/node-core` — a live
+  cordis kernel modeling only `alive|stopping` node health — nor the dsh-coupled
+  `@paios/session-lifecycle` models; **not** the M6.3/M6.6 same-datum precedent, since the
+  datum, charter, and purity all differ). **Key decision: extend M1.2 bounded health, do
+  not fork it** — `projectServiceHealth` carries the kernel's own `NodeHealthState`/
+  `issues` verbatim and adds only the operational `phase`, proven node-core's by a
+  **type-only compat assertion** (erased at build; `dist` imports only zod) — the M6.5/M3.4
+  compat precedent — and it is a **read model, never a new wire endpoint** (the M5.4
+  node-owned-snapshot precedent, rule 6). **Key decision: clean shutdown always quiesces
+  first** — a `stop` requires a prior `drain` (no abrupt-kill edge) **and** a quiesced
+  `QuiescenceProbe` seam (`not-quiesced`), reusing the M1.2 quiescent-disposal contract
+  modeled as a pure injected probe. **Key decision: reboot survival is a fold of
+  node-owned records** — `foldServiceLifecycle`/`fromRecords` reconstruct the phase/
+  generation/seq registry byte-identically and order-independently, a reboot re-opening the
+  service as a fresh `generation` (the M5.6/M3.6 + M5.2 precedents, rules 3, 8). **Key
+  decision: log retention is a node-local metadata decision, not a deletion** —
+  `planRetention` decides retain/prune over the node's own log-segment metadata (opaque
+  ids + coarse `sizeUnits`, never a path/body) at an injected `now`; no centralized log
+  platform (rule 9), no session-log copy (rule 4). The manager **executes nothing** (an
+  opaque `LifecyclePlan` grants nothing). Delivered an 18-test offline suite (41 files /
+  490 tests). No dsh dependency, no protocol event, no toolchain bump. Rule 13 does **not**
+  apply (M7.1 is not the M7 gate)
 - [`m6.7-mvp-integration.md`](./m6.7-mvp-integration.md) — the seventh and **last**
   Milestone 6 task (**the Milestone 6 gate**): steps **seven through ten of `docs/mvp.md`**
   reproduced as **one deterministic, offline, integrated scenario test**

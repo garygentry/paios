@@ -386,6 +386,22 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  packages/service-lifecycle:
+    dependencies:
+      '@paios/node-core':
+        specifier: workspace:*
+        version: link:../node-core
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/session-commands:
     dependencies:
       '@deepseek-ai/cordis':

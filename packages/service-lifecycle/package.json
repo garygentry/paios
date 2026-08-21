@@ -1,0 +1,26 @@
+{
+  "name": "@paios/service-lifecycle",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Service lifecycle — a pure, node-owned contract wrapping the node kernel with clean startup/shutdown, reboot-survival, a bounded health projection extending M1.2 node-core health, and node-local log retention; no real process, signal, timer, filesystem, or dsh runtime",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/node-core": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

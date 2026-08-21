@@ -3,10 +3,12 @@ import {
   projectSessionContext,
   projectSessionDiff,
   projectSessionTests,
+  projectSessionToolActivity,
   type CallerContext,
   type DiffSummary,
   type RepoSelection,
   type TestStatus,
+  type ToolActivityView,
   type UiRuntimeViews,
   type WorkspaceContext,
 } from '@paios/ui-runtime'
@@ -52,6 +54,8 @@ export interface CodingWorkspaceView {
   readonly diff?: DiffSummary
   /** The selected session's test status; absent when not projected or no session selected. */
   readonly tests?: TestStatus
+  /** The selected session's structured tool-activity feed (M5.4); absent when not projected or no session selected. */
+  readonly activity?: ToolActivityView
   readonly notice?: CodingNotice
 }
 
@@ -92,6 +96,7 @@ export function projectCodingWorkspace(
   let files: WorkspaceContext | undefined
   let diff: DiffSummary | undefined
   let tests: TestStatus | undefined
+  let activity: ToolActivityView | undefined
   let notice: CodingNotice | undefined
 
   if (sessionId === undefined) {
@@ -108,6 +113,8 @@ export function projectCodingWorkspace(
     if (d !== undefined && d.sessionId === sessionId && d.nodeId === nav.nodeId) diff = d
     const t = projectSessionTests(views, sessionId)
     if (t !== undefined && t.sessionId === sessionId && t.nodeId === nav.nodeId) tests = t
+    const a = projectSessionToolActivity(views, sessionId)
+    if (a !== undefined && a.sessionId === sessionId && a.nodeId === nav.nodeId) activity = a
     if (caller === null) notice = 'no-caller'
   }
 
@@ -122,6 +129,7 @@ export function projectCodingWorkspace(
     ...(files === undefined ? {} : { files }),
     ...(diff === undefined ? {} : { diff }),
     ...(tests === undefined ? {} : { tests }),
+    ...(activity === undefined ? {} : { activity }),
     ...(notice === undefined ? {} : { notice }),
   })
 }

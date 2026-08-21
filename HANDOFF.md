@@ -1,158 +1,159 @@
-# Handoff — M5.3 COMPLETE (coding tool policy); M5.4 next (structured activity)
+# Handoff — M5.4 COMPLETE (structured activity); M5.5 next (mobile-to-desktop scenario)
 
 **Last updated:** 2026-08-21
 
 ## Current state
 
 **Milestone 5 (remote coding vertical slice) is in progress on `codex/foundation`.**
-M5.1 (coding workspace plugin), M5.2 (worktree lifecycle), and M5.3 (coding tool policy)
-are **done**. Milestones 0–4 remain complete (the M4 gate is met: the same active remote
-session is controllable on mobile and desktop, including reconnect and an approval, as a
-tested accessibility/mobile contract).
+M5.1 (coding workspace plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy), and
+M5.4 (structured activity) are **done**. Milestones 0–4 remain complete (the M4 gate is
+met: the same active remote session is controllable on mobile and desktop, including
+reconnect and an approval, as a tested accessibility/mobile contract).
 
-M5.3 delivered the **coding tool policy** — which coding tools a node authorizes inside
-an isolated worktree, and how commit/push/PR are separately gated — as a **pure,
-deterministic, offline, node-local contract**, as a **new package**
-`@paios/coding-tool-policy` (rule 9 justified). No real git process, filesystem, or tool
-execution; no dsh dependency, no protocol event, no toolchain bump; weakens no existing
-enforcement (rule 5).
+M5.4 delivered the **structured tool-activity feed** — a session's tool progress and
+outputs projected into bounded, redaction-safe mobile/desktop activity nodes that compose
+with the M4.3 conversation and the M5.1 panels — as **pure, offline view-models** with
+**no new package** (rule 9), **no new protocol event**, no dsh dependency, and no
+toolchain bump.
 
-**M5.3 does NOT complete the Milestone 5 gate, so AGENTS.md rule 13 does not apply.**
-The next task is **M5.4 — Structured activity**. The paste-ready M5.4 prompt is at the
-bottom of this file; continuing in the same or a new session is fine.
+**M5.4 does NOT complete the Milestone 5 gate, so AGENTS.md rule 13 does not apply.**
+The next task is **M5.5 — Mobile-to-desktop scenario**. The paste-ready M5.5 prompt is at
+the bottom of this file; continuing in the same or a new session is fine.
 
-## What M5.3 built
+## What M5.4 built
 
-M5.3 is a **distinct enforcement point** — node-local coding-tool gating — separate from
-`@paios/capability` (remote-command authorization) and `@paios/dynamic-coding-preset`
-(dsh-coupled live tool composition), so it is its own pure package that **composes** the
-capability tier vocabulary (types only) × the M5.2 worktree state (a structural seam).
-Both existing charters stay intact.
+**Key decision — node-owned snapshot, not a new protocol event** (the M5.1-deferred
+choice): M2.1's event family deliberately excludes tool arguments/results, and M5.1
+already models coding state as node-owned snapshots, so M5.4 projects a bounded
+tool-activity snapshot whose per-node `phase` advances as the `network-only` read
+refreshes at a new revision (keyed by `sourceSeq`). This satisfies "project tool progress
+into useful nodes" without widening the closed wire event family; a genuine sub-second
+streaming event stays future protocol work, and the snapshot shape leaves room for it.
 
-- **`@paios/coding-tool-policy` `src/index.ts`** — the whole contract:
-  - `CODING_TOOL_KINDS` + the frozen `POLICY` taxonomy: `read`/`git-inspect` (`observe`,
-    node-authorized); `write`/`edit` (`workspace.write`, `workspace`, node-authorized);
-    `test` (`workspace`, node-authorized — a bounded sandboxed check, so no
-    `process.execute` operation); `commit`/`push`/`open-pull-request`
-    (`repository.publish`, `publish`, approval-required, consequential). Every tool is
-    `worktreeBound`.
-  - `classifyCodingTool(tool)` (fail-closed `undefined` on unknown).
-  - The `CodingPolicyDeps` seams (`worktreeStateOf`, `publishApprovalStatus`) and
-    `authorizeCodingTool(request, deps)` → the frozen `CodingAuthorization`:
-    **active-worktree gate first** (isolation, rule 4 — a non-active/unknown worktree
-    denies `worktree-inactive`), then a node-authorized allow with no approval consulted,
-    or an approval-required freshness check (`fresh` ⇒ allowed; `stale` ⇒
-    `approval-stale`; `absent` ⇒ `approval-required`). Malformed input throws
-    `invalid-input`; the approval seam is consulted **only** for gated tools.
+- **`@paios/ui-runtime` `src/coding.ts`** — `projectToolActivity(snapshot)` → frozen
+  `ToolActivityView`: `ToolActivityNode`s with an opaque `activityId`, a `kind` enum
+  (mirroring the M5.3 tools), a `phase` enum
+  (`pending`/`running`/`succeeded`/`failed`/`skipped`/`awaiting-approval` — the last
+  surfaces the M5.3 gate), a monotonic `seq`, timestamps, and an optional opaque `pathId`
+  + node `label`. Strict `zod`, fail-closed `invalid-source`; sorted by `seq` so a
+  shuffled snapshot is byte-identical (order-independent, rule 8); bounded
+  (`CODING_LIMITS.activities`) with the M5.1 truncation invariant; single source of truth.
+  Added the **optional** `CodingContextView.getActivity?` seam (absent ⇒ no feed) and
+  `projectSessionToolActivity`.
+- **`@paios/conversation` `src/coding.ts`** — `projectCodingWorkspace` embeds the
+  `activity` feed for a known, selected session, only when the node projected it, dropping
+  a snapshot naming a different session/node. It occupies the M4.3 `details` region
+  (phone `sheet` / desktop `panel`), conversation primary — so the rule-7 mobile matrix is
+  the same M4.8 contract.
 
-The decision executes nothing, grants nothing, and weakens no enforcement — the M1.5
-preset guard/sandbox and the M2.6 approval flow remain the enforcers; M5.3 selects the
-policy they consult. It is a pure function of `(tool, worktree state, approval freshness)`,
-rebuildable (rule 8) and node-autonomous (rule 3).
+Strict redaction: an activity node carries only ids/enums/`seq`/timestamps/opaque
+`pathId`/label — never a tool argument, output, file content, hunk, raw path, or approval
+payload. Result detail lives in the M5.1 `TestStatus`/`DiffSummary` panels; the feed is
+the temporal progress log.
 
 ## Artifacts changed
 
-- **New package** (rule 9 justified): `packages/coding-tool-policy/` (`package.json`,
-  `tsconfig.json`, `src/index.ts`).
-- **Tests:** `tests/coding-tool-policy.test.ts` (15, offline; wires a real
-  `WorktreeManager` into the worktree seam).
-- **Docs:** `reference/findings/M5.3-coding-tool-policy.md`;
-  `plans/m5.3-coding-tool-policy.md`; `plans/README.md`; `packages/README.md` (new
-  package); `ROADMAP.md` (M5.3 → done); this handoff.
-- **Lockfile:** `pnpm-lock.yaml` gains only the new workspace importer (no new external
-  dependency).
+- **Additions** (no new package, rule 9): the tool-activity contract in
+  `@paios/ui-runtime` `src/coding.ts` and the composition in `@paios/conversation`
+  `src/coding.ts`.
+- **Edits**: `@paios/ui-runtime` `src/index.ts` (exports).
+- **Tests:** `tests/structured-activity.test.ts` (11, offline).
+- **Docs:** `reference/findings/M5.4-structured-activity.md`;
+  `plans/m5.4-structured-activity.md`; `plans/README.md`; `ROADMAP.md` (M5.4 → done);
+  this handoff. `packages/README.md` unchanged (no new package). No lockfile change.
 
 ## Repository state to preserve
 
 Do not rewrite completed history. `origin/codex/foundation` is at `80c1c6e` (M3.3); the
 unpushed commits above it are M3.4–M3.6, M4.1–M4.8 (through `6ae9771`), the M4.8 handoff
 note (`219f20f`), M5.1 (`973c1df`), the M5.1 handoff note (`f8a6121`), M5.2 (`ec4163a`),
-the M5.2 handoff note (`c3a1bef`), and M5.3 (`deb5f06`).
+the M5.2 handoff note (`c3a1bef`), M5.3 (`deb5f06`), the M5.3 handoff note (`31d7cb8`),
+and now M5.4.
 
 ## Validation
 
-- `pnpm test`: **30 files / 361 tests pass** (M5.2 baseline 29 / 346; +1 file / +15
-  tests, all in `coding-tool-policy`).
+- `pnpm test`: **31 files / 372 tests pass** (M5.3 baseline 30 / 361; +1 file / +11
+  tests, all in `structured-activity`).
 - `pnpm typecheck` / `pnpm build`: pass for the root and all private packages.
-- `git diff --check`: clean. Active-change scan: no credential, private key, path,
-  runtime state, socket, or timer; the package holds no dsh, network, DOM, git,
-  filesystem, or tool-execution surface. The no-leak test asserts the decision carries
-  only the tool kind, tier, operation enum, gate, flags, worktree id, and code — no path,
-  git command, file content, secret, message, or approval payload.
+- `git diff --check`: clean; no lockfile change (no new package). Active-change scan: no
+  credential, private key, portable path, runtime state, socket, or timer; the additions
+  carry only ids, enums, counts, opaque pathIds, and timestamps. The no-leak test asserts
+  no tool argument, output, content, hunk, raw path, message/error body, credential,
+  fingerprint, address, requestId, or approvalId.
 
-## Next task (paste-ready prompt for M5.4)
+## Next task (paste-ready prompt for M5.5)
 
 ```
-Continue the paios roadmap on branch codex/foundation. Milestone 5 (remote coding
-vertical slice) is in progress: M5.1 (coding workspace plugin), M5.2 (worktree
-lifecycle), and M5.3 (coding tool policy) are DONE. M5.3 shipped @paios/coding-tool-policy
-— a pure, node-local contract classifying coding tools onto the M2.6 privilege tiers:
-inspect/edit/test node-authorized inside an ACTIVE M5.2 worktree; commit/push/PR gated as
-repository.publish behind a fresh, worktree-bound approval; every tool worktree-bound
-(authorizeCodingTool is a pure, fail-closed decision composing capability's tiers ×
-worktree state via seams). It executes nothing and weakens no enforcement. Do the NEXT
-task: M5.4 — Structured activity.
+Continue the paios roadmap on branch codex/foundation. Milestone 5 (remote coding vertical
+slice) is in progress: M5.1 (coding workspace plugin), M5.2 (worktree lifecycle), M5.3
+(coding tool policy), and M5.4 (structured activity) are DONE. The coding read/plan
+surface now exists end to end as pure offline contracts: repo/session selection + the
+responsive conversation + files/diff/tests + the tool-activity feed (@paios/ui-runtime,
+@paios/conversation), the worktree lifecycle (@paios/worktree-lifecycle), and the coding
+tool policy (@paios/coding-tool-policy) — all node-owned, holding no execution authority.
+Do the NEXT task: M5.5 — Mobile-to-desktop scenario.
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. M5.4 projects tool progress/outputs into mobile/desktop nodes,
-   so rule 8 (one source of truth — the node owns tool activity; every projection is
-   rebuildable), rule 7 (mobile is an acceptance target — the projected nodes must be
-   useful and tested at phone width, reconnect, suspension, device-handoff), rule 3 (node
-   autonomy — projections survive control-plane/UI loss), rule 6 (no unauthenticated
-   exposure), and rule 9 (prefer folding; do not add a general event bus) all govern.
-2. HANDOFF.md — current state; M5.1 + M5.2 + M5.3 done, M5.4 next.
-3. ROADMAP.md — the M5.4 row ("Tool progress and outputs project into useful mobile/
-   desktop nodes") and the Milestone 5 Gate. Read M5.5 (mobile-to-desktop scenario) and
-   M5.6 (failure recovery) so M5.4's projections leave room for them.
-4. docs/mvp.md (the coding scenario steps), docs/architecture/overview.md, docs/vision.md,
-   and the relevant ADRs. Findings M2.1 (the protocol — NOTE: it has NO diff/file/test/
-   tool-output event; inventing one is protocol work, so M5.1 modeled coding state as
-   node-owned SNAPSHOTS rather than events — decide deliberately whether M5.4 streams via
-   snapshots or needs a bounded, redaction-safe structured-activity event), M2.4 (durable
-   replay/live tail — the bounded, backpressured event stream any streaming projection
-   rides), M3.4 (@paios/projection-store — the rebuildable fold-from-node-events pattern,
-   keyed by source revision), M4.3 (the responsive ConversationView the activity nodes
-   compose into), M4.7 (the notification sibling-projection pattern), M5.1 (the coding read
-   contracts + the OPTIONAL coding seam a streamed projection can fill), and M5.3 (the gate
-   state — e.g. "commit needs approval" — that can project alongside tool activity).
-5. Decide M5.4 as DETERMINISTIC, OFFLINE contracts in the M3.4/M4.7/M5.1 discipline:
-   structured tool progress and outputs (start/progress/result/error, bounded and
-   redaction-safe — NO file content, hunk, raw output text, secret, or path; counts/enums/
-   ids/opaque pathIds only, like M5.1) projected into useful mobile/desktop activity nodes
-   that compose with the M4.3 conversation and the M5.1 panels, WITHOUT a real tool
-   process, socket, timer, or toolchain bump, and WITHOUT a general event bus (rule 9).
-   Prefer folding into @paios/projection-store (a redacted sibling fold) and/or
-   @paios/ui-runtime + @paios/conversation (the M5.1 coding seam / presentation) over a new
-   package; add a package only if a genuinely new datum/boundary justifies it, with the
-   rationale recorded. If M5.4 needs a new bounded structured-activity event, define it as
-   a versioned, redaction-safe, fail-closed protocol schema (M2.1 discipline) — that is the
-   deliberate protocol step M5.1 deferred here.
+1. AGENTS.md — hard rules. M5.5 is an integrated scenario, so rule 7 (mobile is an
+   acceptance target — narrow-screen, reconnect, suspension, device-handoff must be
+   tested), rule 3 (node autonomy — node A continues during the mobile disconnect), rule 8
+   (one source of truth — desktop rebuilds from node data; no duplicated commands/messages),
+   rule 6 (no unauthenticated exposure), and rule 9 (keep the system small — prefer an
+   integrated test over new packages) all govern.
+2. HANDOFF.md — current state; M5.1–M5.4 done, M5.5 next.
+3. ROADMAP.md — the M5.5 row ("Execute the first six steps of docs/mvp.md reproducibly")
+   and the Milestone 5 Gate. Read M5.6 (failure recovery) so M5.5 leaves room for it.
+4. docs/mvp.md — THE SIX STEPS M5.5 must reproduce: (1) enroll both nodes over an
+   authenticated transport; (2) from mobile, discover a Git repo advertised by node A;
+   (3) open a coding session — node A creates the durable session + a workspace-scoped
+   coding agent; (4) ask the agent to inspect/modify a small fixture, run its tests, and
+   present the diff, with NO host-wide privilege; (5) disconnect the mobile UI mid-turn —
+   node A continues and records the result; (6) open the same session on desktop — replay
+   catches up, then follows live with no duplicated commands or messages. Steps 7–10 are
+   Milestone 6 / M5.6 and are OUT OF SCOPE.
+5. The seams M5.5 composes (reuse, do not rebuild): M2.2/M2.3 enrollment + authenticated
+   transport (@paios/identity, @paios/transport), M3.1 @paios/node-registry, M3.2
+   @paios/session-directory, M3.3 @paios/connection-manager, M3.4 @paios/projection-store,
+   M2.4 durable replay/live tail (@paios/session-stream), M4.2 @paios/ui-runtime, M4.3
+   ConversationView + M4.4 device handoff (deriveHandoff/parseHandoffTicket) +
+   M4.8 accessibility (@paios/conversation), M5.1 projectCodingWorkspace + the panels,
+   M5.2 WorktreeManager, M5.3 authorizeCodingTool, and M5.4 projectToolActivity. Study the
+   M3.6 control-plane-loss integrated test (tests/control-plane-loss.test.ts) and the
+   M4.4 device-handoff test as the STYLE model: a single deterministic, offline scenario
+   test over a small node fixture that drives the six steps and asserts each acceptance.
+   Decide M5.5 as a DETERMINISTIC, OFFLINE, integrated scenario — a fixture node A (and a
+   second enrolled node) whose node-owned event order + coding snapshots drive the whole
+   flow — WITHOUT a real dsh runtime, git process, filesystem, network, socket, timer, or
+   toolchain bump. Prefer an integrated test (like M3.6) over any new package (rule 9); add
+   a package or a small helper only if a genuinely new reusable contract emerges, with the
+   rationale recorded.
 
-FIRST ACTION: create plans/m5.4-structured-activity.md following plans/README.md's template
-and the M5.1/M5.3 plan style. Decide the structured-activity contracts (the tool-activity
-shape and its redaction invariants; snapshot vs new bounded event; how it folds
-rebuildably from node-owned state keyed by source revision; how the activity nodes compose
-into the M4.3 conversation + M5.1 panels + M5.3 gate state at phone/desktop), where each
-lands (prefer folding — projection-store sibling + ui-runtime/conversation seam), and the
-deterministic offline acceptance (each activity kind projects; bounded/redaction-safe;
-rebuildable + order-independent + fail-closed; the mobile matrix via the M4.8 accessibility
-contract; no leak).
+FIRST ACTION: create plans/m5.5-mobile-to-desktop-scenario.md following plans/README.md's
+template and the M3.6 plan style. Decide the scenario contract (how the six steps map onto
+the existing seams; the deterministic node/event/snapshot fixture; the acceptance
+assertion per step — especially step 4 "no host-wide privilege" via M5.3, step 5 "node
+continues during disconnect" via node autonomy + M2.4, and step 6 "replay then live with
+no gap/duplicate" via M2.4 + M3.4 + M4.4 byte-identical projection on both devices), where
+it lands (an integrated tests/ file, prefer no new package), and the offline acceptance
+(each step reproducible, mobile matrix via M4.8, no real dsh/git/fs/socket/timer).
 
-NON-GOALS (do not implement): a real tool process or tool execution; live command
-execution; a general event bus, cluster scheduler, or replicated log (rule 9); the
-mobile-to-desktop scenario (M5.5) or failure recovery (M5.6); any file content, hunk, raw
-output, secret, or credential in a projection; stock dsh HTTP exposure; forking/patching/
-vendoring dsh; a toolchain bump.
+NON-GOALS (do not implement): steps 7–10 of docs/mvp.md (shared knowledge, cross-node
+delegation, provenance, publish-approval-with-expiry, control-plane restart — Milestone 6
+and, for restart, note M3.6 already proves control-plane loss); a real dsh runtime, git
+process, filesystem, or network; live command execution; failure recovery (M5.6); a
+general event bus/scheduler/replicated log; any file content, hunk, output, secret, or
+credential in a projection; stock dsh HTTP exposure; forking/patching/vendoring dsh; a
+toolchain bump.
 
 EVIDENCE & CLOSE-OUT (AGENTS.md rules 3, 7, 8, 10, 11): write
-reference/findings/M5.4-structured-activity.md; update ROADMAP.md (M5.4 → done),
-plans/README.md, packages/README.md (if a package lands), and HANDOFF.md; run pnpm
-typecheck, pnpm build, pnpm test (baseline 30 files / 361 tests), link checks, git diff
---check, and the active-change credential/private-key/runtime/path scan. Commit with a
-conventional prefix (protocol:/control:/ui:/docs: as fits). M5.4 does NOT complete the
-Milestone 5 gate, so rule 13 does not apply yet — keep working through M5 tasks per the
-roadmap. DO NOT rewrite existing history; origin/codex/foundation is at 80c1c6e and the
-M3.4–M5.3 commits are the only unpushed commits above it.
+reference/findings/M5.5-mobile-to-desktop-scenario.md; update ROADMAP.md (M5.5 → done),
+plans/README.md, packages/README.md (only if a package/helper lands), and HANDOFF.md; run
+pnpm typecheck, pnpm build, pnpm test (baseline 31 files / 372 tests), link checks, git
+diff --check, and the active-change credential/private-key/runtime/path scan. Commit with a
+conventional prefix (ui:/control:/docs: as fits). NOTE: M5.5 is the penultimate M5 task;
+M5.6 (failure recovery) is the LAST — so M5.5 still does NOT complete the Milestone 5 gate
+and rule 13 does not apply yet. DO NOT rewrite existing history; origin/codex/foundation is
+at 80c1c6e and the M3.4–M5.4 commits are the only unpushed commits above it.
 
-Work only on M5.4 this session.
+Work only on M5.5 this session.
 ```

@@ -11,6 +11,7 @@ export const CODING_LIMITS = Object.freeze({
   repos: 256,
   contextFiles: 512,
   diffFiles: 512,
+  activities: 256,
 })
 
 const ID = /^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,127})$/
@@ -65,6 +66,8 @@ export interface CodingContextView {
   getContext(sessionId: string): WorkspaceContext | undefined
   getDiff(sessionId: string): DiffSummary | undefined
   getTests(sessionId: string): TestStatus | undefined
+  /** The session's structured tool-activity feed (M5.4). Absent ⇒ not projected. */
+  getActivity?(sessionId: string): ToolActivityView | undefined
 }
 
 /** One file in the working set. `pathId` is an opaque, path-independent id — never a raw path. */
@@ -145,6 +148,70 @@ export interface TestStatus {
   readonly ranAt?: string
 }
 
+/**
+ * The kind of coding tool an activity node reports, mirroring the M5.3
+ * `@paios/coding-tool-policy` taxonomy (kept as a local enum so this projection
+ * carries no dependency on the policy package).
+ */
+export type ToolActivityKind =
+  | 'read'
+  | 'git-inspect'
+  | 'write'
+  | 'edit'
+  | 'test'
+  | 'commit'
+  | 'push'
+  | 'open-pull-request'
+
+/**
+ * Where a tool activity is in its lifecycle. `awaiting-approval` surfaces the M5.3
+ * gate state (a consequential commit/push/PR blocked on a fresh approval) as a
+ * first-class feed entry. The node computes the phase; the UI only displays it.
+ */
+export type ToolActivityPhase =
+  | 'pending'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'skipped'
+  | 'awaiting-approval'
+
+/**
+ * One structured tool activity: an opaque `activityId`, the tool `kind`, its
+ * `phase`, a monotonic `seq`, timestamps, and — optionally — the opaque `pathId`
+ * it targeted and a node-exposed `label`. It carries **no** tool argument, output,
+ * file content, hunk, raw path, or result body; result detail lives in the M5.1
+ * `TestStatus`/`DiffSummary` panels, so the feed is the temporal progress log, not
+ * a duplicate.
+ */
+export interface ToolActivityNode {
+  readonly activityId: string
+  readonly kind: ToolActivityKind
+  readonly phase: ToolActivityPhase
+  readonly seq: number
+  readonly startedAt: string
+  readonly updatedAt?: string
+  readonly pathId?: string
+  readonly label?: string
+}
+
+/**
+ * A session's tool-activity feed as a bounded, redaction-safe view-model, ordered
+ * by `seq`. `sourceSeq` carries the node revision it was projected from, so it is
+ * rebuildable and freshness-checkable (rule 8). Every field is an id, enum, count,
+ * opaque `pathId`, or timestamp — never a tool argument, output, or content.
+ */
+export interface ToolActivityView {
+  readonly codingVersion: 1
+  readonly sessionId: string
+  readonly nodeId: string
+  readonly workspaceId: string
+  readonly sourceSeq: number | null
+  readonly activityCount: number
+  readonly activities: readonly ToolActivityNode[]
+  readonly truncated: boolean
+}
+
 const codingBaseShape = {
   codingVersion: z.literal(CODING_VERSION),
   sessionId: idSchema,
@@ -210,6 +277,66 @@ const testStatusSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['total'], message: 'outcomes exceed total' })
   }
 })
+
+const activityNodeSchema = z.strictObject({
+  activityId: idSchema,
+  kind: z.enum(['read', 'git-inspect', 'write', 'edit', 'test', 'commit', 'push', 'open-pull-request']),
+  phase: z.enum(['pending', 'running', 'succeeded', 'failed', 'skipped', 'awaiting-approval']),
+  seq: seqSchema,
+  startedAt: timestampSchema,
+  updatedAt: timestampSchema.optional(),
+  pathId: idSchema.optional(),
+  label: z.string().min(1).max(200).optional(),
+})
+
+const toolActivitySchema = z.strictObject({
+  ...codingBaseShape,
+  activityCount: countSchema,
+  activities: z.array(activityNodeSchema).max(CODING_LIMITS.activities),
+  truncated: z.boolean(),
+}).superRefine((value, context) => {
+  if (value.activityCount < value.activities.length) {
+    context.addIssue({ code: 'custom', path: ['activityCount'], message: 'fewer counted than listed' })
+  }
+  if (value.truncated !== (value.activities.length < value.activityCount)) {
+    context.addIssue({ code: 'custom', path: ['truncated'], message: 'truncation flag disagrees with counts' })
+  }
+})
+
+/**
+ * Project a node-owned tool-activity snapshot into a bounded, redaction-safe
+ * `ToolActivityView` — the temporal progress log of the session's tools (never a
+ * tool argument, output, or content). Nodes are sorted by `seq` (tiebreak
+ * `activityId`), so a shuffled snapshot yields a byte-identical view
+ * (order-independent, rule 8). Pure and deterministic; fail-closed `invalid-source`.
+ */
+export function projectToolActivity(input: unknown): ToolActivityView {
+  const result = toolActivitySchema.safeParse(input)
+  if (!result.success) throw new UiRuntimeError('invalid-source')
+  const value = result.data
+  const activities = [...value.activities]
+    .sort((a, b) => (a.seq - b.seq) || (a.activityId < b.activityId ? -1 : a.activityId > b.activityId ? 1 : 0))
+    .map(node => ({
+      activityId: node.activityId,
+      kind: node.kind,
+      phase: node.phase,
+      seq: node.seq,
+      startedAt: node.startedAt,
+      ...(node.updatedAt === undefined ? {} : { updatedAt: node.updatedAt }),
+      ...(node.pathId === undefined ? {} : { pathId: node.pathId }),
+      ...(node.label === undefined ? {} : { label: node.label }),
+    }))
+  return deepFreeze({
+    codingVersion: CODING_VERSION,
+    sessionId: value.sessionId,
+    nodeId: value.nodeId,
+    workspaceId: value.workspaceId,
+    sourceSeq: value.sourceSeq,
+    activityCount: value.activityCount,
+    activities,
+    truncated: value.truncated,
+  })
+}
 
 /**
  * Project a node-owned working-set snapshot into a bounded, redaction-safe
@@ -304,6 +431,11 @@ export function projectSessionDiff(views: UiRuntimeViews, sessionId: string): Di
 /** The session's test status, straight from the coding seam. Absent ⇒ not projected. */
 export function projectSessionTests(views: UiRuntimeViews, sessionId: string): TestStatus | undefined {
   return views.coding?.getTests(sessionId)
+}
+
+/** The session's tool-activity feed, straight from the coding seam. Absent ⇒ not projected. */
+export function projectSessionToolActivity(views: UiRuntimeViews, sessionId: string): ToolActivityView | undefined {
+  return views.coding?.getActivity?.(sessionId)
 }
 
 /** One advertised repository as the selection surface sees it. */

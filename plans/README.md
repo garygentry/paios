@@ -6,15 +6,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 5 (remote coding vertical slice) is in progress; M5.1 (coding workspace
-plugin), M5.2 (worktree lifecycle), and M5.3 (coding tool policy) are done.** The next
-task is **M5.4 (structured activity)** — tool progress and outputs project into useful
-mobile/desktop nodes. It can fill the M5.1 optional coding seam from streamed node events
-(possibly via a projection store) and project M5.3 gate state (e.g. "commit needs
-approval") without changing the pure policy or presentation view-models. Start M5.4 in a
-fresh session using the paste-ready prompt in `HANDOFF.md`.
+plugin), M5.2 (worktree lifecycle), M5.3 (coding tool policy), and M5.4 (structured
+activity) are done.** The next task is **M5.5 (mobile-to-desktop scenario)** — execute the
+first six steps of `docs/mvp.md` reproducibly, composing repo selection (M5.1) + an active
+worktree (M5.2) + tool policy (M5.3) + the activity feed (M5.4) into one tested flow. Start
+M5.5 in a fresh session using the paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m5.4-structured-activity.md`](./m5.4-structured-activity.md) — the fourth Milestone 5
+  task: structured tool progress/outputs projected into bounded, redaction-safe mobile/
+  desktop activity nodes, as **pure, offline view-models** in the M5.1 discipline with **no
+  new package** (rule 9), **no new protocol event**, no dsh dependency, no toolchain bump.
+  **Key decision: node-owned snapshot, not a new wire event** — M2.1 deliberately excludes
+  tool arguments/results from its event family, and M5.1 already models coding state as
+  node-owned snapshots, so M5.4 projects a bounded tool-activity snapshot (each node's
+  `phase` advances as the `network-only` read refreshes per revision, keyed by `sourceSeq`),
+  leaving a genuine streaming event as future protocol work. `@paios/ui-runtime`
+  `src/coding.ts` adds `projectToolActivity` → frozen `ToolActivityView` (opaque
+  `activityId`/`pathId`, `kind`/`phase` enums — incl. `awaiting-approval` surfacing the M5.3
+  gate — `seq`, timestamps; never a tool argument, output, content, hunk, or path),
+  seq-ordered/order-independent/single-source/fail-closed `invalid-source`, on the optional
+  `CodingContextView.getActivity` seam, plus `projectSessionToolActivity`. `@paios/
+  conversation` `src/coding.ts` embeds the `activity` feed in `projectCodingWorkspace` (M4.3
+  `details` region — phone `sheet`/desktop `panel`, conversation primary), dropping a
+  snapshot naming a different session/node. Holds no execution authority; mobile matrix via
+  the M4.8 accessibility contract. Delivered an 11-test offline suite (31 files / 372 tests)
+  proving projection/ordering/truncation/fail-closed, composition + placement, gate-state
+  phase, device-handoff, and no-leak
 - [`m5.3-coding-tool-policy.md`](./m5.3-coding-tool-policy.md) — the third Milestone 5
   task: the coding tool policy — which coding tools a node authorizes inside an isolated
   worktree, and how commit/push/PR are separately gated — as a **pure, deterministic,

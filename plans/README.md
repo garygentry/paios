@@ -5,13 +5,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 7 (pilot hardening) is underway — M7.1 (service management) is DONE.** The
-next task is **M7.2 (observability)** — metrics/traces/audit for node, session, task,
-policy, and transport state. Rule 13 does **not** apply until the M7 gate (M7.7), so
-continue in the same session/branch across M7.x.
+**Milestone 7 (pilot hardening) is underway — M7.1 (service management) and M7.2
+(observability) are DONE.** The next task is **M7.3 (resource governance)** — durable
+rate/token/tool/delegation budgets and backpressure. Rule 13 does **not** apply until the
+M7 gate (M7.7), so continue in the same session/branch across M7.x.
 
 ## Completed plans
 
+- [`m7.2-observability.md`](./m7.2-observability.md) — the second Milestone 7 task
+  (pilot hardening): **observability** — metrics, traces, and a durable audit log for
+  node/session/task/policy/transport state — as a **pure, deterministic, offline,
+  node-owned contract** in the M7.1/M3.4 discipline, delivered as a **new package**
+  `@paios/observability` (rule 9 justified — the M6.4/M6.5/M5.2 reasoning: a unified
+  operational observability datum with an operator/SLO consumer that neither
+  `@paios/projection-store` — the UI-facing session projection — nor the
+  single-enforcement-point audit records of `@paios/capability`/`@paios/delegation-authorization`
+  model as a whole; **not** the M6.3/M6.6 same-datum precedent). **Key decision: compose the
+  existing audit/lifecycle sources, do not re-implement audit** — `fromCapabilityAudit`/
+  `fromDelegationAudit`/`fromLifecycleRecord` normalize the M2.6 `AuditEntry`, M6.5
+  `DelegationAuditEntry`, and M7.1 `ServiceLifecycleRecord` into one `ObservabilityRecord`,
+  each pinned by a **type-only compat assertion** (erased at build; `dist` imports only zod)
+  — the M6.5/M3.4 precedent (rule 4). **Key decision: one normalized record, three sibling
+  projections** (the M4.5/M4.7/M6.3 read-side precedent) — `foldAuditLog` (a rebuildable,
+  keyed, order-independent, fail-closed trail generalizing the M6.5 `DelegationAuditTrail`),
+  `projectMetrics` (bounded counts by dimension/outcome + a sorted deny-code breakdown + the
+  latest node lifecycle **phase gauge**), and `foldTrace` (a correlation-scoped ordered
+  timeline with per-step `elapsedMs`/total `durationMs` by **pure parse** — a real trace
+  without a backend), keeping the surface small (rule 9). **Key decision: node-owned read
+  models, never a wire endpoint** — the projections carry no payload (ids/enums/codes/seq/
+  instant only) and add no HTTP/metrics endpoint (rules 6, 8). Delivered an 11-test offline
+  suite (42 files / 501 tests). No dsh dependency, no protocol event, no toolchain bump.
+  Rule 13 does **not** apply (M7.2 is not the M7 gate)
 - [`m7.1-service-management.md`](./m7.1-service-management.md) — the first Milestone 7
   task (pilot hardening): **service management** — clean startup/shutdown, reboot
   survival, health checks, and log retention — as a **pure, deterministic, offline,

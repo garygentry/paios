@@ -1,0 +1,28 @@
+{
+  "name": "@paios/observability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Observability — a pure, deterministic, offline, node-owned contract projecting one normalized, redaction-safe record stream into metrics, traces, and a rebuildable audit log across node/session/task/policy/transport; no metrics/trace/log platform, clock, timer, or dsh runtime",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/capability": "workspace:*",
+    "@paios/delegation-authorization": "workspace:*",
+    "@paios/service-lifecycle": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

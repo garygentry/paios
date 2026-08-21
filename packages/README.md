@@ -19,7 +19,29 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
 `@paios/coding-tool-policy`, `@paios/shared-entities`,
 `@paios/knowledge-publication`, `@paios/coordinator`,
-`@paios/delegation-authorization`, and `@paios/service-lifecycle`.
+`@paios/delegation-authorization`, `@paios/service-lifecycle`, and
+`@paios/observability`.
+`@paios/observability` (M7.2, rule 9 justified) is a pure, deterministic, offline,
+node-owned contract projecting **one normalized, redaction-safe record stream**
+into **metrics, traces, and a rebuildable audit log** across
+node/session/task/policy/transport. It is a new package for the M6.4/M6.5/M5.2
+reasons: a unified operational observability datum with an operator/SLO consumer
+that neither `@paios/projection-store` (the UI-facing session projection) nor the
+single-enforcement-point audit records of `@paios/capability`/
+`@paios/delegation-authorization` model as a whole — **not** the M6.3/M6.6
+same-datum precedent. It **composes** those sources rather than re-implementing
+audit: `fromCapabilityAudit`/`fromDelegationAudit`/`fromLifecycleRecord` normalize
+the M2.6 `AuditEntry`, M6.5 `DelegationAuditEntry`, and M7.1 `ServiceLifecycleRecord`
+into the single `ObservabilityRecord` (ids/enums/a bounded code/a seq/an instant —
+**no payload**), each pinned by a **type-only compat assertion** (erased at build;
+`dist` imports only zod). Three sibling folds of that one stream: `foldAuditLog` (a
+rebuildable, keyed, order-independent, fail-closed trail generalizing the M6.5
+`DelegationAuditTrail`); `projectMetrics` (bounded counts by dimension/outcome + a
+sorted deny-code breakdown + the latest node lifecycle **phase gauge**); and
+`foldTrace` (a correlation-scoped ordered timeline with per-step `elapsedMs`/total
+`durationMs` by **pure parse** — a real trace without a backend). All are node-owned
+read models, never a new wire endpoint (rule 6); the canonical records stay with
+their enforcement points (rule 4); no metrics/trace/log platform (rule 9).
 `@paios/service-lifecycle` (M7.1, rule 9 justified) is a pure, deterministic,
 offline, node-owned contract wrapping the M1.2 node kernel with **clean
 startup/shutdown, reboot survival, health checks, and log retention** — the

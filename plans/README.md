@@ -5,12 +5,20 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M3.3 is complete. M3.4 is next (projection store): rebuildable activity/session
-summaries with source revisions, projected from node-owned events without
-becoming an authority over them.
+M3.4 is complete. M3.5 is next (routing API): resolve workspace/session intent to
+a node, with no remote execution authority.
 
 ## Completed plans
 
+- [`m3.4-projection-store.md`](./m3.4-projection-store.md) — selected the
+  versioned, redaction-safe `ActivitySummary` carrying its source revision
+  (`sourceSeq`), the pure `foldActivitySummary`/`projectActivitySummary` from
+  M2.4 projected events (reusing `@paios/protocol`'s `ProtocolEvent` with a
+  type-only session-stream compat assertion and no dsh runtime dependency),
+  monotonic idempotent live ingest and order-independent byte-identical rebuild
+  keyed by source revision, and bounded fail-closed queries/freshness; delivered
+  `@paios/projection-store` and a suite proving rebuild-after-total-loss and that
+  the summary is re-derivable directly from node events with the store discarded
 - [`m3.3-connection-manager.md`](./m3.3-connection-manager.md) — selected the
   bounded reconnect/backoff policy and pure `computeBackoffDelay`, the
   subscription cursor reusing the M2.4 resume contract (`afterSeq`) via a

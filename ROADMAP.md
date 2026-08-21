@@ -70,7 +70,7 @@ session and capability directory.
 | M3.1 Node registry | done | Enrollment records, endpoints, versions, health, and capabilities |
 | M3.2 Session directory | done | Maps session IDs to authoritative nodes without copying full logs |
 | M3.3 Connection manager | done | Reconnect/backoff, stale-state semantics, and bounded subscriptions |
-| M3.4 Projection store | pending | Rebuildable activity/session summaries with source revisions |
+| M3.4 Projection store | done | Rebuildable activity/session summaries with source revisions |
 | M3.5 Routing API | pending | Resolve workspace/session intent to a node; no remote execution authority |
 | M3.6 Control-plane-loss test | pending | Nodes continue work and reconcile projections after recovery |
 

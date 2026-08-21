@@ -85,7 +85,7 @@ remote sessions across mobile and desktop.
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
 | M4.1 Dsh client-extension spike | done | Reuse the composition kernel (boot/modules/slots/renderer/atoms); replace the single-host wire and runtime; ADR-0005 |
-| M4.2 Shared UI services | pending | Auth, node/session navigation, connection state, event projection, commands |
+| M4.2 Shared UI services | done | `@paios/ui-runtime`: caller context, node/session nav, connection state, event projection, and fail-closed command planning over the M3 read models |
 | M4.3 Responsive conversation | pending | Stream, prompt, steer, interrupt, progress, and errors at phone widths |
 | M4.4 Device handoff | pending | Start on mobile and continue on desktop with one session event order |
 | M4.5 Approval surface | pending | Operation/resource/grant duration visible and touch-friendly |

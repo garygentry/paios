@@ -5,13 +5,26 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.1 is complete (dsh client-extension spike; ADR-0005). M4.2 is next (shared UI
-services): build the paios multi-node runtime and standard kit — auth,
-node/session navigation, connection state, event projection, and commands — that
-the reused dsh composition kernel and the adopted feature plugins compose above.
+M4.2 is complete (`@paios/ui-runtime`). M4.3 is next (responsive conversation):
+bind `dsh-client-web-react` hooks to the M4.2 `SnapshotSource` seam and render the
+`UiSnapshot` + `ActivitySummary` — stream, prompt, steer, interrupt, progress, and
+errors — at phone widths, dispatching through the `CommandPlan` surface.
 
 ## Completed plans
 
+- [`m4.2-shared-ui-services.md`](./m4.2-shared-ui-services.md) — the paios-owned
+  client runtime standard kit ADR-0005 reserves beneath the reused dsh slot system:
+  a pure, framework-free, projection-consumer `@paios/ui-runtime` over the five M3
+  read models with the five M4.2 surfaces — `parseCallerContext` (auth; bounded,
+  credential-rejecting), `projectUiSnapshot` (node/session navigation + connection
+  state, reusing the M3 `reachabilityOf`/`routabilityOf`/`connectionFreshnessOf`
+  classifiers), `projectSessionActivity`/`projectSubscription` (event projection +
+  reconnect cursor), and a fail-closed `planCommand` that locates a session
+  command's destination and yields endpoints only when dispatchable, never
+  executing; delivered `@paios/ui-runtime` and a suite proving each surface, the
+  fail-closed outcomes, no execution authority (destination derivable without the
+  runtime), the projection-consumer property, and no leak — no new ADR, no dsh
+  dependency
 - [`m4.1-dsh-client-extension-spike.md`](./m4.1-dsh-client-extension-spike.md) —
   the first Milestone 4 task and first engagement with the UI/client seams: a
   documented spike that inventoried the ~40 rc.6 `dsh-client-*` surfaces from the

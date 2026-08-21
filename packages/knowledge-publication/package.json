@@ -1,0 +1,26 @@
+{
+  "name": "@paios/knowledge-publication",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Explicit publication — a pure, node-owned contract turning a source node's explicit selection of one documentation collection into bounded, provenance-stamped shared document reference records; content, size, path, and index stay local, no hashing, filesystem, index, or clock",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/shared-entities": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

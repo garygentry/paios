@@ -17,7 +17,19 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/session-directory`, `@paios/connection-manager`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
 `@paios/conversation`, `@paios/worktree-lifecycle`,
-`@paios/coding-tool-policy`, and `@paios/shared-entities`.
+`@paios/coding-tool-policy`, `@paios/shared-entities`, and
+`@paios/knowledge-publication`. `@paios/knowledge-publication` (M6.2, rule 9
+justified) is a pure, deterministic, offline, node-owned contract turning a
+source node's **explicit selection** of one documentation collection into
+bounded, provenance-stamped M6.1 `document` reference records — the write-side of
+the shared-entities datum. A `LocalDocument` inventory carries shared fields plus
+**local-only** `byteSize`/`localPathId` that never cross; `publishCollection`
+emits only the shell + a coarse `sizeClass` + provenance, opt-in and fail-closed
+(rule 5), pure and rebuildable (rule 8). It holds the local inventory and publish
+policy that `@paios/shared-entities` deliberately models none of (folding them in
+would break that package's structural-redaction guarantee), and validates every
+emitted shell through `projectSharedEntity`. It imports no filesystem, hashing,
+index, database, network, socket, or clock.
 `@paios/shared-entities` (M6.1, rule 9 justified) is a pure, deterministic,
 offline schema/contract for the shared knowledge plane — a discriminated
 `SharedEntity` over nodes, workspaces, repos, services, projects, and documents

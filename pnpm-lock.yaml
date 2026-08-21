@@ -208,6 +208,22 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  packages/knowledge-publication:
+    dependencies:
+      '@paios/shared-entities':
+        specifier: workspace:*
+        version: link:../shared-entities
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/node-core:
     dependencies:
       '@deepseek-ai/cordis':

@@ -6,12 +6,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
-entity schema) is done.** The next task is **M6.2 (explicit publication)** — one node
-publishes one selected documentation collection into the M6.1 `document` entities. M6.1 is
-not the M6 gate, so continue in this session/branch (rule 13 does not apply).
+entity schema) and M6.2 (explicit publication) are done.** The next task is **M6.3 (search
+and freshness)** — metadata/full-text query over the published `document` records with
+authorization and source revision. M6.2 is not the M6 gate, so continue in this
+session/branch (rule 13 does not apply).
 
 ## Completed plans
 
+- [`m6.2-explicit-publication.md`](./m6.2-explicit-publication.md) — the second Milestone 6
+  task: **explicit publication** — how one source node publishes **one selected
+  documentation collection** into the shared plane — as a **pure, deterministic, offline
+  contract** in the M6.1/M5.1 discipline, delivered as a **new package**
+  `@paios/knowledge-publication` (rule 9 justified: the source-node publisher holds the
+  *local* documentation inventory — content digest source, exact byte size, local path map —
+  and the *explicit publish policy* that `@paios/shared-entities` deliberately models none of;
+  folding them in would break that package's structural-redaction guarantee — the M5.2
+  reasoning). **Key decision: the redaction split keeps content, size, and path local** —
+  a `LocalDocument` carries shared fields + local-only `byteSize`/`localPathId`, and
+  publication emits only the shell + a **coarse `sizeClass`** bucket + provenance (rules 4,
+  8); the package never sees content and imports no crypto/filesystem (the digest is the
+  node's to compute, like path resolution in M5.2). **Key decision: publication is explicit,
+  opt-in, fail-closed** — an unselected document is never published (default unpublished);
+  `unknown-document`/`collection-mismatch`/`invalid-selection` fail closed; every emitted
+  shell is round-tripped through M6.1's `projectSharedEntity`, so nothing invalid or
+  leak-shaped can cross (rule 5). **Key decision: pure and rebuildable** — `publishCollection`
+  is deterministic (identical inputs ⇒ byte-identical snapshots + a node-owned
+  `PublicationManifest`, order-independent), so the node re-derives the exact publication
+  from its kept inventory + selection after any loss (rules 3, 8). `classification: 'shared'`
+  only (M6.5 widens); emits `published` records only (M6.6 adds the `withdrawn` tombstone).
+  Delivered a 9-test offline suite (35 files / 422 tests). No dsh dependency, no protocol
+  event, no index/hash/filesystem, no toolchain bump. Rule 13 does **not** apply (M6.2 is
+  not the M6 gate)
 - [`m6.1-shared-entity-schema.md`](./m6.1-shared-entity-schema.md) — the first Milestone 6
   task (shared knowledge and bounded coordination): the **shared entity schema** — the typed
   catalog of homelab entities a coordinator discovers across nodes — as a **pure,

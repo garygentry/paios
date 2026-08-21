@@ -5,12 +5,28 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-Milestone 3 is complete (M3.6 closed the exit gate). M4.1 is next (dsh
-client-extension spike): decide precisely which stock dsh shell/slots/modules the
-mobile-first application shell reuses or replaces.
+M4.1 is complete (dsh client-extension spike; ADR-0005). M4.2 is next (shared UI
+services): build the paios multi-node runtime and standard kit — auth,
+node/session navigation, connection state, event projection, and commands — that
+the reused dsh composition kernel and the adopted feature plugins compose above.
 
 ## Completed plans
 
+- [`m4.1-dsh-client-extension-spike.md`](./m4.1-dsh-client-extension-spike.md) —
+  the first Milestone 4 task and first engagement with the UI/client seams: a
+  documented spike that inventoried the ~40 rc.6 `dsh-client-*` surfaces from the
+  installed API truth and fixed the reuse/replace boundary — **reuse** the
+  composition kernel (`dsh-client-web` boot, `dsh-client-modules`, the React-/
+  cordis-free `dsh-client-ui-slots` + `dsh-client-web-react` renderer, and
+  `dsh-client-ui-primitives`), **replace** the single-host loopback-only wire
+  (`dsh-client-connection`/`ctx.connection`) and the single-host session runtime
+  (`dsh-client-runtime`) with a paios multi-node runtime that projects the M3 read
+  models and speaks the ADR-0003 gateway relay, and treat the conversation/
+  sidebar/workspace/approval/theme/locale plugins as the presentation target
+  adopted only where the paios standard kit satisfies them; recorded in
+  [`ADR-0005`](../docs/decisions/0005-dsh-ui-composition.md),
+  [`Finding M4.1`](../reference/findings/M4.1-dsh-client-extension-spike.md), and
+  an amended architecture overview — no production code
 - [`m3.6-control-plane-loss-test.md`](./m3.6-control-plane-loss-test.md) — the
   Milestone 3 exit gate: an integrated, deterministic, offline test (no new
   package) that derives all four M3 projections (registry, directory, projection

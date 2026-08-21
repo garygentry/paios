@@ -85,7 +85,17 @@ UI applications are compositions over shared platform services:
 
 Use dsh client modules and UI slots where they fit. Paios owns a multi-node
 connection/session abstraction rather than coupling every UI package directly
-to a particular dsh host transport.
+to a particular dsh host transport. [`ADR-0005`](../decisions/0005-dsh-ui-composition.md)
+fixes the boundary: paios **reuses** the composition kernel (`dsh-client-web`
+boot, `dsh-client-modules`, the React-/cordis-free `dsh-client-ui-slots` +
+`dsh-client-web-react` renderer, and `dsh-client-ui-primitives`) and **replaces**
+the single-host wire (`dsh-client-connection`/`ctx.connection`) and the
+single-host session ownership (`dsh-client-runtime`) with a paios multi-node
+runtime that projects the M3 read models and speaks the gateway relay. The stock
+conversation, sidebar, workspace, approval, theme, and locale plugins are the
+presentation target the paios runtime reaches, adopted only where its standard
+kit satisfies them; mobile acceptance for layout and conversation is paios-owned,
+since stock `dsh-client-ui-layout` proves no narrow-viewport case.
 
 ### Shared knowledge plane
 
@@ -159,4 +169,9 @@ policy, session location, shared knowledge contracts, application workspaces,
 and cross-node coordination semantics.
 
 No paios package imports or patches dsh internals. Compatibility adapters are
-small, explicit, and verified at each pinned dsh upgrade.
+small, explicit, and verified at each pinned dsh upgrade. The reused client
+composition seams (`__DSH_BOOT__`, `BootSeams.loadBundle`, the `ui-slots`
+`register` API, and the `SlotRenderer` install contract) are documented seams,
+not internals; the stock browser `Connection` stays a single-host detail behind a
+node's own loopback and is never on the paios remote path
+([`ADR-0005`](../decisions/0005-dsh-ui-composition.md)).

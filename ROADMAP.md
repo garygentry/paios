@@ -84,7 +84,7 @@ remote sessions across mobile and desktop.
 
 | Task | Status | Deliverable / acceptance |
 |---|---|---|
-| M4.1 Dsh client-extension spike | pending | Decide precisely which stock shell/slots/modules are reused or replaced |
+| M4.1 Dsh client-extension spike | done | Reuse the composition kernel (boot/modules/slots/renderer/atoms); replace the single-host wire and runtime; ADR-0005 |
 | M4.2 Shared UI services | pending | Auth, node/session navigation, connection state, event projection, commands |
 | M4.3 Responsive conversation | pending | Stream, prompt, steer, interrupt, progress, and errors at phone widths |
 | M4.4 Device handoff | pending | Start on mobile and continue on desktop with one session event order |

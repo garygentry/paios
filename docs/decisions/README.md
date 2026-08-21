@@ -11,7 +11,7 @@ are evidence, not automatically carried forward.
 | [`0002-session-authority.md`](./0002-session-authority.md) | accepted | Sessions are durable node-owned work; agents are materialized as needed |
 | [`0003-ui-node-transport.md`](./0003-ui-node-transport.md) | accepted | Browser uses a thin gateway relay over a paios-owned node protocol |
 | [`0004-identity-and-enrollment.md`](./0004-identity-and-enrollment.md) | accepted | OIDC users/devices, mTLS nodes/services, and node-local grants |
-| `0005-dsh-ui-composition.md` | pending | Stock dsh shell reuse versus paios shell over client modules |
+| [`0005-dsh-ui-composition.md`](./0005-dsh-ui-composition.md) | accepted | Reuse the dsh composition kernel (boot, slots, renderer, atoms); replace the single-host wire and session runtime |
 
 New ADRs use four digits, a short slug, and these sections: context, decision,
 consequences, alternatives, validation.

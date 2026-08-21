@@ -1,0 +1,26 @@
+{
+  "name": "@paios/session-directory",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rebuildable session directory — a projection mapping sessions to their authoritative nodes",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/protocol": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

@@ -5,12 +5,21 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M3.1 is complete. M3.2 is next (session directory): map session IDs to their
-authoritative nodes without copying full logs, as a rebuildable projection over
-the `@paios/node-registry` directory and node-owned session descriptors.
+M3.2 is complete. M3.3 is next (connection manager): reconnect/backoff,
+stale-state semantics, and bounded subscriptions over the M3.1 node registry and
+M3.2 session directory, without becoming an authority over node or session
+lifecycle.
 
 ## Completed plans
 
+- [`m3.2-session-directory.md`](./m3.2-session-directory.md) — selected the
+  session source snapshot (reusing the M2.1 session descriptor), the pure
+  `projectSessionEntry` projection with monotonic order-independent
+  ingest/rebuild, a `NodeResolver` seam reconciling entries against the M3.1
+  registry without copying node records, and bounded fail-closed
+  node/workspace/kind/lifecycle queries; delivered `@paios/session-directory`
+  and a suite proving byte-identical rebuild-after-loss and that a session stays
+  resumable with the directory discarded
 - [`m3.1-node-registry.md`](./m3.1-node-registry.md) — selected the node source
   snapshot (reusing the M2.1 descriptor and M2.2 enrollment schemas), the pure
   `projectRegistryRecord` projection with monotonic order-independent

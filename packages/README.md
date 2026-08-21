@@ -16,8 +16,23 @@ Current packages are `@paios/node-core`, `@paios/workspace-catalog`,
 `@paios/capability`, `@paios/protocol-test-kit`, `@paios/node-registry`,
 `@paios/session-directory`, `@paios/connection-manager`,
 `@paios/projection-store`, `@paios/routing`, `@paios/ui-runtime`,
-`@paios/conversation`, `@paios/worktree-lifecycle`, and
-`@paios/coding-tool-policy`. `@paios/worktree-lifecycle` (M5.2, rule 9 justified)
+`@paios/conversation`, `@paios/worktree-lifecycle`,
+`@paios/coding-tool-policy`, and `@paios/shared-entities`.
+`@paios/shared-entities` (M6.1, rule 9 justified) is a pure, deterministic,
+offline schema/contract for the shared knowledge plane — a discriminated
+`SharedEntity` over nodes, workspaces, repos, services, projects, and documents
+with bounded typed fields, typed opaque-id references (relationships without a
+graph engine), and **provenance** (source node + source revision + observed-at)
+on every record; a `projectSharedEntity` single-source-of-truth projection and a
+`SharedEntityCatalog` rebuildable byte-identically from node snapshots (rule 8).
+It is knowledge-service-owned and authoritative-with-provenance — a datum neither
+`@paios/node-registry` (a control-plane routing directory keyed to one node kind,
+carrying credential lifecycle) nor `@paios/session-directory` (session→node
+routing) models — and it references a node by opaque token only, importing **no**
+`@paios/identity` credential material (rule 4). Schema/contract and bounded
+catalog only: no retrieval index, full-text/vector store, ingestion pipeline,
+graph engine, database, network, socket, or clock (rule 9).
+`@paios/worktree-lifecycle` (M5.2, rule 9 justified)
 is a pure, node-owned contract for ephemeral per-task Git worktrees — stable
 path-independent identity, a create/collide/cleanup state machine, and a
 rebuildable registry — that neither the immutable `@paios/workspace-catalog`

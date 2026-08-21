@@ -432,6 +432,19 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  packages/shared-entities:
+    dependencies:
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/transport:
     dependencies:
       '@paios/identity':

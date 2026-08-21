@@ -5,13 +5,42 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 5 (remote coding vertical slice) is COMPLETE — all of M5.1–M5.6 are done and
-the Milestone 5 gate is MET.** The next task is **M6.1 (shared entity schema)**, the first
-task of Milestone 6 (shared knowledge and bounded coordination). Start M6.1 in a fresh
-session using the paste-ready prompt in `HANDOFF.md` (rule 13).
+**Milestone 6 (shared knowledge and bounded coordination) is IN PROGRESS — M6.1 (shared
+entity schema) is done.** The next task is **M6.2 (explicit publication)** — one node
+publishes one selected documentation collection into the M6.1 `document` entities. M6.1 is
+not the M6 gate, so continue in this session/branch (rule 13 does not apply).
 
 ## Completed plans
 
+- [`m6.1-shared-entity-schema.md`](./m6.1-shared-entity-schema.md) — the first Milestone 6
+  task (shared knowledge and bounded coordination): the **shared entity schema** — the typed
+  catalog of homelab entities a coordinator discovers across nodes — as a **pure,
+  deterministic, offline contract** in the M2.1/M3.1 discipline, delivered as a **new
+  package** `@paios/shared-entities` (rule 9 justified: a knowledge-service-owned,
+  provenance-carrying, multi-kind inventory that neither `@paios/node-registry` — a
+  control-plane routing directory keyed to one node kind, carrying credential lifecycle —
+  nor `@paios/session-directory` — session→node routing — models). A discriminated
+  `SharedEntity` over six kinds (`node`/`workspace`/`repo`/`service`/`project`/`document`)
+  with bounded typed fields and typed opaque-id references (**relationships without a graph
+  engine**), and **provenance** (`sourceNodeId` + `sourceRevision` + `observedAt`) on every
+  record. **Key decision: the shared plane points at node authority, never copies it** —
+  every node reference is an opaque token, and the package **deliberately imports no
+  `@paios/identity` credential material** (rule 4). **Key decision: structural redaction is
+  guaranteed, semantic redaction is a policy layer** — the type carries no field for
+  content/URL/path/branch/address/port/credential/fingerprint/key/log (a strict `zod` object
+  fails a leak-shaped snapshot closed), while the free-text `label`/`title` is bounded and
+  its secret-freedom is a publisher/M6.5 concern. **Key decision: reserved fields leave room
+  for M6.5/M6.6** — `classification: 'shared'` (M6.5 widens) and `lifecycle:
+  published/withdrawn` (a tombstone M6.6 propagates by revision) without a schema break.
+  `projectSharedEntity` is the single source of truth (fail-closed `invalid-source` → a
+  frozen record); `SharedEntityCatalog` ingests/rebuilds by source revision (max wins,
+  order-independent, atomic, capacity-bounded; `source-conflict`/`provenance-conflict`
+  fail-closed) and is rebuildable byte-identically from node snapshots with the catalog
+  discarded (rule 8); `freshnessOf` reports stale/future-dated context; `referencesOf` +
+  `unresolvedRefs` report referential integrity without enforcing it. Holds no authority and
+  executes nothing. Delivered a 15-test offline suite (34 files / 413 tests). No dsh
+  dependency, no protocol event, no retrieval/index/vector engine, no toolchain bump. Rule 13
+  does **not** apply (M6.1 is not the M6 gate)
 - [`m5.6-failure-recovery.md`](./m5.6-failure-recovery.md) — the sixth and **last** Milestone
   5 task (**the Milestone 5 gate**): node/UI/process interruption producing **explicit,
   recoverable outcomes**, as **one deterministic, offline, integrated scenario test**

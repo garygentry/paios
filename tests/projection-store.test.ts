@@ -7,8 +7,10 @@ import {
   ProjectionStoreError,
   activityFreshnessOf,
   foldActivitySummary,
+  foldOpenApprovals,
   parseProjectedEvent,
   projectActivitySummary,
+  projectOpenApprovals,
   type ActivitySummary,
   type ProjectionInput,
 } from '../packages/projection-store/src/index.js'
@@ -400,6 +402,46 @@ describe('projection-store rebuild and store autonomy', () => {
     for (const sentinel of ['message', 'approvalId', 'ap_write', 'operation', 'text', 'content', 'secret', 'BEGIN', 'workspace.write']) {
       expect(serialised.includes(sentinel)).toBe(false)
     }
+  })
+})
+
+describe('projection-store open-approvals projection (M4.5)', () => {
+  it('the store projects open-approval detail alongside the count-only summary, and the count agrees', () => {
+    const store = new ProjectionStore({ nodes: registryOf(nodeId) })
+    // ap_a opens, ap_b opens then resolves, ap_c opens → open = { ap_a, ap_c }.
+    store.ingest(ingestInput([
+      approvalRequested(0, 'ap_a'),
+      approvalRequested(1, 'ap_b'),
+      approvalOutcome(2, 'ap_b', 'approved'),
+      approvalRequested(3, 'ap_c'),
+    ]))
+    const open = store.getOpenApprovals(sessionId)!
+    expect(open.open.map(a => a.approvalId)).toEqual(['ap_a', 'ap_c'])
+    expect(open.open[0]!.operation).toBe('workspace.write')
+    // The count-only summary and the detail projection agree on how many are open.
+    expect(store.getSummary(sessionId)!.openApprovals).toBe(open.open.length)
+    // The store reproduces exactly the pure fold of the same node events.
+    expect(JSON.stringify(open)).toBe(JSON.stringify(projectOpenApprovals(projectionInput([
+      approvalRequested(0, 'ap_a'), approvalRequested(1, 'ap_b'), approvalOutcome(2, 'ap_b', 'approved'), approvalRequested(3, 'ap_c'),
+    ]))))
+  })
+
+  it('the count-only summary snapshot still carries no approval id, and rebuild clears the detail', () => {
+    const store = new ProjectionStore({ nodes: registryOf(nodeId) })
+    store.ingest(ingestInput([approvalRequested(0, 'ap_a')]))
+    // The summary snapshot is the node-owned rebuild surface — count only, no detail.
+    expect(JSON.stringify(store.snapshot())).not.toContain('ap_a')
+    // Rebuild restores summaries from node-owned summaries; the detail (absent from
+    // summaries) clears and repopulates on the next live ingest (fail-safe).
+    store.rebuild(store.list())
+    expect(store.getOpenApprovals(sessionId)).toBeUndefined()
+    expect(store.getSummary(sessionId)!.openApprovals).toBe(1)
+  })
+
+  it('is bounded: more than the open-approvals limit fails closed', () => {
+    const events = Array.from({ length: PROJECTION_STORE_LIMITS.openApprovals + 1 }, (_, index) => approvalRequested(index, `ap_${index}`))
+    expect(() => foldOpenApprovals(null, events.map(parseProjectedEvent), { nodeId, sessionId }))
+      .toThrowError(ProjectionStoreError)
   })
 })
 

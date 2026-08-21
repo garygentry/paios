@@ -209,11 +209,17 @@ describe('M4.4 — start on mobile, continue on desktop under one event order', 
 
     // One event order → byte-identical activity projection on both devices.
     expect(JSON.stringify(desktop.store.getSummary(SESSION))).toBe(JSON.stringify(phone.store.getSummary(SESSION)))
-    // Same stream, approvals, errors, and progress (only the viewport differs).
+    // Same stream, errors, and progress (only the viewport differs).
     expect(b.stream).toEqual(a.stream)
-    expect(b.approvals).toEqual(a.approvals)
     expect(b.errors).toBe(a.errors)
     expect(b.progress).toBe(a.progress)
+    // Same approval CONTENT on both devices — open count and pending detail are
+    // node-owned and viewport-independent (M4.5). Only the touch presentation, a
+    // width concession, differs between phone and desktop.
+    expect(b.approvals.open).toBe(a.approvals.open)
+    expect(b.approvals.pending).toEqual(a.approvals.pending)
+    expect(a.approvals.presentation).toBe('composer-takeover')
+    expect(b.approvals.presentation).toBe('inline-panel')
     // Different device carries a different layout — that is the only difference.
     expect(a.layout.breakpoint).toBe('compact')
     expect(b.layout.breakpoint).toBe('expanded')
@@ -299,12 +305,15 @@ describe('M4.4 — fail-closed ticket parsing and no leak', () => {
     expect(() => parseHandoffTicket({ handoffVersion: 2, sessionId: SESSION, nodeId: NODE, lastAppliedSeq: 4 })).toThrowError(ConversationError)
   })
 
-  it('leaks no message/approval body, credential, fingerprint, or address across ticket + both views', () => {
+  it('leaks no message body, credential, fingerprint, or address across ticket + both views', () => {
     const cp = sharedControlPlane()
     const phone = new Device(cp, 'device_phone', PHONE); phone.open(null); phone.apply(null, LATEST)
     const desktop = new Device(cp, 'device_desktop', DESKTOP); desktop.open(null); desktop.apply(null, LATEST)
     const blob = JSON.stringify(deriveHandoff(phone.view())) + JSON.stringify(phone.view()) + JSON.stringify(desktop.view())
-    for (const sentinel of ['start-on-phone-body', 'assistant-working-body', 'ap_write', 'workspace.write', 'sha256:', '.internal:8443', 'bearer']) {
+    // An open approval's opaque id and operation tier ARE surfaced (M4.5) — they are
+    // required to present and respond, and are the same redaction class as the
+    // session/node ids. No message body, credential, fingerprint, or address leaks.
+    for (const sentinel of ['start-on-phone-body', 'assistant-working-body', 'sha256:', '.internal:8443', 'bearer']) {
       expect(blob).not.toContain(sentinel)
     }
   })

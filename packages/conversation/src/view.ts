@@ -1,7 +1,6 @@
 import type { ConnectionPhase } from '@paios/connection-manager'
 import type { ActivitySummary } from '@paios/projection-store'
 import {
-  planCommand,
   projectConnectionStatus,
   projectSessionActivity,
   projectSessionNav,
@@ -10,8 +9,18 @@ import {
   type CommandOutcome,
   type UiRuntimeViews,
 } from '@paios/ui-runtime'
-import { CONVERSATION_VERSION, ConversationError } from './errors.js'
+import { projectApprovalSurface, type ApprovalSurface } from './approval.js'
+import { CONVERSATION_VERSION } from './errors.js'
+import {
+  reasonOf,
+  requireClock,
+  routingBase,
+  type ControlReason,
+  type ControlState,
+} from './gate.js'
 import { layoutFor, type LayoutPlan, type Viewport } from './layout.js'
+
+export type { ControlReason, ControlState }
 
 export interface ConversationOptions {
   /** RFC3339 UTC instant used for registry/directory/connection freshness. */
@@ -31,21 +40,6 @@ export type ConversationNotice =
   | 'unreachable'
   | 'no-caller'
   | 'unknown-session'
-
-/** Why a dispatch control is disabled. Absent reason ⇒ the control is enabled. */
-export type ControlReason =
-  | 'no-caller'
-  | 'unknown-session'
-  | 'archived'
-  | 'stale'
-  | 'unreachable'
-  | 'connection-stale'
-  | 'not-running'
-
-export interface ControlState {
-  readonly enabled: boolean
-  readonly reason?: ControlReason
-}
 
 /** The live-link state for the owning node. `phase` absent ⇒ never dialed (not invented). */
 export interface ConnectionSummary {
@@ -91,7 +85,7 @@ export interface ConversationView {
   readonly stream: StreamSummary
   readonly progress: ConversationProgress
   readonly resume?: ResumeCursor
-  readonly approvals: { readonly open: number }
+  readonly approvals: ApprovalSurface
   readonly errors: number
   readonly controls: {
     readonly prompt: ControlState
@@ -109,15 +103,6 @@ const EMPTY_STREAM: StreamSummary = Object.freeze({
   sourceSeq: null,
 })
 
-function requireClock(options: ConversationOptions): number {
-  const nowMs = Date.parse(options.now)
-  if (!Number.isSafeInteger(nowMs) || nowMs < 0
-    || !Number.isSafeInteger(options.maxAgeMs) || options.maxAgeMs < 0) {
-    throw new ConversationError('invalid-query')
-  }
-  return nowMs
-}
-
 function streamFrom(summary: ActivitySummary | undefined, activation: 'cold' | 'live', lastActivityAt?: string): StreamSummary {
   if (summary === undefined) {
     return Object.freeze({ ...EMPTY_STREAM, activation, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}) })
@@ -131,17 +116,6 @@ function streamFrom(summary: ActivitySummary | undefined, activation: 'cold' | '
     ...(summary.lastActivityAt !== undefined ? { lastActivityAt: summary.lastActivityAt } : {}),
     sourceSeq: summary.sourceSeq,
   })
-}
-
-/** Map a non-dispatchable routing outcome to the control reason it disables with. */
-function reasonOf(outcome: CommandOutcome): ControlReason {
-  switch (outcome) {
-    case 'no-caller': return 'no-caller'
-    case 'unknown-session': return 'unknown-session'
-    case 'archived': return 'archived'
-    case 'stale': return 'stale'
-    default: return 'unreachable' // unregistered-node / unreachable / any residual routing refusal
-  }
 }
 
 /**
@@ -178,7 +152,7 @@ export function projectConversationView(
       connection: Object.freeze({ freshness: 'stale', reconnecting: true }),
       stream: EMPTY_STREAM,
       progress: 'reconnecting',
-      approvals: Object.freeze({ open: 0 }),
+      approvals: projectApprovalSurface(views, caller, sessionId, viewport, options),
       errors: 0,
       controls: Object.freeze({ prompt: disabled, steer: disabled, interrupt: disabled }),
       notice: 'unknown-session',
@@ -208,16 +182,7 @@ export function projectConversationView(
 
   // The one shared routing outcome, via the exact M4.2 planner the UI dispatches
   // through — so control state cannot diverge from what a real command would do.
-  const base: CommandOutcome = caller === null
-    ? 'no-caller'
-    : planCommand(views, caller, {
-        protocolVersion: 1,
-        requestId: caller.requestId ?? 'conversation-probe',
-        nodeId,
-        sessionId,
-        type: 'session.interrupt',
-        payload: {},
-      }, options).outcome
+  const base: CommandOutcome = routingBase(views, caller, nodeId, sessionId, options)
   const routable = base === 'dispatchable'
 
   const promptCtl: ControlState = routable
@@ -257,7 +222,7 @@ export function projectConversationView(
     stream,
     progress,
     ...(cursor !== undefined ? { resume: Object.freeze({ lastAppliedSeq: cursor.lastAppliedSeq, caughtUp: cursor.caughtUp }) } : {}),
-    approvals: Object.freeze({ open: summary?.openApprovals ?? 0 }),
+    approvals: projectApprovalSurface(views, caller, sessionId, viewport, options),
     errors: summary?.errors ?? 0,
     controls: Object.freeze({ prompt: promptCtl, steer: steerCtl, interrupt: interruptCtl }),
     ...(notice !== undefined ? { notice } : {}),

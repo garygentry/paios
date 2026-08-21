@@ -18,6 +18,7 @@ export {
   projectConnectionStatus,
   projectNodeNav,
   projectSessionActivity,
+  projectSessionApprovals,
   projectSessionNav,
   projectSubscription,
   projectUiSnapshot,

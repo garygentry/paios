@@ -1,8 +1,9 @@
-import type { ActivitySummary } from '@paios/projection-store'
+import type { ActivitySummary, OpenApprovalsProjection } from '@paios/projection-store'
 import type { CallerContext } from './caller.js'
 import { planCommand, type CommandOptions, type CommandPlan } from './command.js'
 import {
   projectSessionActivity,
+  projectSessionApprovals,
   projectSubscription,
   projectUiSnapshot,
   type UiSnapshot,
@@ -54,6 +55,11 @@ export class UiRuntime {
   /** One session's redaction-safe activity summary, straight from the projection store. */
   sessionActivity(sessionId: string): ActivitySummary | undefined {
     return projectSessionActivity(this.views, sessionId)
+  }
+
+  /** One session's open-approvals projection (per-approval detail), for the approval surface. */
+  sessionApprovals(sessionId: string): OpenApprovalsProjection | undefined {
+    return projectSessionApprovals(this.views, sessionId)
   }
 
   /** One session's resume cursor on a node — for reconnect, never a liveness claim. */

@@ -23,6 +23,13 @@ export {
   type StreamSummary,
 } from './view.js'
 export {
+  projectApprovalSurface,
+  type ApprovalCard,
+  type ApprovalOperation,
+  type ApprovalPresentation,
+  type ApprovalSurface,
+} from './approval.js'
+export {
   isDispatchable,
   planConversationCommand,
   type CommandOptions,

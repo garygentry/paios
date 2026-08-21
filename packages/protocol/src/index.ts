@@ -302,6 +302,13 @@ export const protocolEventSchema = protocolEventValueSchema
   .transform(value => deepFreeze(value))
 export type ProtocolEvent = z.output<typeof protocolEventSchema>
 
+/**
+ * The node-owned approval operation tiers (docs/security.md privilege tiers). This
+ * is the scope an approval binds to; there is no finer node-owned resource field.
+ * Derived from the `approval.requested` event so it stays a single source of truth.
+ */
+export type ApprovalOperation = Extract<ProtocolEvent, { type: 'approval.requested' }>['data']['operation']
+
 export type ProtocolValidationFailure = 'unsupported-version' | 'invalid-value'
 
 export interface ProtocolValidationIssue {

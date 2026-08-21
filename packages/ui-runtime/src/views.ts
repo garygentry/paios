@@ -1,6 +1,6 @@
 import type { ConnectionState, SubscriptionState } from '@paios/connection-manager'
 import type { NodeRegistryRecord } from '@paios/node-registry'
-import type { ActivitySummary } from '@paios/projection-store'
+import type { ActivitySummary, OpenApprovalsProjection } from '@paios/projection-store'
 import type { RoutingViews } from '@paios/routing'
 import type { SessionDirectoryEntry } from '@paios/session-directory'
 
@@ -31,9 +31,14 @@ export interface ConnectionView {
   getSubscription(nodeId: string, sessionId: string): SubscriptionState | undefined
 }
 
-/** A session's rebuildable activity summary, as owned by `@paios/projection-store`. */
+/**
+ * A session's rebuildable activity projections, as owned by
+ * `@paios/projection-store`: the count-only activity summary and the bounded
+ * per-approval open-approvals projection. Absent entries mean "not projected".
+ */
 export interface ActivityView {
   getSummary(sessionId: string): ActivitySummary | undefined
+  getOpenApprovals(sessionId: string): OpenApprovalsProjection | undefined
 }
 
 /**

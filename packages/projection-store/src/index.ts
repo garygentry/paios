@@ -15,6 +15,15 @@ export {
   type SummaryFreshness,
 } from './record.js'
 export {
+  foldOpenApprovals,
+  openApprovalsProjectionSchema,
+  projectOpenApprovals,
+  type ApprovalOperation,
+  type OpenApproval,
+  type OpenApprovalsInput,
+  type OpenApprovalsProjection,
+} from './approvals.js'
+export {
   ProjectionStore,
   type IngestOutcome,
   type IngestStatus,

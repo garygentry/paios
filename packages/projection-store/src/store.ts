@@ -9,6 +9,7 @@ import {
   type ActivitySummary,
   type NodeResolver,
 } from './record.js'
+import { foldOpenApprovals, type OpenApprovalsProjection } from './approvals.js'
 
 export type IngestStatus = 'applied' | 'duplicate'
 
@@ -62,6 +63,7 @@ function canonical(summary: ActivitySummary): string {
  */
 export class ProjectionStore {
   private readonly summaries = new Map<string, ActivitySummary>()
+  private readonly openApprovals = new Map<string, OpenApprovalsProjection>()
   private readonly nodes?: NodeResolver
 
   constructor(options: ProjectionStoreOptions = {}) {
@@ -78,6 +80,17 @@ export class ProjectionStore {
 
   getSummary(sessionId: string): ActivitySummary | undefined {
     return this.summaries.get(sessionId)
+  }
+
+  /**
+   * The session's currently-open approvals with per-approval detail (operation
+   * tier, requested-at, expiry horizon), folded from the same node events as the
+   * summary. Distinct from the count-only summary. Absent until first ingest and,
+   * after a `rebuild` from node-owned summaries (which carry no detail), until the
+   * next live ingest repopulates it — a fail-safe under-count, never a phantom.
+   */
+  getOpenApprovals(sessionId: string): OpenApprovalsProjection | undefined {
+    return this.openApprovals.get(sessionId)
   }
 
   /** All summaries, sorted by `sessionId`, frozen, with no time-derived field. */
@@ -114,11 +127,14 @@ export class ProjectionStore {
     if (!existing && this.summaries.size >= PROJECTION_STORE_LIMITS.summaries) {
       throw new ProjectionStoreError('capacity-exceeded')
     }
-    const summary = foldActivitySummary(existing ?? null, fresh, {
-      nodeId: request.nodeId,
-      sessionId: request.sessionId,
-    })
+    const ctx = { nodeId: request.nodeId, sessionId: request.sessionId }
+    const summary = foldActivitySummary(existing ?? null, fresh, ctx)
+    // Fold the sibling open-approvals projection from the same fresh window. Both
+    // advance together, so they never desync in normal operation; after a rebuild
+    // the open projection is absent and folds fresh from this window.
+    const openApprovals = foldOpenApprovals(this.openApprovals.get(request.sessionId) ?? null, fresh, ctx)
     this.summaries.set(summary.sessionId, summary)
+    this.openApprovals.set(openApprovals.sessionId, openApprovals)
     return { sessionId: summary.sessionId, sourceSeq: summary.sourceSeq, status: 'applied' }
   }
 
@@ -137,6 +153,10 @@ export class ProjectionStore {
       if (this.reconcile(next, summary) === 'applied') applied += 1
     }
     this.summaries.clear()
+    // Node-owned summaries carry no per-approval detail (the summary is count-only),
+    // so the open-approvals projection cannot be reconstructed here; it repopulates
+    // from the next live node ingest (M3.6). Clear it to avoid stale detail.
+    this.openApprovals.clear()
     for (const [sessionId, summary] of next) this.summaries.set(sessionId, summary)
     return { summaries: next.size, applied }
   }

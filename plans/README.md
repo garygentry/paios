@@ -5,14 +5,31 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.4 is complete (device handoff on `@paios/conversation`). M4.5 is next (approval
-surface): make the operation, resource, and grant duration of an in-flight approval
-visible and touch-friendly — M4.4 proved an open approval is visible and actionable
-(`approvals.open`, dispatchable `approval.respond`) on both devices, so M4.5 owns the
-composer-takeover/duration presentation over that same fail-closed dispatch seam.
+M4.5 is complete (approval surface). **Milestone 4's gate is met** — the same active
+session is fully controllable on mobile and desktop, including reconnect and an
+approval, without desktop-only steps. M4.6 is next (installable web app): manifest,
+icons, safe caching, deep links, and lifecycle behavior.
 
 ## Completed plans
 
+- [`m4.5-approval-surface.md`](./m4.5-approval-surface.md) — the Milestone 4 gate's
+  approval clause: each in-flight, node-owned approval is projected into a bounded,
+  redaction-safe, touch-friendly view-model (operation tier, requested-at, and grant
+  duration/expiry as a horizon) with approve/deny gated by the **same**
+  `approval.respond` planner the UI dispatches through. The projected events already
+  carry operation/expiry/requested-at, but `@paios/projection-store` folds approvals
+  to counts only (its `ActivitySummary` keeps "no approval id"), so M4.5 adds a
+  **distinct sibling projection** there (`foldOpenApprovals`/`projectOpenApprovals` +
+  a store map + the `ActivityView.getOpenApprovals` seam), leaving the summary
+  unchanged, and shapes the touch presentation (`composer-takeover` at phone/tablet,
+  `inline-panel` at desktop) in `@paios/conversation` (`projectApprovalSurface`,
+  embedded on `ConversationView.approvals`). A projection consumer: the node issues,
+  decides, dedupes, and enforces the grant; the UI displays and plans, never
+  self-approving or widening. Delivered a 10-test offline acceptance +3
+  projection-store cases (24 files / 264 tests) proving visibility, the expiry
+  horizon, touch presentation, gated dispatch, fail-closed refusals,
+  no-authority/rebuildable/order-independent, reconnect while open, and no leak — no
+  new package (rule 9), no new ADR, no dsh dependency, no toolchain bump
 - [`m4.4-device-handoff.md`](./m4.4-device-handoff.md) — the Milestone 4 cross-device
   requirement (rule-7 device-handoff behavior M4.3 deferred): device handoff is not a
   new authority, a second event order, or a copy of the log — the node owns one event

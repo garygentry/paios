@@ -5,7 +5,7 @@ import {
   type SubscriptionState,
 } from '@paios/connection-manager'
 import { reachabilityOf, type NodeEndpoint, type NodeReachability } from '@paios/node-registry'
-import type { ActivitySummary } from '@paios/projection-store'
+import type { ActivitySummary, OpenApprovalsProjection } from '@paios/projection-store'
 import { routabilityOf, type SessionRoutability } from '@paios/session-directory'
 import { UI_RUNTIME_VERSION, UiRuntimeError, type CallerContext } from './caller.js'
 import type { UiRuntimeViews } from './views.js'
@@ -167,6 +167,19 @@ export function projectSessionActivity(
   sessionId: string,
 ): ActivitySummary | undefined {
   return views.activity.getSummary(sessionId)
+}
+
+/**
+ * The redaction-safe open-approvals projection for one session (per-approval
+ * operation tier, requested-at, and expiry horizon), straight from the store's
+ * projection. Absent ⇒ not projected. The surface plans a response; the node issues,
+ * decides, and enforces the grant.
+ */
+export function projectSessionApprovals(
+  views: UiRuntimeViews,
+  sessionId: string,
+): OpenApprovalsProjection | undefined {
+  return views.activity.getOpenApprovals(sessionId)
 }
 
 /**

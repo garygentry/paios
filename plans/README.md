@@ -5,13 +5,26 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.3 is complete (`@paios/conversation`). M4.4 is next (device handoff): start a
-session on mobile and continue on desktop under one session event order — build on
-the M4.3 reconnect cursor (`resume`) that surfaces `lastAppliedSeq`/`caughtUp` as
-resume readiness, and prove cross-device continuity without desktop-only steps.
+M4.4 is complete (device handoff on `@paios/conversation`). M4.5 is next (approval
+surface): make the operation, resource, and grant duration of an in-flight approval
+visible and touch-friendly — M4.4 proved an open approval is visible and actionable
+(`approvals.open`, dispatchable `approval.respond`) on both devices, so M4.5 owns the
+composer-takeover/duration presentation over that same fail-closed dispatch seam.
 
 ## Completed plans
 
+- [`m4.4-device-handoff.md`](./m4.4-device-handoff.md) — the Milestone 4 cross-device
+  requirement (rule-7 device-handoff behavior M4.3 deferred): device handoff is not a
+  new authority, a second event order, or a copy of the log — the node owns one event
+  order (M2.4) and two devices folding it converge (M3.4 order-independence), so
+  handoff is the M2.4 reconnect cursor carried across a device boundary as a bounded,
+  credential-free ticket; added `HandoffTicket`/`deriveHandoff`/`parseHandoffTicket`/
+  `meetsHandoffFloor` to `@paios/conversation` (no new package, rule 9) and a 7-test
+  integrated offline acceptance in the M3.6 style proving start-on-mobile/
+  continue-on-desktop under one event order, a byte-identical activity projection on
+  both devices, resume with no gap/duplicate including a reconnect mid-turn, an
+  in-flight approval visible and actionable on both, identical controllability, that
+  the ticket carries no authority or log, and no leak — no new ADR
 - [`m4.3-responsive-conversation.md`](./m4.3-responsive-conversation.md) — the
   first user-visible UI workflow: a pure, framework-free, projection-consumer
   view-model over the M4.2 runtime that composes the five surfaces into one

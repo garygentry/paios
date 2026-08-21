@@ -5,7 +5,7 @@ export const CONVERSATION_VERSION = 1 as const
  * notice, an absent session — is returned as data on the view, never thrown; only
  * malformed inputs throw.
  */
-export type ConversationFailureCode = 'invalid-viewport' | 'invalid-query'
+export type ConversationFailureCode = 'invalid-viewport' | 'invalid-query' | 'invalid-handoff'
 
 export class ConversationError extends Error {
   override readonly name = 'ConversationError'

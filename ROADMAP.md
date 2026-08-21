@@ -87,7 +87,7 @@ remote sessions across mobile and desktop.
 | M4.1 Dsh client-extension spike | done | Reuse the composition kernel (boot/modules/slots/renderer/atoms); replace the single-host wire and runtime; ADR-0005 |
 | M4.2 Shared UI services | done | `@paios/ui-runtime`: caller context, node/session nav, connection state, event projection, and fail-closed command planning over the M3 read models |
 | M4.3 Responsive conversation | done | `@paios/conversation`: a pure view-model over the M4.2 runtime — responsive layout, stream/progress/errors, reconnect and suspension state, and fail-closed prompt/steer/interrupt controls at phone widths, on the `SnapshotSource` renderer seam |
-| M4.4 Device handoff | pending | Start on mobile and continue on desktop with one session event order |
+| M4.4 Device handoff | done | `@paios/conversation` handoff ticket (`deriveHandoff`/`parseHandoffTicket`/`meetsHandoffFloor`): start on mobile and continue on desktop under one node-owned event order, resuming from the M2.4 cursor with no gap/duplicate and identical controllability |
 | M4.5 Approval surface | pending | Operation/resource/grant duration visible and touch-friendly |
 | M4.6 Installable web app | pending | Manifest, icons, safe caching, deep links, and lifecycle behavior |
 | M4.7 Notification adapter | pending | Completion/approval/failure notifications without sensitive payloads |

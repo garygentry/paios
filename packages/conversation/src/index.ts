@@ -31,3 +31,11 @@ export {
   type DispatchablePlan,
 } from './command.js'
 export { ConversationController, type ConversationControllerParams } from './controller.js'
+export {
+  HANDOFF_VERSION,
+  deriveHandoff,
+  handoffTicketSchema,
+  meetsHandoffFloor,
+  parseHandoffTicket,
+  type HandoffTicket,
+} from './handoff.js'

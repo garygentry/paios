@@ -51,3 +51,9 @@ export {
   deepLinkFor,
   parseDeepLink,
 } from './deeplink.js'
+export {
+  projectNotificationFeed,
+  type Notification,
+  type NotificationFeed,
+  type NotificationKind,
+} from './notification.js'

@@ -5,13 +5,37 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.6 is complete (installable web app). **Milestone 4's gate remains met** — the same
+M4.7 is complete (notification adapter). **Milestone 4's gate remains met** — the same
 active session is fully controllable on mobile and desktop, including reconnect and an
-approval, without desktop-only steps. M4.7 is next (notification adapter):
-completion/approval/failure notifications without sensitive payloads.
+approval, without desktop-only steps. M4.8 is next and the last M4 task (accessibility
+and mobile matrix): touch, keyboard, focus, screen-reader basics, and suspension/
+reconnect tests, after which Milestone 4 is fully complete.
 
 ## Completed plans
 
+- [`m4.7-notification-adapter.md`](./m4.7-notification-adapter.md) — the M4.7 roadmap
+  row (completion/approval/failure notifications without sensitive payloads) as **pure
+  contracts and view-models**, tested offline (no service worker/Web Push/socket/timer/
+  DOM), split across their owning packages exactly as M4.5 did (no new package, rule 9):
+  `@paios/projection-store` `src/notifications.ts` adds a **redacted sibling fold**
+  beside `foldOpenApprovals` (`foldNotifications`/`projectNotifications` →
+  `NotificationsProjection` of `Notification` signals keyed by source `seq`, a bounded
+  most-recent-128 tray, order-independent, `stale-source` on a re-delivered prefix,
+  cleared on rebuild) plus a store map + `getNotifications`; `@paios/ui-runtime` adds
+  the `ActivityView.getNotifications` seam + `projectSessionNotifications` +
+  `UiRuntime.sessionNotifications`; `@paios/conversation` `src/notification.ts` adds the
+  **adapter** `projectNotificationFeed` → `NotificationFeed` (the `unseen` notifications
+  past an `acknowledgedSeq` cursor — idempotent delivery across an M2.4 reconnect since
+  the id is the source `seq` — with per-kind counts and `mustRederive` on a not-fresh
+  connection), holding no authority. A notification carries only session/node ids, a
+  kind enum, an approval operation tier, a `seq`, and a timestamp — never a message/
+  error body, credential, fingerprint, address, `requestId`, or failure outcome
+  sub-type — so it is safe to hand to a later out-of-band push transport. Delivered a
+  7-test offline acceptance + 3 projection-store cases (26 files / 287 tests) proving
+  each kind is produced, rebuildable/order-independent/single-source, the feed cursor +
+  counts, idempotent reconnect delivery, fail-closed (unknown session, stale
+  connection, malformed inputs), and no leak — no new ADR, no new package, no dsh
+  dependency, no toolchain bump
 - [`m4.6-installable-web-app.md`](./m4.6-installable-web-app.md) — the M4.6 roadmap
   row (manifest, icons, safe caching, deep links, lifecycle) as **pure contracts and
   view-models**, tested offline (no service worker/socket/timer/DOM), split across

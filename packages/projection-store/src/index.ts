@@ -24,6 +24,15 @@ export {
   type OpenApprovalsProjection,
 } from './approvals.js'
 export {
+  foldNotifications,
+  notificationsProjectionSchema,
+  projectNotifications,
+  type Notification,
+  type NotificationKind,
+  type NotificationsInput,
+  type NotificationsProjection,
+} from './notifications.js'
+export {
   ProjectionStore,
   type IngestOutcome,
   type IngestStatus,

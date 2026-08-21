@@ -19,6 +19,7 @@ export {
   projectNodeNav,
   projectSessionActivity,
   projectSessionApprovals,
+  projectSessionNotifications,
   projectSessionNav,
   projectSubscription,
   projectUiSnapshot,

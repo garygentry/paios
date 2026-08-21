@@ -7,9 +7,11 @@ import {
   ProjectionStoreError,
   activityFreshnessOf,
   foldActivitySummary,
+  foldNotifications,
   foldOpenApprovals,
   parseProjectedEvent,
   projectActivitySummary,
+  projectNotifications,
   projectOpenApprovals,
   type ActivitySummary,
   type ProjectionInput,
@@ -105,6 +107,21 @@ function protocolError(seq: number): Record<string, unknown> {
     occurredAt: at(seq),
     type: 'protocol.error',
     data: { code: 'internal', retryable: false },
+  }
+}
+
+function commandOutcome(
+  seq: number,
+  outcome: 'accepted' | 'completed' | 'rejected' | 'conflict',
+): Record<string, unknown> {
+  return {
+    protocolVersion: 1,
+    nodeId,
+    sessionId,
+    seq,
+    occurredAt: at(seq),
+    type: 'command.outcome',
+    data: { requestId: `req_${seq}`, outcome },
   }
 }
 
@@ -442,6 +459,53 @@ describe('projection-store open-approvals projection (M4.5)', () => {
     const events = Array.from({ length: PROJECTION_STORE_LIMITS.openApprovals + 1 }, (_, index) => approvalRequested(index, `ap_${index}`))
     expect(() => foldOpenApprovals(null, events.map(parseProjectedEvent), { nodeId, sessionId }))
       .toThrowError(ProjectionStoreError)
+  })
+})
+
+describe('projection-store notifications projection (M4.7)', () => {
+  it('the store projects redacted completion/approval/failure signals from the same events', () => {
+    const store = new ProjectionStore({ nodes: registryOf(nodeId) })
+    store.ingest(ingestInput([
+      commandOutcome(0, 'accepted'),   // — not terminal
+      commandOutcome(1, 'completed'),  // completion
+      approvalRequested(2, 'ap_a'),    // approval
+      commandOutcome(3, 'rejected'),   // failure
+      protocolError(4),                // failure
+    ]))
+    const projected = store.getNotifications(sessionId)!
+    expect(projected.notifications.map(n => ({ seq: n.seq, kind: n.kind })))
+      .toEqual([
+        { seq: 1, kind: 'completion' },
+        { seq: 2, kind: 'approval' },
+        { seq: 3, kind: 'failure' },
+        { seq: 4, kind: 'failure' },
+      ])
+    // The store reproduces exactly the pure fold of the same node events (one source).
+    expect(JSON.stringify(projected)).toBe(JSON.stringify(projectNotifications(projectionInput([
+      commandOutcome(0, 'accepted'), commandOutcome(1, 'completed'), approvalRequested(2, 'ap_a'), commandOutcome(3, 'rejected'), protocolError(4),
+    ]))))
+  })
+
+  it('carries no requestId, outcome sub-type, or error body — and rebuild clears the detail', () => {
+    const store = new ProjectionStore({ nodes: registryOf(nodeId) })
+    store.ingest(ingestInput([commandOutcome(0, 'rejected'), approvalRequested(1, 'ap_a')]))
+    const blob = JSON.stringify(store.getNotifications(sessionId))
+    for (const sentinel of ['req_0', 'req_1', 'rejected', 'ap_a', 'internal', 'retryable']) {
+      expect(blob).not.toContain(sentinel)
+    }
+    // The node-owned rebuild surface (summaries) carries no notification detail, so
+    // rebuild clears it; it repopulates on the next live ingest (fail-safe, M3.6).
+    store.rebuild(store.list())
+    expect(store.getNotifications(sessionId)).toBeUndefined()
+  })
+
+  it('is order-independent and fail-closed on a re-delivered prefix', () => {
+    const events = [commandOutcome(0, 'completed'), approvalRequested(1, 'ap_a'), protocolError(2)]
+    const whole = foldNotifications(null, events.map(parseProjectedEvent), { nodeId, sessionId })
+    const first = foldNotifications(null, events.slice(0, 2).map(parseProjectedEvent), { nodeId, sessionId })
+    const second = foldNotifications(first, events.slice(2).map(parseProjectedEvent), { nodeId, sessionId })
+    expect(second).toEqual(whole)
+    expectStoreError(() => foldNotifications(first, events.map(parseProjectedEvent), { nodeId, sessionId }), 'stale-source')
   })
 })
 

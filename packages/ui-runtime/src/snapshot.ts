@@ -5,7 +5,7 @@ import {
   type SubscriptionState,
 } from '@paios/connection-manager'
 import { reachabilityOf, type NodeEndpoint, type NodeReachability } from '@paios/node-registry'
-import type { ActivitySummary, OpenApprovalsProjection } from '@paios/projection-store'
+import type { ActivitySummary, NotificationsProjection, OpenApprovalsProjection } from '@paios/projection-store'
 import { routabilityOf, type SessionRoutability } from '@paios/session-directory'
 import { UI_RUNTIME_VERSION, UiRuntimeError, type CallerContext } from './caller.js'
 import type { UiRuntimeViews } from './views.js'
@@ -180,6 +180,19 @@ export function projectSessionApprovals(
   sessionId: string,
 ): OpenApprovalsProjection | undefined {
   return views.activity.getOpenApprovals(sessionId)
+}
+
+/**
+ * The redaction-safe notifications projection for one session (the most-recent
+ * completion/approval/failure signals, keyed by source `seq`), straight from the
+ * store's projection. Absent ⇒ not projected. A read only — the feed adapter presents
+ * these out of band; the node owns and re-authorizes any action.
+ */
+export function projectSessionNotifications(
+  views: UiRuntimeViews,
+  sessionId: string,
+): NotificationsProjection | undefined {
+  return views.activity.getNotifications(sessionId)
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   type NodeResolver,
 } from './record.js'
 import { foldOpenApprovals, type OpenApprovalsProjection } from './approvals.js'
+import { foldNotifications, type NotificationsProjection } from './notifications.js'
 
 export type IngestStatus = 'applied' | 'duplicate'
 
@@ -64,6 +65,7 @@ function canonical(summary: ActivitySummary): string {
 export class ProjectionStore {
   private readonly summaries = new Map<string, ActivitySummary>()
   private readonly openApprovals = new Map<string, OpenApprovalsProjection>()
+  private readonly notifications = new Map<string, NotificationsProjection>()
   private readonly nodes?: NodeResolver
 
   constructor(options: ProjectionStoreOptions = {}) {
@@ -91,6 +93,17 @@ export class ProjectionStore {
    */
   getOpenApprovals(sessionId: string): OpenApprovalsProjection | undefined {
     return this.openApprovals.get(sessionId)
+  }
+
+  /**
+   * The session's most-recent completion/approval/failure notifications, folded from
+   * the same node events as the summary. Distinct from the count-only summary and the
+   * open-approvals projection. Absent until first ingest and, after a `rebuild` from
+   * node-owned summaries (which carry no detail), until the next live ingest
+   * repopulates it — a fail-safe under-count, never a phantom.
+   */
+  getNotifications(sessionId: string): NotificationsProjection | undefined {
+    return this.notifications.get(sessionId)
   }
 
   /** All summaries, sorted by `sessionId`, frozen, with no time-derived field. */
@@ -133,8 +146,10 @@ export class ProjectionStore {
     // advance together, so they never desync in normal operation; after a rebuild
     // the open projection is absent and folds fresh from this window.
     const openApprovals = foldOpenApprovals(this.openApprovals.get(request.sessionId) ?? null, fresh, ctx)
+    const notifications = foldNotifications(this.notifications.get(request.sessionId) ?? null, fresh, ctx)
     this.summaries.set(summary.sessionId, summary)
     this.openApprovals.set(openApprovals.sessionId, openApprovals)
+    this.notifications.set(notifications.sessionId, notifications)
     return { sessionId: summary.sessionId, sourceSeq: summary.sourceSeq, status: 'applied' }
   }
 
@@ -153,10 +168,12 @@ export class ProjectionStore {
       if (this.reconcile(next, summary) === 'applied') applied += 1
     }
     this.summaries.clear()
-    // Node-owned summaries carry no per-approval detail (the summary is count-only),
-    // so the open-approvals projection cannot be reconstructed here; it repopulates
-    // from the next live node ingest (M3.6). Clear it to avoid stale detail.
+    // Node-owned summaries carry no per-approval or notification detail (the summary
+    // is count-only), so those projections cannot be reconstructed here; they
+    // repopulate from the next live node ingest (M3.6). Clear them to avoid stale
+    // detail.
     this.openApprovals.clear()
+    this.notifications.clear()
     for (const [sessionId, summary] of next) this.summaries.set(sessionId, summary)
     return { summaries: next.size, applied }
   }

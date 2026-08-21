@@ -57,3 +57,17 @@ export {
   type NotificationFeed,
   type NotificationKind,
 } from './notification.js'
+export {
+  MIN_TOUCH_TARGET_PX,
+  projectAccessibilityView,
+  type A11yAnnouncement,
+  type A11yAnnouncementKind,
+  type A11yControl,
+  type AccessibilityView,
+  type ControlRole,
+  type ControlId,
+  type Landmark,
+  type LandmarkId,
+  type LandmarkRole,
+  type Politeness,
+} from './accessibility.js'

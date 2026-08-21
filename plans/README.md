@@ -5,14 +5,35 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.7 is complete (notification adapter). **Milestone 4's gate remains met** — the same
-active session is fully controllable on mobile and desktop, including reconnect and an
-approval, without desktop-only steps. M4.8 is next and the last M4 task (accessibility
-and mobile matrix): touch, keyboard, focus, screen-reader basics, and suspension/
-reconnect tests, after which Milestone 4 is fully complete.
+**Milestone 4 is fully complete (M4.1–M4.8 done).** The gate is met — the same active
+session is fully controllable on mobile and desktop, including reconnect and an approval,
+without desktop-only steps, and the accessibility/mobile matrix is a tested contract.
+Milestone 5 (remote coding vertical slice) is next; **M5.1 (coding workspace plugin)** is
+the first task — start it in a fresh session using the paste-ready prompt in `HANDOFF.md`.
 
 ## Completed plans
 
+- [`m4.8-accessibility-mobile-matrix.md`](./m4.8-accessibility-mobile-matrix.md) — the
+  last M4 task (accessibility and mobile matrix; NFR-09), as a **pure projection of a
+  projection** in `@paios/conversation` `src/accessibility.ts` (no new package, rule 9),
+  tested offline (no real DOM/jsdom, React, browser, screen reader, socket, or timer):
+  `projectAccessibilityView(view, feed?)` consumes the already-projected M4.3
+  `ConversationView` (+ optional M4.7 `NotificationFeed`) and yields an `AccessibilityView`
+  — a responsive `focusOrder` whose every control's keyboard/touch `operable` state **is**
+  the M4.3 enabled gate (touch and keyboard share one gate; the 44px `MIN_TOUCH_TARGET_PX`;
+  a disabled control stays focusable and carries its `aria-disabled` reason), `Landmark`
+  ARIA roles + conversation-primary reading order, redaction-safe accessible names (verb +
+  operation tier only), a `managedFocus` for the approval composer-takeover, and one
+  priority-ordered screen-reader `announcement` (assertive for unknown/degraded/approval/
+  failure; polite for reconnect/catching-up/completion/working). It holds no authority (no
+  grant, dispatch, caller, clock, or routing) and is fail-closed (`invalid-query` on a
+  mismatched feed; unknown session ⇒ conversation-only landmark + empty focus order).
+  Delivered a 13-test offline matrix (27 files / 300 tests) proving operability =
+  dispatchability, focus order + names at phone/desktop, the takeover focus move vs desktop
+  inline panel, the announcement per salient state, the suspension/reconnect/node-offline/
+  device-handoff (byte-identical continuing-device view)/narrow-viewport cross-product, and
+  fail-closed/no-leak — **completing Milestone 4**. No new ADR, no new package, no dsh
+  dependency, no toolchain bump
 - [`m4.7-notification-adapter.md`](./m4.7-notification-adapter.md) — the M4.7 roadmap
   row (completion/approval/failure notifications without sensitive payloads) as **pure
   contracts and view-models**, tested offline (no service worker/Web Push/socket/timer/

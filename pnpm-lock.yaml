@@ -117,6 +117,31 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  packages/conversation:
+    dependencies:
+      '@paios/connection-manager':
+        specifier: workspace:*
+        version: link:../connection-manager
+      '@paios/node-registry':
+        specifier: workspace:*
+        version: link:../node-registry
+      '@paios/projection-store':
+        specifier: workspace:*
+        version: link:../projection-store
+      '@paios/session-directory':
+        specifier: workspace:*
+        version: link:../session-directory
+      '@paios/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/dynamic-coding-preset:
     dependencies:
       '@deepseek-ai/cordis':

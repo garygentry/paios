@@ -5,13 +5,30 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-M4.2 is complete (`@paios/ui-runtime`). M4.3 is next (responsive conversation):
-bind `dsh-client-web-react` hooks to the M4.2 `SnapshotSource` seam and render the
-`UiSnapshot` + `ActivitySummary` — stream, prompt, steer, interrupt, progress, and
-errors — at phone widths, dispatching through the `CommandPlan` surface.
+M4.3 is complete (`@paios/conversation`). M4.4 is next (device handoff): start a
+session on mobile and continue on desktop under one session event order — build on
+the M4.3 reconnect cursor (`resume`) that surfaces `lastAppliedSeq`/`caughtUp` as
+resume readiness, and prove cross-device continuity without desktop-only steps.
 
 ## Completed plans
 
+- [`m4.3-responsive-conversation.md`](./m4.3-responsive-conversation.md) — the
+  first user-visible UI workflow: a pure, framework-free, projection-consumer
+  view-model over the M4.2 runtime that composes the five surfaces into one
+  per-session `ConversationView` at a viewport and exposes it on the
+  `SnapshotSource` renderer seam (the shape `dsh-client-web-react` binds hooks to,
+  ADR-0005) — a paios-owned responsive `layoutFor` concession chain (phone → sidebar
+  drawer + details sheet, conversation primary, composer docked), redaction-safe
+  stream/progress/errors from the `ActivitySummary`, a derived progress indicator
+  (`reconnecting`/`catching-up`/`running`/`idle`) that makes reconnect and
+  suspension explicit, the reconnect cursor as resume readiness, and
+  prompt/steer/interrupt controls gated by the **same M4.2 `planCommand`** the UI
+  dispatches through (so an enabled control is always dispatchable and a
+  reconnecting phone is never handed an enabled Send against a stale node, rule 7);
+  delivered `@paios/conversation` and a 20-test offline suite proving narrow-screen,
+  reconnect, suspension/resume, fail-closed dispatch, planner agreement, the
+  projection-consumer property, and no leak — no new ADR, no dsh dependency, no
+  toolchain bump
 - [`m4.2-shared-ui-services.md`](./m4.2-shared-ui-services.md) — the paios-owned
   client runtime standard kit ADR-0005 reserves beneath the reused dsh slot system:
   a pure, framework-free, projection-consumer `@paios/ui-runtime` over the five M3

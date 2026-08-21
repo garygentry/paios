@@ -1,0 +1,29 @@
+{
+  "name": "@paios/conversation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Responsive conversation surface — a pure projection-consumer view-model (responsive layout, stream/progress/errors, reconnect and suspension state, and fail-closed prompt/steer/interrupt controls) over the M4.2 UI runtime, with a framework-free SnapshotSource renderer seam and no execution authority",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@paios/connection-manager": "workspace:*",
+    "@paios/node-registry": "workspace:*",
+    "@paios/projection-store": "workspace:*",
+    "@paios/session-directory": "workspace:*",
+    "@paios/ui-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "^5.9.0"
+  }
+}

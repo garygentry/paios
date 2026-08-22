@@ -17,6 +17,13 @@ export const SESSION_LIFECYCLE_HEALTH_ID = 'session.lifecycle' as const
 export const SESSION_DISPOSAL_FAILED = 'session-disposal-failed' as const
 
 const TOKEN = /^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,127})$/
+// A model id is a PROVIDER-owned string, not a paios identifier. Real providers and
+// OpenAI-compatible gateways name models `vendor/model` (e.g. `deepseek/deepseek-chat`),
+// so the model field additionally admits `/` — a superset of TOKEN kept separate so the
+// slash never loosens the paios sessionId/workspaceId/provider identifier constraints.
+// (M8.4 real-I/O finding: a real gateway surfaced that the offline TOKEN was too strict
+// for model ids; identity constraints are unchanged.)
+const MODEL_TOKEN = /^[A-Za-z0-9](?:[A-Za-z0-9._:/-]{0,127})$/
 const ASSOCIATION_PREFIX = 'paios.session-lifecycle.v1:'
 
 export type SessionActivationState = 'cold' | 'materializing' | 'live' | 'conflicting'
@@ -105,7 +112,7 @@ function validateConfig(config: SessionLifecycleConfig): Readonly<AgentOptions> 
   if (!options || typeof options !== 'object' || Array.isArray(options)
     || Object.keys(options).some(key => !['provider', 'model', 'maxTokens'].includes(key))
     || (options.provider !== undefined && !TOKEN.test(options.provider))
-    || (options.model !== undefined && !TOKEN.test(options.model))
+    || (options.model !== undefined && !MODEL_TOKEN.test(options.model))
     || (options.maxTokens !== undefined
       && (!Number.isSafeInteger(options.maxTokens) || options.maxTokens < 1))) {
     throw new SessionLifecycleError('invalid-input')

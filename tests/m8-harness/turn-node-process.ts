@@ -31,6 +31,11 @@ import LlmRuntime, {
   type GenerateOptions,
   type StreamChunk,
 } from '@deepseek-ai/dsh-llm'
+// The pinned dsh-ecosystem DeepSeek provider adapter (M8.4). Reused over the
+// documented `LlmAdapter` seam (rule 1: not a fork); pinned at the same
+// `0.1.1-rc.2` as every dsh seam (rule 2). It resolves its API key per request
+// from the environment (`DEEPSEEK_API_KEY` by default), never from argv/stdout.
+import * as deepseekAdapter from '@deepseek-ai/dsh-llm-deepseek'
 import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import SqliteSessionPersistence from '@deepseek-ai/dsh-session-persistence-sqlite'
@@ -114,6 +119,25 @@ interface Config {
   // on startup it rebuilds node-owned session state from persistence (cold list +
   // inspect + resume) BEFORE any client connects (rule 3). Unset ⇒ M8.2 behavior.
   readonly resumeOnStart?: string
+  // M8.4 (optional): when set, the node mounts the pinned dsh-ecosystem DeepSeek
+  // provider adapter instead of the deterministic stub, so a bounded turn drives the
+  // REAL model over the provider API (real cost/latency/failure). The API key is read
+  // from the environment (`apiKeyEnv`, default `DEEPSEEK_API_KEY`) INSIDE this process —
+  // never an argv value, never printed. Unset ⇒ the M8.2/M8.3 stubbed-model behavior.
+  readonly realProvider?: {
+    readonly model: string
+    readonly maxTokens: number
+    readonly apiKeyEnv?: string
+    readonly baseURL?: string
+  }
+}
+
+// The agent options the session lifecycle drives turns with — the provider route +
+// model that select which adapter `ctx.llm.stream` dispatches to.
+interface TurnAgentOptions {
+  readonly provider: string
+  readonly model: string
+  readonly maxTokens: number
 }
 
 function emit(value: Record<string, unknown>): void {
@@ -286,6 +310,30 @@ interface Runtime {
   readonly streamService: SessionStreamService
 }
 
+// M8.2/M8.3: the deterministic stub — one text block + a `stop` finish, no external
+// call. Registered on the `paios-fake` route.
+function mountStubProvider(ctx: Context): TurnAgentOptions {
+  ctx.llm.registerAdapter(['paios-fake'], new DeterministicAdapter())
+  return { provider: 'paios-fake', model: 'deterministic', maxTokens: 64 }
+}
+
+// M8.4: mount the pinned dsh-ecosystem DeepSeek adapter over the `deepseek-official`
+// route. Passed as a bare `{ name, inject, apply }` plugin object; the adapter reads
+// its key per request from the environment (rule 4). `maxRetries: 0` + not mounting
+// `dsh-llm-retry` keeps a provider failure fast and bounded (no backoff storm).
+async function mountRealProvider(ctx: Context, rp: NonNullable<Config['realProvider']>): Promise<TurnAgentOptions> {
+  await ctx.plugin(
+    { name: deepseekAdapter.name, inject: deepseekAdapter.inject, apply: deepseekAdapter.apply },
+    {
+      ...(rp.apiKeyEnv ? { apiKeyEnv: rp.apiKeyEnv } : {}),
+      ...(rp.baseURL ? { baseURL: rp.baseURL } : {}),
+      maxTokens: rp.maxTokens,
+      retryPolicy: { mode: 'normal', maxRetries: 0 },
+    },
+  )
+  return { provider: 'deepseek-official', model: rp.model, maxTokens: rp.maxTokens }
+}
+
 async function mountRuntime(cfg: Config): Promise<Runtime> {
   const ctx = new Context()
   await ctx.plugin(NodeCore, { nodeId: cfg.nodeId, label: cfg.label })
@@ -304,11 +352,14 @@ async function mountRuntime(cfg: Config): Promise<Runtime> {
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(MemorySettings)
-  ctx.llm.registerAdapter(['paios-fake'], new DeterministicAdapter())
+  // M8.4: the MODEL SEAM is the only thing that changes between the stubbed and real
+  // runs — everything above and below is byte-identical, so a green real-provider turn
+  // proves the offline/stubbed contracts run unchanged against a real model.
+  const agentOptions = cfg.realProvider
+    ? await mountRealProvider(ctx, cfg.realProvider)
+    : mountStubProvider(ctx)
   await ctx.plugin(AgentLoop, { agents: [] })
-  await ctx.plugin(sessionLifecycle, {
-    agentOptions: { provider: 'paios-fake', model: 'deterministic', maxTokens: 64 },
-  })
+  await ctx.plugin(sessionLifecycle, { agentOptions })
   const core = ctx.nodeCore
   const source = new DshSessionStreamSource(ctx, cfg.nodeId)
   // Deny-by-default admission (rule 5): only a `service.gateway@1` context for
@@ -317,12 +368,6 @@ async function mountRuntime(cfg: Config): Promise<Runtime> {
   const streamService = new SessionStreamService(cfg.nodeId, source, context =>
     context.peerProfile === 'service.gateway@1' && context.destinationNodeId === cfg.nodeId)
   return { ctx, core, streamService }
-}
-
-function lastSeqOf(ctx: Context, sessionId: string): number | null {
-  const agent = ctx.agents.get(SessionId(sessionId))
-  const events = agent?.session.events ?? []
-  return events.length > 0 ? events[events.length - 1]!.seq : null
 }
 
 // The durable cursor read straight from persistence (the DB file for M8.3), so a
@@ -374,14 +419,36 @@ async function rebuildFromPersistence(ctx: Context, sessionId: string): Promise<
   })
 }
 
-// Drive ONE bounded turn through the real agent loop with the stubbed model.
-async function driveTurn(ctx: Context, sessionId: string, text: string): Promise<number | null> {
+interface TurnOutcome {
+  readonly lastSeq: number | null
+  readonly status: 'ok' | 'error'
+  // A provider-neutral CLOSED code only (e.g. `AUTH`, `MISSING_CREDENTIAL`), NEVER the
+  // provider's error message/body/headers/request-id (rules 4, 12).
+  readonly code?: string
+  readonly latencyMs: number
+}
+
+// Drive ONE bounded turn through the real agent loop. With the stub the model is
+// deterministic; with the real provider (M8.4) the model call leaves the process to the
+// provider API and returns. A failed model call is durably recorded as an ERROR turn
+// (whenIdle resolves; `turn/end.reason.kind === 'error'`) — observed against real I/O —
+// so this reports a bounded outcome, extracting ONLY the provider-neutral code.
+async function driveTurn(ctx: Context, sessionId: string, text: string): Promise<TurnOutcome> {
   const agent = ctx.agents.get(SessionId(sessionId))
   if (!agent) throw new Error('session not live')
+  const started = Date.now()
   agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
   await agent.whenIdle()
   await ctx.sessions.flush(agent.session)
-  return lastSeqOf(ctx, sessionId)
+  const latencyMs = Date.now() - started
+  const events = agent.session.events as ReadonlyArray<{ seq: number; type?: string; data?: unknown }>
+  const lastSeq = events.length > 0 ? events[events.length - 1]!.seq : null
+  const turnEnd = [...events].reverse().find(event => event.type === 'turn/end')
+  const reason = (turnEnd?.data as { reason?: { kind?: string; error?: { code?: unknown } } } | undefined)?.reason
+  if (reason?.kind === 'error') {
+    return { lastSeq, status: 'error', code: typeof reason.error?.code === 'string' ? reason.error.code : 'unknown', latencyMs }
+  }
+  return { lastSeq, status: 'ok', latencyMs }
 }
 
 const IDLE = Symbol('idle')
@@ -444,12 +511,12 @@ async function handleConnection(
           // working after the client disconnects (rule 3).
           channel.send({ kind: 'accepted' })
           void driveTurn(runtime.ctx, sessionId, text)
-            .then(lastSeq => emit({ event: 'turn-complete', sessionId, lastSeq, detached: true }))
+            .then(outcome => emit({ event: 'turn-complete', sessionId, lastSeq: outcome.lastSeq, status: outcome.status, code: outcome.code, detached: true }))
             .catch(error => emit({ event: 'turn-failed', code: failureCode(error) }))
         } else {
           try {
-            const lastSeq = await driveTurn(runtime.ctx, sessionId, text)
-            channel.send({ kind: 'turn-done', lastSeq })
+            const outcome = await driveTurn(runtime.ctx, sessionId, text)
+            channel.send({ kind: 'turn-done', lastSeq: outcome.lastSeq, status: outcome.status, code: outcome.code, latencyMs: outcome.latencyMs })
           } catch (error) {
             channel.send({ kind: 'error', code: failureCode(error) })
           }

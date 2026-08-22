@@ -5,17 +5,48 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestones 0–7 are COMPLETE; Milestone 8 (real-deployment foundation, ADR-0006) has BEGUN —
-M8.1, M8.2, and M8.3 landed (the first three real-I/O slices).** The next task is **M8.4 — Real
-model provider:** replace the M8.2/M8.3 stub with **one real model provider** behind the
-pinned-adapter boundary (vision principle 10), so a bounded turn runs end to end with real model
-cost/latency/failure observed and recorded. Before implementation, write
-`plans/m8.4-real-model-provider.md`. Start it in a **fresh session**; see the paste-ready prompt
-in [`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new architecture — it runs the
-offline-proven contracts for real (loopback/authenticated only, single-user, security on).
+**Milestones 0–8 are COMPLETE.** Milestone 8 (real-deployment foundation, ADR-0006) landed all
+four real-I/O slices — M8.1 (two-node handshake), M8.2 (live enrollment + bounded turn), M8.3
+(real restart recovery), and **M8.4 (real model provider — the M8 gate)**: the offline-proven
+`@paios/*` contracts now run as real, mutually-authenticated loopback processes driving a bounded
+turn through a **real model** behind the pinned adapter, with real cost/latency/failure observed
+and recorded. The next task is the **post-M8 retrospective** — revisit the "Beyond the MVP" tracks
+with the running-pilot evidence M8 produced (real transport, restart, and real model behavior).
+Start it in a **fresh session**; see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
 
+- [`m8.4-real-model-provider.md`](./m8.4-real-model-provider.md) — the fourth and **last**
+  Milestone 8 task (**the M8 gate**): **real model provider** — the M8.2/M8.3 **stubbed** model
+  (`DeterministicAdapter`) replaced by **one real provider**, the pinned dsh-ecosystem **DeepSeek
+  adapter** (`@deepseek-ai/dsh-llm-deepseek@0.1.1-rc.2`, route `deepseek-official`), mounted over
+  the documented `@deepseek-ai/dsh-llm` `LlmAdapter` seam **in place of** the stub (vision
+  principle 10: providers are pinned adapters; rule 1 — reuse, not a fork). Over the identical
+  M8.2/M8.3 real-I/O spine, a **bounded turn runs end to end through the real dsh agent loop** —
+  the model call is a **real HTTPS request that leaves the process to the provider API and
+  returns**, its streamed reply assembled and durably flushed. **Key decision: the MODEL SEAM is
+  the only change** (transport/enrollment/persistence/stream byte-identical), so the M2.4
+  invariants hold exactly as before: a turn **advances the node-owned cursor** and the client
+  reads **durable replay + a live tail with no gap/duplicate** (observed live: turn 1 → cursor 15
+  at ~1.87 s, replay `[2,5,13,15]`; turn 2 → 28 at ~1.66 s, live `[17,20,26,28]`). **Key
+  decision: two independently-skippable axes keep the suite portable/CI-safe** — a **success
+  axis** (real model output; **key-gated**, skips without a provider key) and a **failure axis**
+  (a deliberately-invalid key → a **real `401`** surfaced as a **bounded** provider-neutral `AUTH`
+  code at ~0.13–0.47 s, **never a leaked provider body**; **egress-gated**). **Key finding: a
+  failed model call is a durably-recorded error turn, not a throw** — `whenIdle` resolves, the
+  cursor advances, the node stays alive, and replay stays consistent (the M5.6 recoverable-outcome
+  property at the model boundary). **Key finding + the one product change:** a real gateway's
+  `vendor/model` ids surfaced that `@paios/session-lifecycle`'s shared identifier token rejected
+  `/`; a **separate `MODEL_TOKEN`** now admits gateway-style model ids **only** on the model
+  field, identity constraints unchanged (the implementation revision ADR-0006 permits). The
+  provider **API key is read from the ENVIRONMENT** (rule 4 — never argv/printed/committed). **One
+  deliberate dep** at the **same** `0.1.1-rc.2` (auto-covered by the M7.5 pin guard; **no dsh pin
+  move**, rule 2); **no new ADR** (the pinned-adapter boundary is pre-decided; DeepSeek is a
+  slice/config choice). Throwaway TLS + ed25519 + DB per run, nothing tracked (rules 4, 12); skips
+  on `EPERM`/missing openssl/absent key/blocked egress. Delivered a 2-axis real-I/O suite (**51
+  files / 559 tests pass, 1 key-gated skip**). No new package/export/protocol event (rule 9), no
+  dsh fork (rule 1), no pin/toolchain move (rule 2). Rule 13 **applies** (M8.4 is the M8 gate) —
+  **completing Milestone 8**
 - [`m8.3-real-restart-recovery.md`](./m8.3-real-restart-recovery.md) — the third Milestone 8
   task and **third real-I/O slice**: node state survives a **real process RESTART**, rebuilt
   from node-owned data (the real-I/O analogue of M3.6/M5.6) — **zero product-code change**

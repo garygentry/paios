@@ -1,167 +1,173 @@
-# Handoff — Milestone 8 (real-deployment foundation) IN PROGRESS; **M8.3 COMPLETE**; next task is M8.4 (the M8 gate)
+# Handoff — Milestone 8 (real-deployment foundation) **COMPLETE**; **the M8 gate is MET**; next is the post-M8 retrospective
 
 **Last updated:** 2026-08-22
 
 ## Current state
 
-**Milestones M0–M7 are COMPLETE** (all gates MET) and **Milestone 8 — real-deployment
-foundation (ADR-0006) is IN PROGRESS.** **M8.1** (two-node loopback handshake), **M8.2**
-(live enrollment + bounded turn), and now **M8.3 — Real restart recovery — are DONE.** M8.3
-is the **third real-I/O slice**: node state survives a **real process RESTART**, rebuilt from
-node-owned data (the real-I/O analogue of M3.6/M5.6). A first real node process drives bounded
-turns durably flushed to a **file-backed** sqlite DB, is then **SIGKILLed**, and a **fresh**
-process re-opens the same DB file, autonomously rebuilds its session state (cold list/inspect
-+ resume) with no client attached, and a client resumes the stream from its last applied
-cursor with **no gap/duplicate** against the persisted suffix the dead process wrote.
+**Milestones M0–M8 are COMPLETE** (all gates MET). **Milestone 8 — real-deployment
+foundation (ADR-0006) is DONE:** all four real-I/O slices landed — **M8.1** (two-node
+loopback handshake), **M8.2** (live enrollment + bounded turn), **M8.3** (real restart
+recovery), and now **M8.4 — Real model provider — the M8 GATE.** M8.4 is the **fourth
+real-I/O slice**: the M8.2/M8.3 **stubbed** model (`DeterministicAdapter`) is replaced by
+**one real provider** — the pinned dsh-ecosystem **DeepSeek adapter**
+(`@deepseek-ai/dsh-llm-deepseek@0.1.1-rc.2`, route `deepseek-official`) — mounted over the
+documented `@deepseek-ai/dsh-llm` `LlmAdapter` seam **in place of** the stub (vision
+principle 10: providers are pinned adapters; rule 1 — reuse, not a fork). Over the identical
+M8.2/M8.3 real-I/O spine (loopback mTLS + live M2.2 enrollment + the full M1.4 dsh runtime +
+file-backed persistence + the M2.4 stream), a **bounded turn runs end to end through the real
+dsh agent loop** — the model call is a **real HTTPS request that leaves the process to the
+provider API and returns**, its streamed reply assembled and durably flushed. The **MODEL
+SEAM is the only thing that changed** (transport/enrollment/persistence/stream byte-identical),
+so the M2.4 invariants hold exactly as M8.2/M8.3.
 
-M8 introduces **no** new architecture, package abstraction, or protocol surface (rule 9);
-loopback/private only (rule 6); no dsh fork or side-effect pin move (rules 1, 2); single-user;
-security on (rule 5). **M8.4 is the last M8 task and completes the milestone gate.**
+M8 introduced **no** new architecture, package abstraction, or protocol surface (rule 9);
+loopback/private INBOUND only (rule 6 — a real provider is OUTBOUND egress, allowed); no dsh
+fork (rule 1); no dsh pin move (rule 2 — dsh stays `0.1.1-rc.2`); single-user; security on
+(rule 5). **The offline-proven `@paios/*` contracts now run as real, mutually-authenticated
+loopback processes with a real model — the running pilot ADR-0006 required.**
 
-Baseline: **50 files / 558 tests pass**; dsh `0.1.1-rc.2`; cordis `4.0.1`; 28 `@paios/*`
-packages; toolchain unmoved.
+Baseline: **51 files / 559 tests pass** (+1 key-gated skip); dsh `0.1.1-rc.2`; cordis `4.0.1`;
+28 `@paios/*` packages; toolchain unmoved.
 
-## What this session did (M8.3)
+## What this session did (M8.4)
 
-**Zero product-code change** — the M8.2 harness parameterized + one real-I/O test (evidence
-task, rule 9):
+The M8.2/M8.3 harness parameterized with a real provider + one 2-axis real-I/O test, plus one
+real-I/O-driven product change (evidence task, rules 9, 10):
 
-1. **File-backed durable turns (process A).** The M8.2 node process
-   (`tests/m8-harness/turn-node-process.ts`) is extended **additively**: `sqlitePath` (already
-   in its Config) now points at a real DB **file** (M8.2 passed `:memory:`); an optional
-   `resumeOnStart` directive marks a fresh, post-restart process. Process A enrolls, admits a
-   `service.gateway@1` client, creates a durable session, and drives turns (model **STUBBED**)
-   durably flushed to the file: the client reads replay to **C1 = 14**; a second turn advances
-   the node-owned cursor to **C2 = 26** the client does not consume.
-2. **A real crash (SIGKILL) + autonomous rebuild (process B).** Process A is **SIGKILLed** (no
-   graceful dispose; in-memory state discarded) and its exit awaited so the DB file is released.
-   A **fresh** process B re-opens the **same DB file** and, **before any client and with no
-   control plane** (rule 3, rule 8), rebuilds node-owned state: `sessionLifecycle.list()` →
-   discoverable (activation `cold`); `inspect` → `cold`; the **crash-durable cursor read
-   straight from the file = `26` = C2** (turn 2 survived the kill); `resume()` → activation
-   `live`.
-3. **Reconnect over the persisted suffix (M2.4).** The client reconnects to B (fresh TLS 1.3 +
-   `validateGatewayPeer` + a fresh stream) with **afterSeq `14`** and replays **exactly** the
-   missing suffix from the file A wrote before it died — first batch input cursor `14` (no
-   duplicate), coverage chained to `27`, projected events `[16, 19, 24, 26]` (all in `(C1, C2]`,
-   strictly increasing), **no gap/duplicate**. A further turn on B advances the durable cursor
-   to **C3 = 40**, followed **live** (`[29, 32, 38, 40]`).
-4. **Fresh-DB control + fail-closed.** A process on a fresh empty DB has an empty `list()` and
-   an `unknown-session` `inspect`/`resume` — discoverability is genuinely from A's file. The
-   M8.2 forged/mismatched-gateway refusals (TLS + app tiers) already cover the negative
-   transport cases; M8.3 adds the **restart** axis, not new transport surface.
-5. **Real-vs-offline finding recorded** (`reference/findings/M8.3-*`): `resume` appends **one**
-   unprojected `session/end-seed` record (the M1.4 rehydration analogue of the `todo/write`
-   create-seed at seq 0), advancing the durable end `C2 → C2+1 = 27`; it advances the coverage
-   cursor but is **not** an M2.4 wire event (the M8.2 divergence-2 pattern) — so the
-   crash-durable end is exactly C2 while the post-resume durable end is C2+1, and the client's
-   reconnect chains coverage `14 → 27` with the projected list the sparse turn-2 subset.
-   `DshSessionStreamSource` reads replay directly from the file, so replay survives the restart
-   regardless of in-memory state; the live tail needs the `resume`.
-6. **Throwaway key material AND DB** (TLS CA + node/gateway leaves + a rogue-CA leaf + the
-   in-process ed25519 enrollment key + the sqlite DB **file**) generated per run in an OS temp
-   dir, used only in-process, removed on teardown — **nothing tracked** (rules 4, 12). The test
-   skips cleanly on `EPERM`/`EACCES` or missing openssl (portable).
+1. **Real provider behind the pinned adapter.** `tests/m8-harness/turn-node-process.ts` is
+   extended **additively**: an optional `realProvider` directive makes `mountRuntime` mount the
+   pinned DeepSeek adapter (`deepseek-official`) and set `agentOptions = { provider:
+   'deepseek-official', model, maxTokens }` **instead of** registering the deterministic stub;
+   **unset ⇒ byte-identical M8.2/M8.3 behavior** (both suites still pass). The adapter reads its
+   **API key per request from the environment** (`apiKeyEnv`, default `DEEPSEEK_API_KEY`) inside
+   the node process — never an argv value, never printed (rule 4).
+2. **A real bounded turn end to end (success axis).** With a real key, `agent.followup` →
+   `whenIdle` → `sessions.flush` drives a real HTTPS model call; the turn advances the node-owned
+   cursor and the client reads **durable replay + a live tail with no gap/duplicate** (M2.4),
+   identical in shape to M8.2/M8.3. Assertions are **invariant-based, not content-based** (robust
+   to non-deterministic output). Validated live (against an OpenAI-compatible OpenRouter
+   `deepseek/deepseek-chat` route through the adapter's `baseURL` seam): turn 1 → cursor **15** at
+   **~1.87 s**, replay `[2,5,13,15]`; turn 2 → **28** at **~1.66 s**, live `[17,20,26,28]`.
+3. **A real failure mode (failure axis).** With a deliberately-invalid key, a bounded turn
+   produces a **real `401`** from the provider API, surfaced as a **bounded** provider-neutral
+   `AUTH` code (~0.13–0.47 s), **never a leaked provider body**. The failed turn is **durably
+   recorded as an error turn** (`turn/end.reason.kind === 'error'`; cursor advances to seq 10),
+   `whenIdle` resolves, the node **does not crash**, and a subsequent replay chains cleanly — the
+   M5.6 recoverable-outcome property at the model boundary.
+4. **Portable + CI-safe.** The **success axis skips** without a provider key; the **failure axis
+   skips** without egress; both skip on `EPERM`/missing openssl — the deterministic suite stays
+   green (the M8.1–M8.3 skip precedent). The committed test defaults to the **canonical DeepSeek**
+   endpoint; the `baseURL`/model/key are env-overridable for the operator.
+5. **One deliberate dependency (rule 2, recorded).** `@deepseek-ai/dsh-llm-deepseek@0.1.1-rc.2`
+   — a dsh-ecosystem package at the **same pin** — as a root devDependency (test-only; no
+   `@paios/*` package depends on it). Auto-covered by the M7.5 `tests/dsh-version-guard.test.ts`
+   pin guard; **no dsh pin move** (dsh stays `0.1.1-rc.2`).
+6. **One real-I/O-driven product change (rule 10).** A real gateway's `vendor/model` ids surfaced
+   that `@paios/session-lifecycle`'s shared identifier `TOKEN` rejected `/`. Fix: a **separate
+   `MODEL_TOKEN`** (`…[A-Za-z0-9._:/-]…`) applied **only** to `agentOptions.model`, leaving the
+   `sessionId`/`workspaceId`/`provider` constraints unchanged so the slash never loosens paios
+   identity validation. The class of implementation revision ADR-0006 explicitly permits. **No
+   new ADR** (the pinned-adapter boundary is pre-decided; DeepSeek is a slice/config choice).
+7. **No leak (rules 4, 12).** The provider key is read from `process.env` inside the child; a
+   failure reports only a provider-neutral code (the provider message stays node-local, never
+   emitted). Throwaway TLS + ed25519 material + the sqlite DB per run in an OS temp dir, removed
+   on teardown — **nothing tracked**.
 
 ## Artifacts changed
 
-- **New:** `plans/m8.3-real-restart-recovery.md`;
-  `tests/m8.3-real-restart-recovery.test.ts`;
-  `reference/findings/M8.3-real-restart-recovery.md`.
-- **Updated:** `tests/m8-harness/turn-node-process.ts` (additive: an optional `resumeOnStart`
-  startup rebuild — `cold-list`/`cold-inspect`/`cold-cursor`/`resumed` bounded emits + a
-  `persistedLastSeq` helper; the M8.2 create/turn/stream frame loop is unchanged, so **M8.2
-  behavior is identical when `resumeOnStart` is unset**); `ROADMAP.md` (M8.3 → done);
-  `plans/README.md`; this handoff.
-- **No `packages/` source change**; no dsh dependency/pin/toolchain change. Reuses the
-  M8.1/M8.2 harness spine (`register-ts.mjs` + `ts-hooks.mjs` + `throwaway-certs.mjs`)
-  unchanged.
+- **New:** `plans/m8.4-real-model-provider.md`; `tests/m8.4-real-model-provider.test.ts`;
+  `reference/findings/M8.4-real-model-provider.md`.
+- **Updated:** `tests/m8-harness/turn-node-process.ts` (additive `realProvider` branch +
+  bounded `turn-outcome`/`turn-error` — M8.2/M8.3 behavior identical when unset);
+  `packages/session-lifecycle/src/index.ts` (the `MODEL_TOKEN` model-id relaxation);
+  `package.json` + `pnpm-lock.yaml` (the pinned provider-adapter devDependency); `ROADMAP.md`
+  (M8.4 → done; M8 GATE → MET); `plans/README.md`; this handoff.
+- **No other `packages/` source change**; no dsh fork/pin/toolchain change. Reuses the
+  M8.1–M8.3 harness spine (`register-ts.mjs` + `ts-hooks.mjs` + `throwaway-certs.mjs`) unchanged.
 
 ## Repository state to preserve
 
-Do not rewrite completed history. Prior milestone commits (through M8.2) are pushed. This
-session's M8.3 commit lands on top of `codex/foundation`.
+Do not rewrite completed history. Prior milestone commits (through M8.3) are pushed. This
+session's M8.4 commit lands on top of `codex/foundation`.
 
 ## Validation
 
-- `pnpm test`: **50 files / 558 tests pass** (was 49/556 — +1 file, +2 real-I/O tests). The
-  M8.3 test runs where loopback sockets are permitted; skips on `EPERM`/missing openssl.
+- `pnpm test`: **51 files / 559 tests pass** (+1 key-gated skip; was 50/558). The success axis
+  runs where a provider key is present (validated live this session) and skips otherwise; the
+  failure axis runs where egress is permitted (validated live against the real provider — a real
+  `401` → bounded `AUTH`) and skips otherwise.
 - `pnpm typecheck` (root `tsc` over `tests/**` + per-package) / `pnpm build`: green.
-- `git diff --check` clean; no key/cert/`$DSH_HOME`/runtime/DB added (secrets scan clean).
+- `tests/dsh-version-guard.test.ts`: green — the new provider-adapter dep is at the exact pin.
+- `git diff --check` clean; no key/cert/`$DSH_HOME`/runtime/DB added; secrets scan of the active
+  change clean. The temporary OpenRouter key file supplied for the live success-axis validation
+  was deleted after use (nothing tracked).
 
-## Next task (paste-ready prompt for a FRESH session — begin M8.4, the M8 gate)
+## Next task (paste-ready prompt for a FRESH session — the post-M8 retrospective)
+
+Milestone 8 completes the roadmap's real-deployment foundation; **rule 13 applies.** Start a
+**new session** with the prompt below (preserved here so it survives context loss).
 
 ```
-The paios M0–M7 MVP roadmap on branch codex/foundation is COMPLETE, and Milestone 8
-(real-deployment foundation, ADR-0006) is IN PROGRESS. M8.1 (two-node loopback handshake), M8.2
-(live enrollment + bounded turn), and M8.3 (real restart recovery) are DONE: over a real
-mutually-authenticated loopback transport, a service.gateway@1 client enrolls, opens a durable
-dsh session on a running node, drives bounded turns (model STUBBED) through the real dsh agent
-loop, and reads durable replay + a live tail with no gap/duplicate — the node completes/durably
-records a turn while the client is disconnected AND survives a real process SIGKILL, with a fresh
-process re-opening a FILE-BACKED sqlite DB, rebuilding node-owned session state (cold list/inspect
-+ resume) autonomously, and the client resuming from its last applied cursor with no gap/duplicate
-against the persisted suffix (reference/findings/M8.3-real-restart-recovery.md;
-tests/m8.3-real-restart-recovery.test.ts + tests/m8-harness/turn-node-process.ts). Baseline: 50
-files / 558 tests pass; dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved.
+The paios M0–M8 roadmap on branch codex/foundation is COMPLETE — every gate MET. Milestone 8
+(real-deployment foundation, ADR-0006) landed all four real-I/O slices: M8.1 (two-node loopback
+handshake), M8.2 (live enrollment + bounded turn), M8.3 (real restart recovery), and M8.4 (real
+model provider — the M8 gate). The offline-proven @paios/* contracts now run as real,
+mutually-authenticated loopback node processes that: complete a paios-node-protocol@1 mTLS
+handshake; enroll a service.gateway@1 client and drive a bounded turn end to end through the real
+dsh agent loop against a REAL model provider (the pinned dsh-ecosystem DeepSeek adapter over the
+@deepseek-ai/dsh-llm LlmAdapter seam — a real HTTPS model call that leaves the process and
+returns); durably flush and serve replay + a live tail with no gap/duplicate (M2.4); survive a
+real process SIGKILL and rebuild from a file-backed sqlite DB; and surface a real provider failure
+(a 401) as a BOUNDED outcome (a provider-neutral AUTH code, no leaked body), the failed turn
+durably recorded as an error turn without crashing. Real cost/latency were observed (~1.7–1.9s per
+bounded turn; a 401 in ~0.1–0.5s). Baseline: 51 files / 559 tests pass (+1 key-gated skip); dsh
+0.1.1-rc.2; cordis 4.0.1; toolchain unmoved. See reference/findings/M8.1..M8.4-*,
+docs/decisions/0006-real-deployment-foundation.md, and docs/mvp-complete.md.
 
-This session BEGINS M8.4 — Real model provider, the LAST M8 task and the M8 milestone GATE.
-Replace the M8.2/M8.3 STUBBED model (the deterministic LlmAdapter) with ONE REAL model provider
-behind the pinned-adapter boundary (vision principle 10 — providers are pinned adapters), and
-drive a bounded turn END TO END through the real dsh agent loop so REAL model cost, latency, and
-failure are observed and recorded. This is the first slice where a turn's model output is not
-deterministic; keep the turn BOUNDED (maxTokens small, one turn) and the assertions robust to
-non-deterministic content (assert the transport/runtime/persistence/stream invariants — a turn
-advances the node-owned cursor, replay/live-tail chain with no gap/duplicate — NOT exact text).
-M8 adds NO new architecture, package abstraction, or protocol surface (rule 9).
+This session is the POST-M8 RETROSPECTIVE. It is a DECISION/DOCS task, not a feature build: revisit
+the roadmap's "Beyond the MVP" tracks (richer IDE features, semantic/graph knowledge, native
+mobile clients, multi-user separation, remote execution providers, additional UI workspaces,
+offline/local models, wider integrations) NOW WITH the running-pilot evidence M8 produced — real
+transport/reconnect timing, real restart durability, and (new in M8.4) real model cost, latency,
+and failure behavior behind the pinned adapter. For EACH track, record the updated finding:
+proven-agnostic (needs no new abstraction — implement when a concrete need appears), not-yet-
+justified (rule 9 — do not build without a measured need), or ADR-gated (crosses a durable
+boundary — protocol event or authority model — needing an ADR + milestone). The load-bearing
+question the retrospective must answer: WHICH abstraction, if any, does the M8 running-pilot
+evidence now genuinely justify scheduling — and is any track ready for its own ADR + milestone?
 
 ORIENT FIRST (in this order):
-1. AGENTS.md — hard rules. Especially rule 2 (no side-effect pin move — dsh stays 0.1.1-rc.2; a
-   provider-SDK dependency, if any, is a DELIBERATE, pinned choice recorded as such — prefer the
-   provider's HTTP API over a new SDK dependency where practical), rule 1 (no dsh fork/patch/
-   vendor), rule 4 (local authority stays local — the provider API KEY is read from the
-   environment, never committed, never centralized), rule 5 (security on), rule 6 (loopback/
-   private INBOUND only — a real provider is OUTBOUND egress to the provider API, which is
-   allowed; do NOT add any inbound network exposure or stock dsh HTTP), rule 10 (evidence
-   completes work), rule 12 (never commit credentials/keys/$DSH_HOME/session logs/runtime/db),
-   rule 13 (M8.4 COMPLETES the M8 gate — at the end, recommend a fresh session and print a
-   paste-ready prompt, preserved in HANDOFF.md).
-2. HANDOFF.md — current state.
-3. docs/decisions/0006-real-deployment-foundation.md — the governing decision and M8 boundaries
-   ("a model call may be STUBBED for this first smoke — a real provider is a later M8 slice");
-   ROADMAP.md Milestone 8 (M8.4 row + the GATE).
-4. reference/findings/M8.3-*, M8.2-*, M8.1-* — the runtime this session builds on (the full M1.4
-   dsh mount, the stubbed DeterministicAdapter to replace, the bounded-turn drive
-   followup→whenIdle→flush, the M2.4 coverage-cursor property). docs/vision.md principle 10
-   (pinned provider adapters).
-5. tests/m8-harness/turn-node-process.ts is the real node process to extend/parameterize — its
-   DeterministicAdapter (an @deepseek-ai/dsh-llm LlmAdapter subclass) is exactly the seam a real
-   provider adapter replaces; reuse its TS module hook + throwaway-cert harness + full dsh runtime.
+1. AGENTS.md — hard rules. Especially rule 9 (keep the system small — do NOT introduce a new
+   abstraction without a measured milestone requirement and ADR), rule 2 (pins are deliberate),
+   rule 10 (evidence completes work — a retrospective is complete only when its finding changes a
+   contract, ADR, or implementation plan), rule 11 (keep HANDOFF.md current), rule 13 (start fresh
+   after a milestone gate).
+2. HANDOFF.md — current state (M0–M8 complete).
+3. docs/mvp-complete.md — the PRIOR retrospective this one UPDATES: it recorded each track's
+   finding when the only evidence was offline/deterministic. M8 changed the evidence base; this
+   session revisits those findings with real-I/O data.
+4. reference/findings/M8.1-*, M8.2-*, M8.3-*, M8.4-* — the running-pilot evidence (real handshake,
+   enrollment, restart, and real model cost/latency/failure). docs/decisions/0006-* (the M8 track
+   boundaries) and ROADMAP.md "Beyond the MVP".
+5. docs/vision.md, docs/architecture/overview.md — the durable boundaries any post-M8 track must
+   respect.
 
-M8.4 ACCEPTANCE: a real node process drives ONE bounded turn end to end through the real dsh
-agent loop against ONE REAL model provider (the model call actually leaves the process to the
-provider API and returns), durably flushed; the turn advances the node-owned cursor and the
-client reads durable replay + a live tail with no gap/duplicate (M2.4) exactly as M8.2/M8.3 —
-proving the model seam is the only thing that changed. Real model cost/latency/failure are
-observed and recorded (including at least one real failure mode — e.g. an auth/rate-limit/timeout
-path — surfaced as a bounded outcome, never a leaked provider error body). The provider API key is
-read from the ENVIRONMENT; the test SKIPS cleanly (like the openssl/EPERM skip) when the key is
-absent, so the deterministic suite stays portable and CI-safe. A provider-adapter decision, if
-durable, gets its own ADR. Record a reference/findings/M8.4-* finding (real cost/latency/failure,
-the pinned-adapter boundary, any offline-vs-real-I/O divergence).
+DELIVERABLE: a retrospective document (e.g. docs/post-m8-retrospective.md, or an update to
+docs/mvp-complete.md — decide and record which) that, per "Beyond the MVP" track, states the
+updated abstraction finding WITH the specific M8 evidence that informs it, and a single
+load-bearing recommendation for what (if anything) to schedule next — each ADR-gated candidate
+named with the boundary it crosses. If the evidence justifies a concrete next milestone, draft its
+ADR proposal (status: proposed) and the ROADMAP milestone shell; if it does NOT, say so explicitly
+and record why (rule 9 — the strongest post-MVP move may be to STOP and run the pilot longer before
+building anything). Do NOT build any feature track this session — the retrospective decides IF and
+WHAT, not how.
 
-FIRST ACTION: write plans/m8.4-real-model-provider.md (objective, non-goals, dependencies/
-contracts incl. the exact provider + how the key is supplied + the skip condition, files expected
-to change, test/acceptance strategy robust to non-deterministic output, security/credential/
-mobile implications, completion checklist) BEFORE non-trivial implementation. Then implement the
-smallest real-provider bounded turn that satisfies the acceptance, and update ROADMAP.md (M8.4 →
-done; the M8 GATE → MET), plans/README.md, and HANDOFF.md. Because M8.4 completes the M8 gate,
-rule 13 applies: end by recommending a fresh session and printing a paste-ready prompt for
-whatever comes after M8 (a post-M8 retrospective that revisits the "Beyond the MVP" tracks with
-the running-pilot evidence M8 produced), preserved in HANDOFF.md.
+FIRST ACTION: write plans/retrospective-post-m8.md (objective, the per-track evidence-to-finding
+method, deliverable shape, non-goals) BEFORE writing the retrospective doc. Then produce the
+deliverable and update ROADMAP.md ("Beyond the MVP" findings refreshed) and HANDOFF.md. This is a
+docs/decision task: NO new package, protocol event, dsh dependency, pin, or toolchain change.
 
-NON-GOALS this session: internet/public INBOUND exposure or stock dsh HTTP (rule 6); multi-user
-separation; any new rule-9 abstraction; a dsh pin move (rule 2 — dsh stays 0.1.1-rc.2); forking/
-patching dsh (rule 1); rewriting completed history; a full provider abstraction layer over
-multiple providers (ONE real provider is the slice; multi-provider is later and ADR-gated).
+NON-GOALS this session: building any "Beyond the MVP" feature; any new @paios/* package/abstraction
+(rule 9) or protocol surface; a dsh pin move (rule 2); internet/public exposure (rule 6);
+rewriting completed history.
 ```

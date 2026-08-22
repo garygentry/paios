@@ -5,16 +5,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestones 0–7 are COMPLETE; the MVP-complete retrospective landed; and Milestone 8
-(real-deployment foundation) is now SCHEDULED and accepted (ADR-0006).** The next task is
-**M8.1 — Two-node loopback handshake:** two real dsh node processes complete a mutually
-authenticated `paios-node-protocol@1` handshake on loopback (rule 6), with a forged/wrong-profile
-peer refused against real I/O. Before implementation, write `plans/m8.1-two-node-loopback-handshake.md`
-per the execution conventions. Start it in a **fresh session**; see the paste-ready prompt in
-[`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new architecture — it runs the offline-proven
-contracts for real (loopback/authenticated only, single-user, security on).
+**Milestones 0–7 are COMPLETE; Milestone 8 (real-deployment foundation, ADR-0006) has BEGUN —
+M8.1 landed (the first real-I/O slice).** The next task is **M8.2 — Live enrollment + bounded
+turn:** a second process enrolls a node, opens a session, drives one bounded turn (model
+**stubbed**), and reads durable replay + live tail from the running node over the M8.1
+authenticated transport — the real-I/O analogue of the M5.5 step-1–6 flow, exercising real
+reconnect-from-sequence. Before implementation, write `plans/m8.2-live-enrollment-bounded-turn.md`.
+Start it in a **fresh session**; see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
+M8 introduces no new architecture — it runs the offline-proven contracts for real
+(loopback/authenticated only, single-user, security on).
 
 ## Completed plans
+
+- [`m8.1-two-node-loopback-handshake.md`](./m8.1-two-node-loopback-handshake.md) — the first
+  Milestone 8 task and **the first real-I/O slice of the program**: **two real, separate OS node
+  processes** stand up `@paios/node-core` over an **actual dsh runtime** (live Cordis `Context` +
+  `@deepseek-ai/dsh-session` + sqlite persistence) and complete a **mutually authenticated**
+  `paios-node-protocol@1` handshake on **loopback** (TLS 1.3, mTLS) using only the shipped M2.3
+  `@paios/transport` validators over M2.2 identities + the M2.1 node value — **zero product-code
+  change** (rule 9). Six adversary peers refused against **real I/O**: `wrong-profile`/
+  `wrong-audience`/`untrusted-issuer`/`credential-expired`/`identity-mismatch` at the app layer
+  (mirroring M2.3/M7.4) + a forged/untrusted-CA leaf `unauthenticated` at the **TLS layer** — a
+  refusal tier the offline proofs do not exercise. The transmitted credential is bound to the live
+  TLS leaf fingerprint before validation. Real-vs-offline findings recorded (two-tier fail-closed;
+  `CertificateView` a bounded adapter over the real leaf; trust-root/revocation not yet bound to
+  the X.509 CA — an adapter/config matter, not an ADR-0003/0004 boundary change). Throwaway key
+  material per run, nothing tracked (rules 4, 12); skips on `EPERM`/missing openssl. Delivered a
+  2-test real-I/O suite (**48 files / 554 tests**). No new package/export/protocol event, no dsh
+  dependency, no pin/toolchain move. Rule 13 does **not** apply (not the M8 gate)
 
 - [`retrospective-mvp-complete.md`](./retrospective-mvp-complete.md) — the MVP-complete
   retrospective / consolidation pass (docs-only, no roadmap number): produced

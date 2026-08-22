@@ -204,14 +204,18 @@ end."
 | M9.1 Continuous standing pilot | done | A **real supervisor** keeps a long-lived M8 node process standing and drives the shipped **M7.1 `@paios/service-lifecycle`** contract for real (the real-I/O analogue of M7.1, as M8.3 was of M3.6/M5.6) — **zero product-code change** (rule 9). One `ServiceLifecycle` held across the run: **boot → ready** (`projectServiceHealth` → `ready`/`alive`); **reconnect churn** against the same pid (bounded turns, replay from cursor, no gap/duplicate — M2.4); a **repeated crash → respawn loop** (2× SIGKILL → `failed` → fresh generation on the same file-backed DB via the M8.3 `resumeOnStart` rebuild, continuity across each restart — extends M8.3's one-shot); a **compressed cert/enrollment rotation** (fresh throwaway CA/leaf epoch → re-establish, durable session intact); and a **graceful drain → stop** (node exits 0; the M7.1 no-abrupt-kill edge asserted). **Reboot survival:** the registry rebuilds byte-identically from node-owned records (`foldServiceLifecycle` = `ServiceLifecycle.fromRecords`, rules 3, 8); **retention** decided over a real log-segment accrual. **Key finding:** the lifecycle authority is realized as the node's **local supervisor** (the only party outliving a SIGKILLed process; holds one manager so node-owned record `seq` stays contiguous) — an implementation realization of M7.1, not a boundary change; **cert rotation is a graceful restart-with-new-material** (the node reads TLS material at startup). Two skip-gated axes record wall-clock evidence when an operator runs them: a **duration-gated soak** (`PAIOS_M91_SOAK_MS`) and a **key-gated real-cost** run (`DEEPSEEK_API_KEY`). Throwaway TLS + ed25519 + DB per run **and per rotation epoch**, nothing tracked (rules 4, 12); skips on `EPERM`/missing openssl. Delivered a real-I/O suite (**52 files / 561 tests pass, +3 skips**). No new package/export/protocol event, no dsh dependency, no pin/toolchain move (rules 1, 2). Rule 13 does **not** apply (M9.1 is not an M9 gate). Finding: [`reference/findings/M9.1-continuous-standing-pilot.md`](./reference/findings/M9.1-continuous-standing-pilot.md) |
 | M9.2 Real gateway relay + client renderer | done | The standing **ADR-0003 gateway relay** (a real two-sided relay — a client-facing authenticated bearer web session + a node-facing mTLS `Gateway` peer, one upstream per client session) between a **real** M8/M9 node and the **shipped client-half packages** (`@paios/connection-manager` M3.3, `routing` M3.5, `projection-store` M3.4, `ui-runtime` M4.2, `conversation` M4.3–M4.8), driven over real loopback sockets — the real-I/O analogue of M3.3+M3.5+M4.2+M4.3, **zero product-code change** (rule 9). The relay resolves session→node via `resolveRoute`, forwards the node's M2.4 stream frames **verbatim** (peeking only the coverage envelope), and holds **no canonical log or node credential** (ADR-0003). The client folds **real node events** into `@paios/projection-store` for the first time (M8/M9.1 read only the replay *cursor*), and the **mobile acceptance matrix re-enters over real I/O (rule 7):** narrow-screen (`layoutFor` compact/expanded), a **real socket-drop reconnect** (resume from the retained cursor, no gap/duplicate — a past-cursor batch refused fail-closed), a node-autonomous **suspension** (a detached turn completes durably with the client gone — rule 3), and **device-handoff** (a `HandoffTicket` → a second device → **byte-identical** activity fold — M4.4). **Key finding:** the relay is a verbatim frame forwarder holding no log/credential, with one 1:1 mTLS upstream per client session (the node app-frame loop is single-flight), and catch-up-from-cursor is the single client primitive — implementation realizations of ADR-0003/0004/0005, not boundary changes; client-facing auth is a **single-user bearer**, the explicit **M9.3/OIDC seam**. Fail-closed: a wrong bearer and an unroutable session are refused (rule 5). Loopback only; throwaway TLS + ed25519 + DB + bearer, nothing tracked (rules 4, 6, 12); skips on `EPERM`/openssl. Delivered a real-I/O suite (**53 files / 564 tests pass, +3 skips**). No new package/export/protocol event, no dsh dependency, no pin/toolchain move (rules 1, 2). Rule 13 does **not** apply (M9.3 remains — M9.2 is a slice, not the M9 gate). Finding: [`reference/findings/M9.2-gateway-relay-client-renderer.md`](./reference/findings/M9.2-gateway-relay-client-renderer.md) |
 | M9.3 Real OIDC user/device sessions | done | Real **Authorization-Code + PKCE (S256)** user sessions + **revocable device sessions** at the gateway (ADR-0004), replacing the M9.2 single-user bearer — the real-I/O analogue of M2.2/M2.6's deferred **minting** side, **zero product-code change** (rule 9). A throwaway in-harness OIDC issuer returns an **ed25519-signed id_token** (a wrong PKCE verifier / reused code refused); the gateway verifies it, maps `sub`→userId, binds a `@paios/identity` **`DeviceIdentity`**, and **ed25519-signs** a `@paios/capability` `CallerAssertion` relayed with a **node-issued** grant; the node validates it via the **shipped `CapabilityAuthorizer`** and **allows** the turn — the first real caller-identity validation (M8–M9.2 validated only the gateway service peer). **Device revocation is enforced at the node** (`principal-revoked`, rule 4) after distribution + the gateway refuses re-auth; the node **fail-closes** a **forged** (`assertion-invalid`) and **wrong-audience** (`assertion-audience`) assertion — it validates the caller, it does not trust the mTLS peer. **Mobile device-session matrix (rule 7):** a user-session drop → reconnect + **re-auth**, mobile/desktop as separate device records, narrow-screen unchanged under enforcement. **Key finding:** transport-peer and caller-identity are **distinct validated layers**; the node issues the grant while the gateway mints only the assertion (cannot forge the node grant); revocation is enforced at the node — realizations of ADR-0004, not boundary changes. Throwaway ed25519 (issuer/gateway/node-grant) + TLS + DB, nothing tracked (rules 4, 6, 12); no new package/export/protocol/ADR, no dsh dependency/pin/toolchain move (rules 1, 2, 9); skips on `EPERM`/openssl. **54 files / 568 tests pass, +3 skips.** Finding: [`reference/findings/M9.3-oidc-user-device-sessions.md`](./reference/findings/M9.3-oidc-user-device-sessions.md) |
+| M9.4 Second workspace surface over the real client half | pending | An **additive real-deployment-continuation slice past the met M9 gate** (recommended by [`docs/post-m9-review.md`](./docs/post-m9-review.md), confirmed with the user), under ADR-0006 — **no new ADR**. Drive a **knowledge (or operations)** session **end to end through the real ADR-0003 gateway relay + the shipped client half** (M9.2/M9.3 proved only *coding* over real I/O), re-proving the **M7.7 kind-agnostic UI platform** and the **M6 shared-knowledge plane** (publish/search/provenance, proven offline in M6.7) over **real I/O** — expected **zero product-code change** (rule 9: M7.7's `kind` is a field the projections branch on none of; the coding-only panels hang off optional seams; the M6 plane is shipped). The **mobile acceptance matrix (rule 7)** re-enters for a **non-coding** workspace over real I/O: a non-coding approval tier through the real relay, narrow-screen, a real socket-drop reconnect, node-autonomous suspension, and a **byte-identical** device-handoff. Under enforcement (M9.3 OIDC/device/assertion). Loopback only, single-user, security on, throwaway material — nothing tracked (rules 4, 6, 12). No new package/export/protocol event/ADR, no dsh dependency/pin/toolchain move (rules 1, 2, 9). Rule 13 already fired at M9.3 (M9.4 is **not** a new gate). First action: `plans/m9.4-*.md`. |
 
-**Milestone 9 is COMPLETE** (the M9 gate — ADR-0006's outcome met): the pilot runs
+**Milestone 9's gate is MET** (ADR-0006's outcome met at M9.3): the pilot runs
 **continuously** (M9.1) and its **client half exists, authenticated end to end** (M9.2 +
-M9.3). The next step is a **post-M9 review** — re-read the retrospective's "Beyond the MVP"
-against what the *authenticated, client-connected* pilot now reveals, and decide (with the
-user) whether any feature track is demanded by evidence or whether to deepen the pilot further
-(operator soak, a second workspace surface, richer grant binding, WebAuthn step-up). No feature
-track opens without a measured need + ADR (rule 9).
+M9.3). The **post-M9 review is DONE** ([`docs/post-m9-review.md`](./docs/post-m9-review.md)):
+re-reading "Beyond the MVP" against the *authenticated, client-connected* pilot, **M9 moved
+no track** — all three slices implemented already-decided contracts, so **no abstraction is
+justified and no feature-track ADR is opened** (rule 9). The remaining gaps are **deployment
+gaps, not abstraction gaps**; the recommendation (confirmed with the user) is to **deepen the
+pilot** with **M9.4 — a second workspace surface over the real client half** (an additive
+continuation slice under ADR-0006, no new ADR). No feature track opens without a measured need
++ ADR.
 
 **M9 delivered the running, authenticated pilot end to end.** M9.1 made the server half
 continuous; M9.2 stood up the real gateway relay + the shipped client half (mobile matrix over
@@ -228,9 +232,16 @@ native mobile clients, multi-user separation, remote execution providers, additi
 workspaces, offline/local models, and wider integrations. **None is scheduled** — rule 9:
 no new abstraction is built without a measured need.
 
-The decision input is now two documents read together: the offline-only
-[`docs/mvp-complete.md`](./docs/mvp-complete.md) §3, **updated by the running-pilot**
-[`docs/post-m8-retrospective.md`](./docs/post-m8-retrospective.md). The post-M8 findings:
+The decision input is now three documents read as a supersession chain: the offline-only
+[`docs/mvp-complete.md`](./docs/mvp-complete.md) §3, **updated by the M8 running-pilot**
+[`docs/post-m8-retrospective.md`](./docs/post-m8-retrospective.md), **in turn updated by the
+authenticated, client-connected pilot** [`docs/post-m9-review.md`](./docs/post-m9-review.md)
+(which supersedes the post-M8 §2 per-track findings). **The post-M9 review moved no track:**
+M9's three slices implemented already-decided contracts (ADR-0003/0004/0005), which by
+definition justifies no new abstraction — every ADR-gated track (richer IDE, multi-user,
+remote execution) was handed no demanding evidence and stays gated; the one track now
+real-I/O-reachable (a second UI workspace surface) is a **proven-agnostic** one, the basis for
+the recommended M9.4 deepening slice. The post-M8 findings, still current beneath it:
 
 - **Additional UI workspaces** and **more nodes** — **proven-agnostic** (M7.7/M7.6;
   M8.1 stood up two *real* node processes, strengthening the more-nodes finding).
@@ -240,14 +251,18 @@ The decision input is now two documents read together: the offline-only
   server is config + a pinned adapter. (A multi-provider *routing* abstraction stays
   not-yet-justified.)
 - **Semantic/graph knowledge**, **native mobile clients**, and **wider integrations** —
-  **not yet justified** by evidence (rule 9). Native mobile stays **deployment-gated**: the
-  pilot's client half is the largest concrete gap, but a renderer is *implementing
-  contracts*, addressed by the proposed Milestone 9, not a new abstraction.
+  **not yet justified** by evidence (rule 9). Native mobile stays **deployment-gated**: M9.2
+  made the client *contracts* drive a real node, but the renderer is still **headless** — a
+  renderer is *implementing contracts*, not a new abstraction.
 - **Richer IDE features**, **multi-user separation**, and **remote execution providers** —
   **ADR-gated** (each crosses a durable boundary — a protocol event or the authority
-  model). M8 handed **none** of them demanding evidence, so each stays gated and
-  unscheduled; no feature-track ADR is opened.
+  model). Neither M8 nor M9 handed **any** of them demanding evidence, so each stays gated and
+  unscheduled; no feature-track ADR is opened. (M9.3 did prove the OIDC/mTLS/identity/assertion
+  substrate multi-user would build on is now fully real — so a future multi-user ADR would
+  scope a *policy/authority layer*, not new plumbing.)
 
-The load-bearing conclusion: **the strongest post-M8 move is to deepen the pilot
-(Milestone 9 continuation, or simply running it longer), not to widen the system.** Every
-feature track stays gated on what a *continuously-running* pilot reveals.
+The load-bearing conclusion (**confirmed by the post-M9 review**): **the strongest move
+remains to deepen the pilot, not widen the system.** The next step is **M9.4 — a second
+workspace surface over the real client half** (a proven-agnostic contract driven over real
+I/O, no new abstraction, no ADR). Every feature track stays gated on what the running pilot
+reveals; see [`docs/post-m9-review.md`](./docs/post-m9-review.md).

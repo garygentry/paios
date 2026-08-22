@@ -5,22 +5,35 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 9 is COMPLETE — M9.1 + M9.2 + M9.3 all DONE.** The post-M8 retrospective concluded
-the remaining gaps were **deployment gaps, not abstraction gaps** (rule 9): continuous operation
-+ the unbuilt, unauthenticated client half, held in Milestone 9 (real-deployment continuation
-under ADR-0006 — **no new ADR**). **M9.1** made the server half continuous (a real supervisor
-drives the shipped M7.1 lifecycle across churn/crash→respawn/rotation/graceful-stop). **M9.2**
-stood up the client half — a real two-sided ADR-0003 gateway relay between a real node and the
-shipped client-half packages, with the mobile matrix re-proven over real I/O. **M9.3** replaced
-the M9.2 single-user bearer with **real OIDC/PKCE user + revocable device sessions** (ADR-0004),
-the gateway minting a signed `@paios/capability` `CallerAssertion` the node validates via the
-shipped `CapabilityAuthorizer` (device revocation enforced at the node; forged/wrong-audience
-fail-closed) — zero product-code change (54 files / 568 tests, +3 env-gated skips). **The pilot
-now runs continuously and its client half exists, authenticated end to end** — the evidence base
-for a **post-M9 "Beyond the MVP" review** (no feature track opens without a measured need + ADR).
-See [`../HANDOFF.md`](../HANDOFF.md).
+**Milestone 9's gate is MET (through M9.3) and the POST-M9 REVIEW is DONE.** The review
+([`../docs/post-m9-review.md`](../docs/post-m9-review.md)) found **M9 moved no "Beyond the MVP"
+track** — all three slices implemented already-decided contracts, so no abstraction is
+justified and no feature-track ADR is opened (rule 9); the remaining gaps are **deployment
+gaps**. The recommendation (**confirmed with the user**) is **M9.4 — a second workspace surface
+over the real client half**: drive a **knowledge (or operations)** session end to end through
+the real ADR-0003 relay + the shipped client half (M9.2/M9.3 proved only *coding* over real
+I/O), re-proving the M7.7 kind-agnostic UI platform + the M6 shared-knowledge plane over **real
+I/O** — an additive continuation slice under ADR-0006 (**no new ADR**), expected zero
+product-code change (rule 9). Its first action is `plans/m9.4-*.md`. See
+[`../HANDOFF.md`](../HANDOFF.md) for the paste-ready M9.4 prompt.
 
 ## Completed plans
+
+- [`retrospective-post-m9.md`](./retrospective-post-m9.md) — the **post-M9 review**
+  (docs/decision, no roadmap number): produced [`../docs/post-m9-review.md`](../docs/post-m9-review.md),
+  which **updates `docs/post-m8-retrospective.md` §2** with the M9 evidence (a continuous,
+  client-connected, authenticated pilot). **Load-bearing conclusion: M9 moved no track** — its
+  three slices implemented already-decided contracts (ADR-0003/0004/0005), which by definition
+  justifies no new abstraction; every ADR-gated track (richer IDE, multi-user, remote
+  execution) was handed no demanding evidence and stays gated, **no feature-track ADR opened**
+  (rule 9). The genuine remaining gaps are **deployment gaps** (the soak/cost window never
+  actually run; the renderer still headless; grant binding minimal; only coding driven over
+  real I/O). **Recommendation (confirmed with the user): deepen the pilot with M9.4 — a second
+  workspace surface over the real client half** (a proven-agnostic contract driven over real
+  I/O; M7.7's `kind` is a field, the M6 plane is shipped — no new abstraction, no ADR).
+  Recorded M9.4 as a `pending` continuation slice in `ROADMAP.md` and refreshed "Beyond the
+  MVP" to cite the review. Docs-only: no package/module/protocol event/ADR/dsh/pin/toolchain
+  change; baseline unchanged (54 files / 568 tests pass, +3 env-gated skips)
 
 - [`m9.3-oidc-user-device-sessions.md`](./m9.3-oidc-user-device-sessions.md) — the third and
   **final Milestone 9** slice (the client-half **auth**, under ADR-0004/0006, **no new ADR**):

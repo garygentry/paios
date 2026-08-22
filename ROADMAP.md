@@ -182,9 +182,9 @@ M8.4 a real model provider end to end (real cost/latency/failure) behind the pin
 adapter. The offline-proven `@paios/*` contracts now run as real, mutually-authenticated
 loopback processes with a real model — the running pilot ADR-0006 required.**
 
-## Milestone 9 — Real-deployment continuation (proposed shell)
+## Milestone 9 — Real-deployment continuation
 
-**Status: proposed shell — not scheduled.** Governed by the existing
+**Status: in progress — M9.1 done; M9.2/M9.3 candidates.** Governed by the existing
 [`docs/decisions/0006-real-deployment-foundation.md`](./docs/decisions/0006-real-deployment-foundation.md)
 (**no new ADR**) and by the post-M8 retrospective
 [`docs/post-m8-retrospective.md`](./docs/post-m8-retrospective.md). The post-M8
@@ -195,20 +195,20 @@ the **server half** of the pilot. This milestone holds that continuation. It int
 **no** new architecture, package abstraction, or protocol surface (rule 9); loopback/
 private only (rule 6); no dsh fork or side-effect pin move (rules 1, 2); single-user.
 
-**Outcome (proposed):** the M8 pilot runs **continuously** and its **client half** exists —
-turning "the contracts run against real I/O" into "the contracts run, observed over time,
-end to end." Candidate slices, to be defined when a session picks this up:
+**Outcome:** the M8 pilot runs **continuously** and its **client half** exists — turning
+"the contracts run against real I/O" into "the contracts run, observed over time, end to
+end."
 
-| Candidate slice | Intent |
-|---|---|
-| M9.1 Continuous standing pilot | A long-lived node + gateway process under a real supervisor; observe cert rotation, long-run reconnect under churn, and accrued model cost — the continuous-operation evidence M8 could not produce. |
-| M9.2 Real gateway relay + client renderer | The standing ADR-0003 gateway relay process + a minimal web-shell renderer over the M8 transport (implementing shipped contracts — informs *native mobile clients* and *additional UI workspaces* with real-renderer evidence). |
-| M9.3 Real OIDC user/device sessions | Real Authorization-Code/PKCE user + revocable device sessions at the gateway (ADR-0004 already decided). |
+| Task | Status | Deliverable / acceptance |
+|---|---|---|
+| M9.1 Continuous standing pilot | done | A **real supervisor** keeps a long-lived M8 node process standing and drives the shipped **M7.1 `@paios/service-lifecycle`** contract for real (the real-I/O analogue of M7.1, as M8.3 was of M3.6/M5.6) — **zero product-code change** (rule 9). One `ServiceLifecycle` held across the run: **boot → ready** (`projectServiceHealth` → `ready`/`alive`); **reconnect churn** against the same pid (bounded turns, replay from cursor, no gap/duplicate — M2.4); a **repeated crash → respawn loop** (2× SIGKILL → `failed` → fresh generation on the same file-backed DB via the M8.3 `resumeOnStart` rebuild, continuity across each restart — extends M8.3's one-shot); a **compressed cert/enrollment rotation** (fresh throwaway CA/leaf epoch → re-establish, durable session intact); and a **graceful drain → stop** (node exits 0; the M7.1 no-abrupt-kill edge asserted). **Reboot survival:** the registry rebuilds byte-identically from node-owned records (`foldServiceLifecycle` = `ServiceLifecycle.fromRecords`, rules 3, 8); **retention** decided over a real log-segment accrual. **Key finding:** the lifecycle authority is realized as the node's **local supervisor** (the only party outliving a SIGKILLed process; holds one manager so node-owned record `seq` stays contiguous) — an implementation realization of M7.1, not a boundary change; **cert rotation is a graceful restart-with-new-material** (the node reads TLS material at startup). Two skip-gated axes record wall-clock evidence when an operator runs them: a **duration-gated soak** (`PAIOS_M91_SOAK_MS`) and a **key-gated real-cost** run (`DEEPSEEK_API_KEY`). Throwaway TLS + ed25519 + DB per run **and per rotation epoch**, nothing tracked (rules 4, 12); skips on `EPERM`/missing openssl. Delivered a real-I/O suite (**52 files / 561 tests pass, +3 skips**). No new package/export/protocol event, no dsh dependency, no pin/toolchain move (rules 1, 2). Rule 13 does **not** apply (M9.1 is not an M9 gate). Finding: [`reference/findings/M9.1-continuous-standing-pilot.md`](./reference/findings/M9.1-continuous-standing-pilot.md) |
+| M9.2 Real gateway relay + client renderer | pending | The standing ADR-0003 gateway relay process + a minimal web-shell renderer over the M8/M9 transport (implementing shipped contracts — informs *native mobile clients* and *additional UI workspaces* with real-renderer evidence; re-enters the mobile acceptance matrix, rule 7). |
+| M9.3 Real OIDC user/device sessions | pending | Real Authorization-Code/PKCE user + revocable device sessions at the gateway (ADR-0004 already decided). |
 
-**The strongest move may be to defer M9 and simply run the M8 pilot longer** (rule 9):
-continuous-operation evidence is the precondition for good decisions about the client half
-and native mobile. A session picking up M9 should first confirm that building the client
-renderer is more valuable than accumulating standing-pilot evidence.
+**M9.1 delivered the continuous-operation evidence M8 could not produce.** The remaining
+gap is the **client half** (M9.2/M9.3) — implementing already-decided contracts, not a new
+abstraction. A session picking up M9.2 should confirm the renderer is the highest-value
+next step (vs. accumulating more standing-pilot/soak evidence first).
 
 ## Beyond the MVP
 

@@ -144,6 +144,33 @@ function emit(value: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify(value)}\n`)
 }
 
+// M9.1 (additive, harness-only): a per-process nonce + monotonic counter so the
+// node emits bounded, redaction-safe `log-segment` refs (M7.1 `LogSegmentRef`
+// shape) as turns accrue — the supervisor folds these into a `planRetention`
+// decision over a REAL accrual. The nonce keeps segment ids unique across process
+// restarts (a fresh process restarts the counter at 1). Existing M8.1–M8.4
+// consumers ignore any `event` they do not match on, so these extra lines are
+// inert for them.
+const PROCESS_NONCE = randomBytes(4).toString('hex')
+let segmentSeq = 0
+
+function emitSegment(nodeId: string, lastSeq: number | null): void {
+  segmentSeq += 1
+  emit({
+    event: 'log-segment',
+    segment: {
+      schemaVersion: 1,
+      segmentId: `seg_${nodeId}_${PROCESS_NONCE}_${segmentSeq}`,
+      kind: 'session',
+      seq: segmentSeq,
+      createdAt: new Date().toISOString(),
+      // A coarse size bucket derived from the durable cursor — never a byte size,
+      // path, or body (rule 4).
+      sizeUnits: Math.max(1, Math.ceil((lastSeq ?? 1) / 8)),
+    },
+  })
+}
+
 function buildTrust(cfg: Config): TransportTrustState {
   const verifier: StatusSignatureVerifier = {
     verify: (keyId, _value, signature) =>
@@ -511,11 +538,15 @@ async function handleConnection(
           // working after the client disconnects (rule 3).
           channel.send({ kind: 'accepted' })
           void driveTurn(runtime.ctx, sessionId, text)
-            .then(outcome => emit({ event: 'turn-complete', sessionId, lastSeq: outcome.lastSeq, status: outcome.status, code: outcome.code, detached: true }))
+            .then(outcome => {
+              emitSegment(cfg.nodeId, outcome.lastSeq)
+              emit({ event: 'turn-complete', sessionId, lastSeq: outcome.lastSeq, status: outcome.status, code: outcome.code, detached: true })
+            })
             .catch(error => emit({ event: 'turn-failed', code: failureCode(error) }))
         } else {
           try {
             const outcome = await driveTurn(runtime.ctx, sessionId, text)
+            emitSegment(cfg.nodeId, outcome.lastSeq)
             channel.send({ kind: 'turn-done', lastSeq: outcome.lastSeq, status: outcome.status, code: outcome.code, latencyMs: outcome.latencyMs })
           } catch (error) {
             channel.send({ kind: 'error', code: failureCode(error) })
@@ -627,10 +658,24 @@ async function main(): Promise<void> {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('listener unavailable')
   emit({ event: 'listening', port: address.port })
+  // M9.1 (additive): the node's own live node-core health snapshot (the M1.2
+  // `NodeHealthSnapshot` shape) so a supervisor can `projectServiceHealth` over
+  // the running process — a read model, never a wire endpoint (rule 6).
+  emit({ event: 'health', node: runtime.core.health })
 
+  // M9.1 (additive): a GRACEFUL SIGTERM shutdown — the drain/stop edge distinct
+  // from a SIGKILL crash. Signal `draining` before quiescing, then close the
+  // listener + dispose the runtime and signal `stopped` so the supervisor can
+  // drive the M7.1 `drain → stop` transitions and confirm a clean exit(0).
   await new Promise<void>(resolve => {
     process.once('SIGTERM', () => {
-      server.close(() => { void runtime.ctx.fiber.dispose().finally(() => resolve()) })
+      emit({ event: 'draining' })
+      server.close(() => {
+        void runtime.ctx.fiber.dispose().finally(() => {
+          emit({ event: 'stopped' })
+          resolve()
+        })
+      })
     })
   })
 }

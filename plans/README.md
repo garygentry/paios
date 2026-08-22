@@ -5,18 +5,48 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestones 0–8 are COMPLETE and the post-M8 retrospective is DONE.** The retrospective
-([`../docs/post-m8-retrospective.md`](../docs/post-m8-retrospective.md)) revisited the "Beyond the
-MVP" tracks with M8's running-pilot evidence and concluded **no new abstraction is justified**
-(rule 9): only **offline/local models** moved (to proven-agnostic, via M8.4's hot-swappable
-provider seam); the ADR-gated tracks got no demanding evidence and stay unscheduled. The genuine
-remaining gaps are **deployment gaps** (continuous operation + the unbuilt client half), held in a
-**proposed Milestone 9 shell** (real-deployment continuation under ADR-0006 — no new ADR). The
-strongest next move may be to simply **run the M8 pilot longer**. There is **no scheduled next
-task**; a future session either picks up M9 or runs the pilot. See [`../HANDOFF.md`](../HANDOFF.md).
+**Milestone 9 is IN PROGRESS — M9.1 (continuous standing pilot) is DONE.** The post-M8
+retrospective concluded the remaining gaps are **deployment gaps, not abstraction gaps**
+(rule 9): continuous operation + the unbuilt client half, held in Milestone 9 (real-deployment
+continuation under ADR-0006 — **no new ADR**). **M9.1 delivered the continuous-operation
+evidence M8 could not produce** — a real supervisor keeps a long-lived node standing and drives
+the shipped M7.1 `@paios/service-lifecycle` contract for real across churn, a repeated
+crash→respawn loop, a cert/enrollment rotation, and a graceful drain→stop, with reboot survival
+folded from node-owned records and retention over a real accrual (52 files / 561 tests, +3
+env-gated skips). The next candidate is **M9.2 — the client half** (the standing ADR-0003 gateway
+relay process + a minimal web-shell renderer; re-enters the mobile matrix). See
+[`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
 
+- [`m9.1-continuous-standing-pilot.md`](./m9.1-continuous-standing-pilot.md) — the first
+  **Milestone 9** slice (real-deployment continuation under ADR-0006, **no new ADR**):
+  **continuous standing pilot** — turn the ephemeral M8 harness into a **standing, supervised
+  node** and drive the shipped **M7.1 `@paios/service-lifecycle`** contract for real (the
+  real-I/O analogue of M7.1, as M8.3 was of M3.6/M5.6) — **zero product-code change** (rule 9).
+  **Key decision: the lifecycle authority is the node's LOCAL SUPERVISOR** — a real supervisor
+  (`tests/m9-harness/supervisor.ts`, harness not a package) holds **one** `ServiceLifecycle`
+  across the run and executes the real process control the pure contract does not (spawn, SIGKILL,
+  SIGTERM, respawn), because a SIGKILLed process cannot record its own `failed` and one manager
+  keeps the node-owned record `seq` contiguous/rebuildable (rules 3, 8). It drives **boot → ready**
+  (`projectServiceHealth` → `ready`/`alive`); **reconnect churn** against the same pid (bounded
+  turns, replay-from-cursor, no gap/duplicate — M2.4); a **repeated crash → respawn loop** (2×
+  SIGKILL → `failed` → fresh generation on the same file-backed DB via the M8.3 `resumeOnStart`
+  rebuild — **extends** M8.3's one-shot); a **compressed cert/enrollment rotation** (fresh
+  throwaway CA/leaf epoch → re-establish, durable session intact — **key finding:** rotation is a
+  graceful restart-with-new-material, the node reads TLS material at startup); and a **graceful
+  drain → stop** (node exits 0; the M7.1 no-abrupt-kill edge — `stop` without `drain` →
+  `illegal-transition`, not-quiesced → `not-quiesced`). **Reboot survival:** the registry rebuilds
+  byte-identically from node-owned records (`foldServiceLifecycle` = `ServiceLifecycle.fromRecords`).
+  **Retention** decided over a real log-segment accrual. Two **skip-gated** axes record wall-clock
+  evidence when an operator runs them (the M8.4 precedent): a **duration-gated soak**
+  (`PAIOS_M91_SOAK_MS`) and a **key-gated real-cost** run (`DEEPSEEK_API_KEY`). The M8.2 node
+  harness is **extended additively** (bounded `health`/`log-segment`/`draining`/`stopped` NDJSON —
+  inert for M8.1–M8.4, which still pass). Throwaway TLS + ed25519 + DB per run **and per rotation
+  epoch**, nothing tracked (rules 4, 12); skips on `EPERM`/missing openssl. Delivered a real-I/O
+  suite (**52 files / 561 tests pass, +3 skips**). No new package/export/protocol event, no dsh
+  dependency, no pin/toolchain move (rules 1, 2, 9). Rule 13 does **not** apply (M9.1 is not an M9
+  gate)
 - [`retrospective-post-m8.md`](./retrospective-post-m8.md) — the **post-M8 retrospective**
   (docs/decision, no roadmap number): produced [`../docs/post-m8-retrospective.md`](../docs/post-m8-retrospective.md),
   which **updates `docs/mvp-complete.md` §3** with the M8 running-pilot evidence. Per "Beyond the

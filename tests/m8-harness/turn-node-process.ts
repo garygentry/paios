@@ -110,6 +110,10 @@ interface Config {
     readonly credentialExpiresAt: string
     readonly revocationEpoch: number
   }
+  // M8.3 (optional): when set, this is a FRESH process re-opening a file-backed DB;
+  // on startup it rebuilds node-owned session state from persistence (cold list +
+  // inspect + resume) BEFORE any client connects (rule 3). Unset ⇒ M8.2 behavior.
+  readonly resumeOnStart?: string
 }
 
 function emit(value: Record<string, unknown>): void {
@@ -321,6 +325,55 @@ function lastSeqOf(ctx: Context, sessionId: string): number | null {
   return events.length > 0 ? events[events.length - 1]!.seq : null
 }
 
+// The durable cursor read straight from persistence (the DB file for M8.3), so a
+// FRESH process reports the seq rebuilt from node-owned data, not in-memory state.
+async function persistedLastSeq(ctx: Context, sessionId: string): Promise<number | null> {
+  const read = await ctx.sessionPersistence.readFrom(SessionId(sessionId), 0)
+  const last = read.events.at(-1) as { seq?: unknown } | undefined
+  return typeof last?.seq === 'number' ? last.seq : null
+}
+
+// M8.3: rebuild node-owned session state from persistence on a fresh process, with
+// no client/control plane attached (rule 3, rule 8). Cold-list (discoverable from
+// the DB file) → inspect (activation `cold`) → resume (activation `live`), emitting
+// bounded outcomes (ids, activation, seqs only).
+async function rebuildFromPersistence(ctx: Context, sessionId: string): Promise<void> {
+  const listed = await ctx.sessionLifecycle.list()
+  emit({
+    event: 'cold-list',
+    sessions: listed.map(s => ({
+      sessionId: s.sessionId,
+      activation: s.activation,
+      workspaceId: s.workspaceId,
+      workspace: s.workspace,
+    })),
+  })
+  // `inspect` fails closed (`unknown-session`) on a fresh/empty DB — proving the
+  // discoverability above is genuinely from persisted state, not ambient.
+  const inspected = await ctx.sessionLifecycle.inspect(sessionId)
+  emit({
+    event: 'cold-inspect',
+    sessionId: inspected.sessionId,
+    activation: inspected.activation,
+    workspace: inspected.workspace,
+  })
+  // The crash-durable cursor: the last seq the PRIOR (now-dead) process committed
+  // to the DB file, read back before any resume touches it (the survived-the-crash
+  // proof).
+  emit({ event: 'cold-cursor', sessionId, lastSeq: await persistedLastSeq(ctx, sessionId) })
+  const resumed = await ctx.sessionLifecycle.resume(sessionId)
+  // Post-resume the durable end may advance by one unprojected `session/end-seed`
+  // record dsh appends to make the rehydrated session live+appendable (the M1.4
+  // analogue of the `todo/write` create-seed at seq 0); it advances coverage but is
+  // not an M2.4 wire event.
+  emit({
+    event: 'resumed',
+    sessionId: resumed.sessionId,
+    activation: resumed.activation,
+    lastSeq: await persistedLastSeq(ctx, sessionId),
+  })
+}
+
 // Drive ONE bounded turn through the real agent loop with the stubbed model.
 async function driveTurn(ctx: Context, sessionId: string, text: string): Promise<number | null> {
   const agent = ctx.agents.get(SessionId(sessionId))
@@ -468,6 +521,17 @@ async function main(): Promise<void> {
   emit({ event: 'runtime-ready', nodeId: runtime.core.metadata.nodeId, dshVersion: runtime.core.metadata.runtime.dshVersion })
   const enrolled = runLiveEnrollment(cfg)
   emit({ event: 'enrolled', ...enrolled })
+
+  // M8.3: a fresh process re-opening a file-backed DB rebuilds its node-owned
+  // session state from persistence autonomously, before listening (rule 3).
+  if (cfg.resumeOnStart) {
+    try {
+      await rebuildFromPersistence(runtime.ctx, cfg.resumeOnStart)
+    } catch (error) {
+      emit({ event: 'resume-failed', code: failureCode(error) })
+    }
+  }
+
   const trust = buildTrust(cfg)
 
   const server = tlsCreateServer(

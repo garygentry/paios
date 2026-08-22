@@ -6,17 +6,38 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestones 0–7 are COMPLETE; Milestone 8 (real-deployment foundation, ADR-0006) has BEGUN —
-M8.1 and M8.2 landed (the first two real-I/O slices).** The next task is **M8.3 — Real restart
-recovery:** node state survives a **real process restart**, rebuilt from node-owned data (the
-real-I/O analogue of M3.6/M5.6) — the session resumes from its node-owned cursor with no
-gap/duplicate against **file-backed** persistence re-opened by a fresh process. Before
-implementation, write `plans/m8.3-real-restart-recovery.md`. Start it in a **fresh session**;
-see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new
-architecture — it runs the offline-proven contracts for real (loopback/authenticated only,
-single-user, security on).
+M8.1, M8.2, and M8.3 landed (the first three real-I/O slices).** The next task is **M8.4 — Real
+model provider:** replace the M8.2/M8.3 stub with **one real model provider** behind the
+pinned-adapter boundary (vision principle 10), so a bounded turn runs end to end with real model
+cost/latency/failure observed and recorded. Before implementation, write
+`plans/m8.4-real-model-provider.md`. Start it in a **fresh session**; see the paste-ready prompt
+in [`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new architecture — it runs the
+offline-proven contracts for real (loopback/authenticated only, single-user, security on).
 
 ## Completed plans
 
+- [`m8.3-real-restart-recovery.md`](./m8.3-real-restart-recovery.md) — the third Milestone 8
+  task and **third real-I/O slice**: node state survives a **real process RESTART**, rebuilt
+  from node-owned data (the real-I/O analogue of M3.6/M5.6) — **zero product-code change**
+  (rule 9). A first real node process drives bounded turns (model **STUBBED**) durably flushed
+  to a **file-backed** sqlite DB (M8.2 used `:memory:`): the client reads replay to `C1 = 14`; a
+  second turn advances the durable cursor to `C2 = 26` the client does not consume. The process
+  is then **SIGKILLed** (a real crash) and its exit awaited; a **fresh** process re-opens the
+  **same DB file** and, **before any client and with no control plane** (rule 3, rule 8),
+  rebuilds node-owned state — `sessionLifecycle.list()` (discoverable, activation `cold`),
+  `inspect`, the **crash-durable cursor read from the file = `26` = C2**, then `resume()` →
+  activation `live`. The client reconnects with **afterSeq `14`** and replays **exactly** the
+  persisted suffix (coverage → `27`, projected `[16, 19, 24, 26]`, **no gap/duplicate**) against
+  persistence written by a now-dead process (M2.4); a further turn advances to `C3 = 40`,
+  followed **live** (`[29, 32, 38, 40]`). A **fresh-DB control** proves discoverability is
+  genuine (empty `list`, `unknown-session` resume). **Real-vs-offline finding:** `resume` appends
+  **one** unprojected `session/end-seed` record (the M1.4 rehydration analogue of the
+  `todo/write` create-seed at seq 0), advancing the durable end `C2 → C2+1` — it advances the
+  coverage cursor but is not an M2.4 wire event (the M8.2 divergence-2 pattern). Throwaway TLS +
+  ed25519 material **and the sqlite DB** per run, nothing tracked (rules 4, 12); skips on
+  `EPERM`/missing openssl. Delivered a 2-test real-I/O suite (**50 files / 558 tests**). No new
+  package/export/protocol event, no dsh dependency, no pin/toolchain move. Rule 13 does **not**
+  apply (not the M8 gate)
 - [`m8.2-live-enrollment-bounded-turn.md`](./m8.2-live-enrollment-bounded-turn.md) — the second
   Milestone 8 task and **second real-I/O slice**: over the M8.1 authenticated loopback
   transport, a **second real process** (an ADR-0003 `service.gateway@1` client) authenticates

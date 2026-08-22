@@ -49,8 +49,16 @@ import {
   type LocalKey,
   type LocalKeyOwner,
 } from '../../packages/identity/src/index.js'
+import {
+  CapabilityAuthorizer,
+  canonicalGrant,
+  type AuditEntry,
+  type CapabilityDenyCode,
+  type LocalPolicy,
+  type NodeGrant,
+} from '../../packages/capability/src/index.js'
 import { NodeCore } from '../../packages/node-core/src/index.js'
-import { PROTOCOL_VERSION } from '../../packages/protocol/src/index.js'
+import { PROTOCOL_VERSION, type ProtocolCommand } from '../../packages/protocol/src/index.js'
 import {
   DshSessionStreamSource,
   SessionEventStream,
@@ -69,6 +77,7 @@ import {
   type TransportIdentityContext,
 } from '../../packages/transport/src/index.js'
 import workspaceCatalog from '../../packages/workspace-catalog/src/index.js'
+import { makeSigner, verifierFor, type Signer } from '../m9-harness/ed25519.js'
 
 interface GatewayClaim {
   readonly certificate: {
@@ -130,6 +139,18 @@ interface Config {
     readonly apiKeyEnv?: string
     readonly baseURL?: string
   }
+  // M9.3 (optional): when set, the node ENFORCES a signed @paios/capability
+  // CallerAssertion on every session command via the shipped CapabilityAuthorizer —
+  // the ADR-0004 caller-context validation the node does not perform for M8.1–M9.2.
+  // It pins the gateway's assertion-signing public key (base64 SPKI DER) by key id and
+  // self-issues a node-signed session grant on create-session (the enabling vehicle).
+  // Unset ⇒ the M8/M9.2 peer-only admission (no behavior change).
+  readonly callerAuth?: {
+    readonly gatewaySignerKeyId: string
+    readonly gatewayAssertionPublicKeyB64: string
+    // Fixed assertion/grant validity window (anchored to `now`, the M8.4/M9.1 shape).
+    readonly grantTtlMs: number
+  }
 }
 
 // The agent options the session lifecycle drives turns with — the provider route +
@@ -169,6 +190,79 @@ function emitSegment(nodeId: string, lastSeq: number | null): void {
       sizeUnits: Math.max(1, Math.ceil((lastSeq ?? 1) / 8)),
     },
   })
+}
+
+// M9.3 (additive): the node's caller-assertion enforcement over the SHIPPED
+// @paios/capability CapabilityAuthorizer. The node self-issues a node-signed session
+// grant (the enabling vehicle the authorizer requires) and validates the
+// gateway-minted CallerAssertion + device revocation on every session command. Unset
+// callerAuth ⇒ this is never constructed and M8.1–M9.2 admission is unchanged.
+interface CallerAuth {
+  readonly grantSigner: Signer
+  readonly revoked: Set<string>
+  issueGrant(principal: { userId: string; deviceId: string }, sessionId: string): NodeGrant
+  authorize(context: TransportIdentityContext, requestId: string, sessionId: string, text: string, envelope: unknown): { ok: true } | { ok: false; code: CapabilityDenyCode }
+}
+
+function buildCallerAuth(cfg: Config): CallerAuth | undefined {
+  const auth = cfg.callerAuth
+  if (!auth) return undefined
+  const grantSigner = makeSigner('node_grant_key')
+  const revoked = new Set<string>()
+  let lastDeny: CapabilityDenyCode | undefined
+  const policy: LocalPolicy = {
+    statusStaleAt: () => false,
+    isPrincipalRevoked: principal => revoked.has(principal.deviceId),
+    isGrantRevoked: () => false,
+    isOperationEnabled: () => true,
+  }
+  const authorizer = new CapabilityAuthorizer({
+    nodeId: cfg.nodeId,
+    now: () => cfg.now,
+    verifyAssertion: verifierFor({ [auth.gatewaySignerKeyId]: auth.gatewayAssertionPublicKeyB64 }),
+    verifyGrant: verifierFor({ [grantSigner.keyId]: grantSigner.publicKeyB64 }),
+    policy,
+    approvals: { operationFor: () => undefined },
+    // Non-consequential session commands never consult approval freshness; a value is
+    // required by the interface (the prompt path in requiredAuthority is `workspace`).
+    freshness: { status: () => 'absent' },
+    audit: { record: (entry: Readonly<AuditEntry>) => { if (entry.decision === 'deny') lastDeny = entry.code as CapabilityDenyCode } },
+  })
+  const admit = authorizer.admission()
+  return {
+    grantSigner,
+    revoked,
+    issueGrant(principal, sessionId) {
+      const issuedAt = cfg.now
+      const expiresAt = new Date(Date.parse(cfg.now) + auth.grantTtlMs).toISOString()
+      const unsigned = {
+        grantVersion: 1 as const,
+        grantId: `grant_${sessionId}`,
+        nodeId: cfg.nodeId,
+        principal,
+        scope: { sessionId },
+        operations: ['session.prompt', 'session.steer', 'session.interrupt', 'approval.respond'],
+        resourceSelectors: ['*'],
+        tier: 'workspace' as const,
+        requiredApprovalLevel: 'workspace' as const,
+        issuedAt,
+        expiresAt,
+        maxUses: 1024,
+        signerKeyId: grantSigner.keyId,
+        signature: 'placeholder_grant_signature',
+      } satisfies NodeGrant
+      return { ...unsigned, signature: grantSigner.sign(canonicalGrant(unsigned)) }
+    },
+    authorize(context, requestId, sessionId, text, envelope) {
+      lastDeny = undefined
+      const command: ProtocolCommand = {
+        protocolVersion: PROTOCOL_VERSION, requestId, nodeId: cfg.nodeId, sessionId,
+        type: 'session.prompt', payload: { text },
+      }
+      const ok = admit(context, command, envelope)
+      return ok ? { ok: true } : { ok: false, code: lastDeny ?? 'policy-denied' }
+    },
+  }
 }
 
 function buildTrust(cfg: Config): TransportTrustState {
@@ -488,6 +582,7 @@ async function handleConnection(
   cfg: Config,
   runtime: Runtime,
   trust: TransportTrustState,
+  auth: CallerAuth | undefined,
 ): Promise<void> {
   socket.setTimeout(cfg.handshakeTimeoutMs, () => socket.destroy())
   const channel = new FrameChannel(socket)
@@ -526,13 +621,34 @@ async function handleConnection(
             sessionId: request.sessionId as string,
             workspaceId: request.workspaceId as string,
           })
-          channel.send({ kind: 'session', summary })
+          // M9.3: the NODE issues the session grant (ADR-0004 — the gateway relays it
+          // but cannot forge it). It is node-signed for exactly this principal+session.
+          const grant = auth && request.principal
+            ? auth.issueGrant(request.principal as { userId: string; deviceId: string }, request.sessionId as string)
+            : undefined
+          channel.send({ kind: 'session', summary, ...(grant ? { grant } : {}) })
         } catch (error) {
           channel.send({ kind: 'error', code: failureCode(error) })
         }
+      } else if (kind === 'issue-grant') {
+        // M9.3: the node issues a session grant on demand for the authenticated principal
+        // (the gateway relays it across reconnects; it cannot forge it — ADR-0004).
+        if (auth && request.principal) {
+          channel.send({ kind: 'grant', grant: auth.issueGrant(request.principal as { userId: string; deviceId: string }, request.sessionId as string) })
+        } else channel.send({ kind: 'error', code: 'invalid-value' })
+      } else if (kind === 'revoke-principal') {
+        // M9.3: the control plane distributes a device revocation to the node (rule 4 —
+        // the node enforces revocation LOCALLY, independent of the gateway's own guard).
+        if (auth && typeof request.deviceId === 'string') { auth.revoked.add(request.deviceId); channel.send({ kind: 'revoked' }) }
+        else channel.send({ kind: 'error', code: 'invalid-value' })
       } else if (kind === 'prompt') {
         const sessionId = request.sessionId as string
         const text = request.text as string
+        // M9.3: enforce the signed CallerAssertion + device revocation before any work.
+        if (auth) {
+          const decision = auth.authorize(context, request.requestId as string, sessionId, text, request.auth)
+          if (!decision.ok) { channel.send({ kind: 'error', code: decision.code }); continue }
+        }
         if (request.detach === true) {
           // Accept, then drive to completion in the background so the node keeps
           // working after the client disconnects (rule 3).
@@ -631,6 +747,7 @@ async function main(): Promise<void> {
   }
 
   const trust = buildTrust(cfg)
+  const auth = buildCallerAuth(cfg)
 
   const server = tlsCreateServer(
     {
@@ -643,7 +760,7 @@ async function main(): Promise<void> {
       rejectUnauthorized: true,
       handshakeTimeout: cfg.handshakeTimeoutMs,
     },
-    socket => { void handleConnection(socket, cfg, runtime, trust) },
+    socket => { void handleConnection(socket, cfg, runtime, trust, auth) },
   )
   server.on('tlsClientError', () => emit({ event: 'tls-refused', code: 'unauthenticated' }))
 

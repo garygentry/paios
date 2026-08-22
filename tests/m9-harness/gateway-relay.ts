@@ -30,6 +30,7 @@ import { SessionDirectory } from '../../packages/session-directory/src/index.js'
 import { decodeFrame, encodeFrame } from '../../packages/transport/src/index.js'
 import { M92_ROUTING_OPTIONS, nodeSnapshot, sessionSnapshot } from './snapshots.js'
 import { Gateway, type Material } from './supervisor.js'
+import type { AuthenticatedSession, GatewayAuth } from './gateway-auth.js'
 
 // ---- A length-prefixed app-frame channel over one client-facing TCP socket
 // (the M8/M9.1 FrameChannel shape; reused here for the browser <-> relay wire). ----
@@ -81,8 +82,13 @@ export interface RelayOptions {
   readonly nodeId: string
   readonly nodePort: number
   readonly material: Material
-  readonly bearer: string
   readonly handshakeTimeoutMs: number
+  // M9.2 bearer mode (unchanged) — a single-user bearer web session.
+  readonly bearer?: string
+  // M9.3 OIDC mode — when set, the client authenticates via real OIDC/PKCE and every
+  // relayed command carries a signed CallerAssertion + the node-issued grant. Takes
+  // precedence over `bearer` when present.
+  readonly auth?: GatewayAuth
 }
 
 /**
@@ -142,10 +148,19 @@ export class GatewayRelay {
     this.live.add(socket)
     const channel = new FrameChannel(socket)
     let upstream: Gateway | undefined
+    // Per-session node-issued grants (ADR-0004: issued by the node, relayed — not forged
+    // — by the gateway). Keyed by sessionId for this connection.
+    const grants = new Map<string, unknown>()
     try {
       const hello = await channel.receive()
-      // Authenticated web session (rule 6): a wrong/absent bearer is refused, fail-closed.
-      if (hello.kind !== 'hello' || hello.bearer !== this.opts.bearer) {
+      // Authenticate the web session (rule 6). OIDC mode runs the real PKCE ceremony +
+      // device binding; bearer mode (M9.2) checks the single-user bearer. Either failure
+      // is refused fail-closed before any upstream is dialed.
+      let session: AuthenticatedSession | undefined
+      if (this.opts.auth) {
+        try { session = this.opts.auth.authenticate(hello.deviceId as string) }
+        catch { channel.send({ kind: 'auth-error', code: 'unauthenticated' }); return }
+      } else if (hello.kind !== 'hello' || hello.bearer !== this.opts.bearer) {
         channel.send({ kind: 'auth-error', code: 'unauthenticated' })
         return
       }
@@ -159,19 +174,40 @@ export class GatewayRelay {
         if (kind === 'create-session') {
           const sessionId = request.sessionId as string
           const workspaceId = request.workspaceId as string
-          const reply = await upstream.request({ kind: 'create-session', sessionId, workspaceId })
-          if (reply.kind === 'session') this.noteSession(sessionId, workspaceId, 0)
+          // OIDC mode: send the authenticated principal so the NODE issues + signs the grant.
+          const reply = await upstream.request({
+            kind: 'create-session', sessionId, workspaceId,
+            ...(session ? { principal: { userId: session.userId, deviceId: session.deviceId } } : {}),
+          })
+          if (reply.kind === 'session') {
+            this.noteSession(sessionId, workspaceId, 0)
+            if (reply.grant !== undefined) grants.set(sessionId, reply.grant)
+          }
           channel.send(reply)
         } else if (kind === 'prompt') {
           // Session commands (ADR-0003 surface 4): stable requestId carried through; the
-          // node owns idempotency. Forwarded verbatim to the authoritative node.
+          // node owns idempotency. OIDC mode attaches a freshly-signed CallerAssertion +
+          // the node-issued grant, which the node validates via CapabilityAuthorizer.
+          const sessionId = request.sessionId as string
+          const requestId = request.requestId as string
+          let authorization: { assertion: unknown; grant: unknown } | undefined
+          if (this.opts.auth && session) {
+            // Ensure a node-issued grant for this session (fetched lazily so a reconnect,
+            // which does not re-create the durable session, still obtains one).
+            let grant = grants.get(sessionId)
+            if (grant === undefined) {
+              const issued = await upstream.request({ kind: 'issue-grant', sessionId, principal: { userId: session.userId, deviceId: session.deviceId } })
+              if (issued.kind === 'grant') { grant = issued.grant; grants.set(sessionId, grant) }
+            }
+            authorization = { assertion: this.opts.auth.mintAssertion(session, requestId, this.opts.nodeId), grant }
+          }
           const reply = await upstream.request({
-            kind: 'prompt', sessionId: request.sessionId, text: request.text,
+            kind: 'prompt', sessionId, text: request.text, requestId,
             ...(request.detach === true ? { detach: true } : {}),
+            ...(authorization ? { auth: authorization } : {}),
           })
-          // Advance the routing directory's coverage if the node reported a new end.
           if (reply.kind === 'turn-done' && typeof reply.lastSeq === 'number') {
-            this.noteSession(request.sessionId as string, request.workspaceId as string ?? 'workspace', reply.lastSeq)
+            this.noteSession(sessionId, request.workspaceId as string ?? 'workspace', reply.lastSeq)
           }
           channel.send(reply)
         } else if (kind === 'subscribe') {
@@ -189,6 +225,23 @@ export class GatewayRelay {
       if (upstream) upstream.close()
       this.live.delete(socket)
       if (!socket.destroyed) socket.destroy()
+    }
+  }
+
+  /**
+   * ADR-0004 lost-device recovery: revoke a device at the gateway (future auth for it is
+   * refused) AND distribute the revocation to the NODE (rule 4 — the node is the
+   * enforcement point; it then denies `principal-revoked` even on an otherwise-valid
+   * assertion). The node distribution uses a short transient mTLS upstream.
+   */
+  async revokeDevice(deviceId: string): Promise<void> {
+    this.opts.auth?.revoke(deviceId)
+    const upstream = await Gateway.connect(this.opts.nodePort, this.opts.material, this.opts.nodeId, this.opts.handshakeTimeoutMs)
+    try {
+      await upstream.hello()
+      await upstream.request({ kind: 'revoke-principal', deviceId })
+    } finally {
+      upstream.close()
     }
   }
 

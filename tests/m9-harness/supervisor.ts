@@ -288,6 +288,9 @@ export interface SupervisorOptions {
   // Cost axis (M8.4 real provider): when set, the standing turns drive a REAL model.
   readonly realProvider?: { readonly model: string; readonly maxTokens: number; readonly apiKeyEnv?: string; readonly baseURL?: string }
   readonly providerKeyEnv?: { readonly name: string; readonly value: string }
+  // M9.3: when set, the node ENFORCES a signed caller assertion (the shipped
+  // CapabilityAuthorizer) — it pins the gateway's assertion-signing public key.
+  readonly callerAuth?: { readonly gatewaySignerKeyId: string; readonly gatewayAssertionPublicKeyB64: string; readonly grantTtlMs: number }
 }
 
 const QUIESCED: QuiescenceProbe = { isQuiesced: () => true }
@@ -342,6 +345,7 @@ export class Supervisor {
       enrollment: { enrolledAt: ENROLLED_AT, credentialExpiresAt: CREDENTIAL_EXPIRES_AT, revocationEpoch: 0 },
       ...(resume ? { resumeOnStart: this.opts.sessionId } : {}),
       ...(this.opts.realProvider ? { realProvider: this.opts.realProvider } : {}),
+      ...(this.opts.callerAuth ? { callerAuth: this.opts.callerAuth } : {}),
     }
   }
 

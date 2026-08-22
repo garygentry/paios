@@ -109,11 +109,15 @@ class FrameChannel {
 
 export interface WebClientOptions {
   readonly relayPort: number
-  readonly bearer: string
   readonly nodeId: string
   readonly deviceId: string
   readonly viewport: Viewport
   readonly timeoutMs: number
+  // M9.2 bearer mode — the single-user bearer web session.
+  readonly bearer?: string
+  // M9.3 OIDC mode — the client authenticates via the gateway's OIDC/PKCE flow; the
+  // hello carries only the deviceId (no client-held secret) and prompts carry a requestId.
+  readonly oidc?: boolean
 }
 
 /** One device client: its own connection manager (cursor), store (fold), registry, and
@@ -126,6 +130,7 @@ export class WebClient {
   readonly caller: CallerContext
   private channel: FrameChannel | undefined
   private socket: Socket | undefined
+  private reqSeq = 0
 
   private constructor(private readonly opts: WebClientOptions) {
     this.nodes.ingest(nodeSnapshot(opts.nodeId))
@@ -150,7 +155,9 @@ export class WebClient {
       candidate.once('error', reject)
     })
     const channel = new FrameChannel(socket)
-    channel.send({ kind: 'hello', bearer: this.opts.bearer, caller: { userId: this.caller.userId, deviceId: this.caller.deviceId } })
+    channel.send(this.opts.oidc
+      ? { kind: 'hello', deviceId: this.opts.deviceId }
+      : { kind: 'hello', bearer: this.opts.bearer, caller: { userId: this.caller.userId, deviceId: this.caller.deviceId } })
     const welcome = await channel.receive()
     if (welcome.kind !== 'welcome') throw new Error(`relay refused: ${String(welcome.code ?? welcome.kind)}`)
     this.socket = socket
@@ -167,9 +174,11 @@ export class WebClient {
   }
 
   /** Drive one bounded turn through the relay. `detach` lets the node complete the turn
-   * after this client disconnects (the suspension axis — rule 3). */
+   * after this client disconnects (the suspension axis — rule 3). A client-generated
+   * requestId is carried for idempotency + OIDC assertion binding (ADR-0003/0004). */
   async prompt(sessionId: string, text: string, detach = false): Promise<Record<string, unknown>> {
-    return this.live.request({ kind: 'prompt', sessionId, text, ...(detach ? { detach: true } : {}) })
+    this.reqSeq += 1
+    return this.live.request({ kind: 'prompt', sessionId, text, requestId: `req_${this.opts.deviceId}_${this.reqSeq}`, ...(detach ? { detach: true } : {}) })
   }
 
   /** First-time subscription bookkeeping (the M4.4 `open`): open the connection and the

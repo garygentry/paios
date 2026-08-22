@@ -5,20 +5,44 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 9 is IN PROGRESS — M9.1 (continuous standing pilot) + M9.2 (client half) are DONE.**
-The post-M8 retrospective concluded the remaining gaps are **deployment gaps, not abstraction
-gaps** (rule 9): continuous operation + the unbuilt client half, held in Milestone 9
-(real-deployment continuation under ADR-0006 — **no new ADR**). **M9.1 delivered the
-continuous-operation evidence** (a real supervisor drives the shipped M7.1 lifecycle across churn,
-crash→respawn, rotation, and graceful stop). **M9.2 stood up the client half** — a real two-sided
-ADR-0003 gateway relay between a real node and the shipped client-half packages
-(connection-manager, routing, projection-store, ui-runtime, conversation) over real sockets, with
-the **mobile matrix re-proven over real I/O** (narrow-screen, a real socket-drop reconnect, a
-node-autonomous suspension, device-handoff) — zero product-code change (53 files / 564 tests, +3
-env-gated skips). The remaining slice is **M9.3 — real OIDC user/device sessions** replacing
-M9.2's single-user bearer seam (ADR-0004, already decided). See [`../HANDOFF.md`](../HANDOFF.md).
+**Milestone 9 is COMPLETE — M9.1 + M9.2 + M9.3 all DONE.** The post-M8 retrospective concluded
+the remaining gaps were **deployment gaps, not abstraction gaps** (rule 9): continuous operation
++ the unbuilt, unauthenticated client half, held in Milestone 9 (real-deployment continuation
+under ADR-0006 — **no new ADR**). **M9.1** made the server half continuous (a real supervisor
+drives the shipped M7.1 lifecycle across churn/crash→respawn/rotation/graceful-stop). **M9.2**
+stood up the client half — a real two-sided ADR-0003 gateway relay between a real node and the
+shipped client-half packages, with the mobile matrix re-proven over real I/O. **M9.3** replaced
+the M9.2 single-user bearer with **real OIDC/PKCE user + revocable device sessions** (ADR-0004),
+the gateway minting a signed `@paios/capability` `CallerAssertion` the node validates via the
+shipped `CapabilityAuthorizer` (device revocation enforced at the node; forged/wrong-audience
+fail-closed) — zero product-code change (54 files / 568 tests, +3 env-gated skips). **The pilot
+now runs continuously and its client half exists, authenticated end to end** — the evidence base
+for a **post-M9 "Beyond the MVP" review** (no feature track opens without a measured need + ADR).
+See [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
+
+- [`m9.3-oidc-user-device-sessions.md`](./m9.3-oidc-user-device-sessions.md) — the third and
+  **final Milestone 9** slice (the client-half **auth**, under ADR-0004/0006, **no new ADR**):
+  **real OIDC Authorization-Code + PKCE (S256) user + revocable device sessions**, replacing the
+  M9.2 bearer — the real-I/O analogue of M2.2/M2.6's deferred **minting** side, **zero
+  product-code change** (rule 9). A throwaway in-harness OIDC issuer returns an **ed25519-signed
+  id_token** (wrong verifier / reused code refused); the gateway (`gateway-auth.ts`, wired into
+  the M9.2 relay additively) verifies it, maps `sub`→userId, binds a `@paios/identity`
+  **`DeviceIdentity`**, and **ed25519-signs** a `@paios/capability` `CallerAssertion` relayed with
+  a **node-issued** grant; the node (additive `callerAuth`) validates it via the **shipped
+  `CapabilityAuthorizer`** and **allows** the turn — the first real caller-identity validation
+  (M8–M9.2 validated only the gateway service peer). **Key finding:** transport-peer and
+  caller-identity are **distinct validated layers**; the node issues the grant while the gateway
+  mints only the assertion (cannot forge the node grant); **device revocation is enforced at the
+  node** (`principal-revoked`, rule 4) after distribution, the gateway also refusing re-auth; the
+  node fail-closes a **forged** (`assertion-invalid`) / **wrong-audience** (`assertion-audience`)
+  assertion. Mobile device-session matrix (session-drop → reconnect + re-auth; mobile/desktop
+  separate device records; narrow-screen under enforcement). Harness (`oidc-issuer.ts`,
+  `gateway-auth.ts`, `ed25519.ts` + additive node/relay/client), not a package; throwaway
+  material, nothing tracked (rules 4, 6, 12); skips on `EPERM`/openssl. **54 files / 568 tests, +3
+  skips.** Finding:
+  [`../reference/findings/M9.3-oidc-user-device-sessions.md`](../reference/findings/M9.3-oidc-user-device-sessions.md).
 
 - [`m9.2-gateway-relay-client-renderer.md`](./m9.2-gateway-relay-client-renderer.md) — the second
   **Milestone 9** slice (**the client half**, under ADR-0006, **no new ADR**): the standing

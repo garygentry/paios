@@ -6,17 +6,42 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 ## Next plan
 
 **Milestones 0–7 are COMPLETE; Milestone 8 (real-deployment foundation, ADR-0006) has BEGUN —
-M8.1 landed (the first real-I/O slice).** The next task is **M8.2 — Live enrollment + bounded
-turn:** a second process enrolls a node, opens a session, drives one bounded turn (model
-**stubbed**), and reads durable replay + live tail from the running node over the M8.1
-authenticated transport — the real-I/O analogue of the M5.5 step-1–6 flow, exercising real
-reconnect-from-sequence. Before implementation, write `plans/m8.2-live-enrollment-bounded-turn.md`.
-Start it in a **fresh session**; see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
-M8 introduces no new architecture — it runs the offline-proven contracts for real
-(loopback/authenticated only, single-user, security on).
+M8.1 and M8.2 landed (the first two real-I/O slices).** The next task is **M8.3 — Real restart
+recovery:** node state survives a **real process restart**, rebuilt from node-owned data (the
+real-I/O analogue of M3.6/M5.6) — the session resumes from its node-owned cursor with no
+gap/duplicate against **file-backed** persistence re-opened by a fresh process. Before
+implementation, write `plans/m8.3-real-restart-recovery.md`. Start it in a **fresh session**;
+see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md). M8 introduces no new
+architecture — it runs the offline-proven contracts for real (loopback/authenticated only,
+single-user, security on).
 
 ## Completed plans
 
+- [`m8.2-live-enrollment-bounded-turn.md`](./m8.2-live-enrollment-bounded-turn.md) — the second
+  Milestone 8 task and **second real-I/O slice**: over the M8.1 authenticated loopback
+  transport, a **second real process** (an ADR-0003 `service.gateway@1` client) authenticates
+  to a running node (`validateGatewayPeer` + `validateHandshake` → a **`service`** context;
+  M8.1 was symmetric node↔node) and against that node's **full M1.4 dsh runtime** (live Cordis
+  `Context` + `@deepseek-ai/dsh-session` + sqlite + `dsh-agent`/`dsh-agent-loop`/`dsh-llm`, the
+  model **STUBBED**) runs the real-I/O analogue of the M5.5 step-1–6 flow — **zero product-code
+  change** (rule 9): a **live M2.2 enrollment** over real generated ed25519 material (an active
+  `NodeIdentity`, real `sha256:` fingerprint); a **durable session** (`sessionLifecycle.create`);
+  **one bounded turn** through the real agent loop (`followup`→`whenIdle`→`flush`), durably
+  flushed; and **durable replay + a live tail** via `DshSessionStreamSource` +
+  `SessionStreamService` (M2.4) with no gap/duplicate. **Rule-3 autonomy against real I/O:** the
+  gateway drops the socket mid-turn and the node **completes + durably records the turn with no
+  client attached** (cursor `14 → 26`); a reconnecting gateway replays **exactly the missing
+  suffix** from its last applied cursor (resumes at `14`, no re-send) then follows a **live tail**
+  (`26 → 38`). **Fail-closed:** a forged/untrusted-CA gateway refused at the **TLS** layer
+  (`unauthenticated`); a fingerprint-mismatched gateway refused at the **app** layer
+  (`identity-mismatch`); deny-by-default stream admission. Real-vs-offline findings recorded (the
+  turn is real, only the model stubbed — M8.4; the M2.4 no-gap/dup guarantee is a **coverage-cursor**
+  property, not event-seq contiguity — projected events are a sparse subset; enrollment stays
+  node-local with the X.509 binding + operator pairing channel out of scope; in-memory sqlite —
+  real restart durability is M8.3). Throwaway TLS + ed25519 material per run, nothing tracked
+  (rules 4, 12); skips on `EPERM`/missing openssl. Delivered a 2-test real-I/O suite (**49 files /
+  556 tests**). No new package/export/protocol event, no dsh dependency, no pin/toolchain move.
+  Rule 13 does **not** apply (not the M8 gate)
 - [`m8.1-two-node-loopback-handshake.md`](./m8.1-two-node-loopback-handshake.md) — the first
   Milestone 8 task and **the first real-I/O slice of the program**: **two real, separate OS node
   processes** stand up `@paios/node-core` over an **actual dsh runtime** (live Cordis `Context` +

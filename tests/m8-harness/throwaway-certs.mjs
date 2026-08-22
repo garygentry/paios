@@ -36,11 +36,14 @@ function leafFingerprint(dir, prefix) {
 }
 
 // Generates the full material set and returns absolute paths + fingerprints.
+// `gateway` is a CA-signed leaf for the M8.2 `service.gateway@1` client (the
+// ADR-0003 relay peer); it is additive and does not disturb the M8.1 shape.
 export function generateThrowawayMaterial(dir) {
   makeAuthority(dir, 'authority', 'paios-m8-authority')
   makeAuthority(dir, 'rogue', 'paios-m8-rogue-authority')
   makeLeaf(dir, 'alpha', 'node_alpha', 'authority')
   makeLeaf(dir, 'beta', 'node_beta', 'authority')
+  makeLeaf(dir, 'gateway', 'service_gateway', 'authority')
   makeLeaf(dir, 'forger', 'node_forger', 'rogue') // CA-untrusted leaf: refused at TLS
 
   const leaf = prefix => ({
@@ -52,6 +55,7 @@ export function generateThrowawayMaterial(dir) {
     authorityCert: join(dir, 'authority.crt'),
     alpha: leaf('alpha'),
     beta: leaf('beta'),
+    gateway: leaf('gateway'),
     forger: leaf('forger'),
   }
 }

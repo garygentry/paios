@@ -182,25 +182,61 @@ M8.4 a real model provider end to end (real cost/latency/failure) behind the pin
 adapter. The offline-proven `@paios/*` contracts now run as real, mutually-authenticated
 loopback processes with a real model — the running pilot ADR-0006 required.**
 
+## Milestone 9 — Real-deployment continuation (proposed shell)
+
+**Status: proposed shell — not scheduled.** Governed by the existing
+[`docs/decisions/0006-real-deployment-foundation.md`](./docs/decisions/0006-real-deployment-foundation.md)
+(**no new ADR**) and by the post-M8 retrospective
+[`docs/post-m8-retrospective.md`](./docs/post-m8-retrospective.md). The post-M8
+retrospective's load-bearing conclusion is that **no new abstraction is justified** by the
+M8 running-pilot evidence; the genuine remaining gaps are **deployment gaps, not
+abstraction gaps** — M8's slices are ephemeral (spawn → assert → teardown) and built only
+the **server half** of the pilot. This milestone holds that continuation. It introduces
+**no** new architecture, package abstraction, or protocol surface (rule 9); loopback/
+private only (rule 6); no dsh fork or side-effect pin move (rules 1, 2); single-user.
+
+**Outcome (proposed):** the M8 pilot runs **continuously** and its **client half** exists —
+turning "the contracts run against real I/O" into "the contracts run, observed over time,
+end to end." Candidate slices, to be defined when a session picks this up:
+
+| Candidate slice | Intent |
+|---|---|
+| M9.1 Continuous standing pilot | A long-lived node + gateway process under a real supervisor; observe cert rotation, long-run reconnect under churn, and accrued model cost — the continuous-operation evidence M8 could not produce. |
+| M9.2 Real gateway relay + client renderer | The standing ADR-0003 gateway relay process + a minimal web-shell renderer over the M8 transport (implementing shipped contracts — informs *native mobile clients* and *additional UI workspaces* with real-renderer evidence). |
+| M9.3 Real OIDC user/device sessions | Real Authorization-Code/PKCE user + revocable device sessions at the gateway (ADR-0004 already decided). |
+
+**The strongest move may be to defer M9 and simply run the M8 pilot longer** (rule 9):
+continuous-operation evidence is the precondition for good decisions about the client half
+and native mobile. A session picking up M9 should first confirm that building the client
+renderer is more valuable than accumulating standing-pilot evidence.
+
 ## Beyond the MVP
 
-Possible later tracks include richer IDE features, semantic/graph knowledge,
-native mobile clients, multi-user separation, remote execution providers,
-additional UI workspaces, offline/local models, and wider integrations. None is
-scheduled until the MVP gates show which abstractions are genuinely needed.
+Possible later **feature** tracks include richer IDE features, semantic/graph knowledge,
+native mobile clients, multi-user separation, remote execution providers, additional UI
+workspaces, offline/local models, and wider integrations. **None is scheduled** — rule 9:
+no new abstraction is built without a measured need.
 
-The MVP-complete retrospective — [`docs/mvp-complete.md`](./docs/mvp-complete.md)
-— is the decision input for scheduling any of these. It records the finding for
-each track: **additional UI workspaces** and **more nodes** are proven to need no
-new abstraction (M7.7/M7.6 — implementing contracts, not redesigning topology);
-**semantic/graph knowledge**, **native mobile clients**, **offline/local models**,
-and **wider integrations** are not yet justified by evidence (rule 9 — do not
-build without a measured need); **richer IDE features**, **multi-user
-separation**, and **remote execution providers** are ADR-gated (each crosses a
-durable boundary — protocol event, authority model — needing an ADR + milestone
-when a concrete need appears). The retrospective's load-bearing conclusion — the
-largest gap is that the whole system is proven **offline** — is now **acted on by
-Milestone 8** (ADR-0006): a real loopback/authenticated deployment of the
-offline-proven contracts. None of the feature tracks above is scheduled; each stays
-gated on what the M8 running pilot reveals about which abstractions are genuinely
-needed.
+The decision input is now two documents read together: the offline-only
+[`docs/mvp-complete.md`](./docs/mvp-complete.md) §3, **updated by the running-pilot**
+[`docs/post-m8-retrospective.md`](./docs/post-m8-retrospective.md). The post-M8 findings:
+
+- **Additional UI workspaces** and **more nodes** — **proven-agnostic** (M7.7/M7.6;
+  M8.1 stood up two *real* node processes, strengthening the more-nodes finding).
+  Implementing contracts, not redesigning topology.
+- **Offline/local models** — **now proven-agnostic** (moved from not-yet-justified):
+  M8.4 proved the `LlmAdapter` seam hot-swappable and `baseURL`-portable, so a local model
+  server is config + a pinned adapter. (A multi-provider *routing* abstraction stays
+  not-yet-justified.)
+- **Semantic/graph knowledge**, **native mobile clients**, and **wider integrations** —
+  **not yet justified** by evidence (rule 9). Native mobile stays **deployment-gated**: the
+  pilot's client half is the largest concrete gap, but a renderer is *implementing
+  contracts*, addressed by the proposed Milestone 9, not a new abstraction.
+- **Richer IDE features**, **multi-user separation**, and **remote execution providers** —
+  **ADR-gated** (each crosses a durable boundary — a protocol event or the authority
+  model). M8 handed **none** of them demanding evidence, so each stays gated and
+  unscheduled; no feature-track ADR is opened.
+
+The load-bearing conclusion: **the strongest post-M8 move is to deepen the pilot
+(Milestone 9 continuation, or simply running it longer), not to widen the system.** Every
+feature track stays gated on what a *continuously-running* pilot reveals.

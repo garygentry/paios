@@ -5,17 +5,34 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestones 0–8 are COMPLETE.** Milestone 8 (real-deployment foundation, ADR-0006) landed all
-four real-I/O slices — M8.1 (two-node handshake), M8.2 (live enrollment + bounded turn), M8.3
-(real restart recovery), and **M8.4 (real model provider — the M8 gate)**: the offline-proven
-`@paios/*` contracts now run as real, mutually-authenticated loopback processes driving a bounded
-turn through a **real model** behind the pinned adapter, with real cost/latency/failure observed
-and recorded. The next task is the **post-M8 retrospective** — revisit the "Beyond the MVP" tracks
-with the running-pilot evidence M8 produced (real transport, restart, and real model behavior).
-Start it in a **fresh session**; see the paste-ready prompt in [`../HANDOFF.md`](../HANDOFF.md).
+**Milestones 0–8 are COMPLETE and the post-M8 retrospective is DONE.** The retrospective
+([`../docs/post-m8-retrospective.md`](../docs/post-m8-retrospective.md)) revisited the "Beyond the
+MVP" tracks with M8's running-pilot evidence and concluded **no new abstraction is justified**
+(rule 9): only **offline/local models** moved (to proven-agnostic, via M8.4's hot-swappable
+provider seam); the ADR-gated tracks got no demanding evidence and stay unscheduled. The genuine
+remaining gaps are **deployment gaps** (continuous operation + the unbuilt client half), held in a
+**proposed Milestone 9 shell** (real-deployment continuation under ADR-0006 — no new ADR). The
+strongest next move may be to simply **run the M8 pilot longer**. There is **no scheduled next
+task**; a future session either picks up M9 or runs the pilot. See [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
 
+- [`retrospective-post-m8.md`](./retrospective-post-m8.md) — the **post-M8 retrospective**
+  (docs/decision, no roadmap number): produced [`../docs/post-m8-retrospective.md`](../docs/post-m8-retrospective.md),
+  which **updates `docs/mvp-complete.md` §3** with the M8 running-pilot evidence. Per "Beyond the
+  MVP" track, the updated abstraction finding tied to specific M8 evidence: **offline/local models
+  moved from not-yet-justified → proven-agnostic** (M8.4 proved the `LlmAdapter` seam
+  hot-swappable + `baseURL`-portable, so a local model is config + a pinned adapter — principle 10
+  against real I/O); every other track **unchanged** (more nodes/additional UI workspaces
+  proven-agnostic, strengthened by M8.1's two real node processes; semantic-graph/native-mobile/
+  wider-integrations not-yet-justified; richer-IDE/multi-user/remote-execution ADR-gated, handed
+  no demanding M8 evidence). **Load-bearing conclusion: no new abstraction is justified and no
+  feature-track ADR is opened (rule 9)** — the remaining gaps are **deployment gaps, not
+  abstraction gaps** (M8's slices are ephemeral and built only the server half). Recorded a
+  **proposed Milestone 9 shell** (continuous standing pilot + the client half) under the existing
+  ADR-0006 (**no new ADR**), noting the strongest move may be to run the pilot longer first.
+  Docs-only: no package/module/protocol event/ADR/dsh/pin/toolchain change; baseline unchanged
+  (51 files / 559 tests pass, +1 key-gated skip)
 - [`m8.4-real-model-provider.md`](./m8.4-real-model-provider.md) — the fourth and **last**
   Milestone 8 task (**the M8 gate**): **real model provider** — the M8.2/M8.3 **stubbed** model
   (`DeterministicAdapter`) replaced by **one real provider**, the pinned dsh-ecosystem **DeepSeek

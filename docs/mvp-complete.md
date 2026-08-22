@@ -108,6 +108,15 @@ them against real traffic.
 
 ## 3. Abstraction findings — which "Beyond the MVP" tracks are justified
 
+> **Superseded for the findings by [`post-m8-retrospective.md`](./post-m8-retrospective.md)
+> (2026-08-22).** This section records the findings **when the only evidence was offline
+> and deterministic**. Milestone 8 (ADR-0006) turned the contracts into a running pilot;
+> the post-M8 retrospective revisits every track below with that real-I/O evidence. The
+> net change: **offline/local models moved from not-yet-justified to proven-agnostic** (a
+> real provider proved the `LlmAdapter` seam hot-swappable and `baseURL`-portable); every
+> other track is unchanged, and **no new abstraction is justified**. Read the two together;
+> this table stays as the historical offline baseline.
+
 The roadmap names candidate later tracks and refuses to schedule any until the gates
 show a genuine need. Here is what the pilot actually established for each. Categories:
 **PROVEN-AGNOSTIC** (adding it is implementing contracts, no new abstraction — the

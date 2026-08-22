@@ -1,133 +1,151 @@
-# Handoff — Milestone 9 IN PROGRESS; **M9.1 (continuous standing pilot) DONE**; next candidate M9.2 (client half)
+# Handoff — Milestone 9 IN PROGRESS; **M9.2 (client half) DONE**; next candidate M9.3 (real OIDC user/device sessions)
 
 **Last updated:** 2026-08-22
 
 ## Current state
 
 **Milestones M0–M8 are COMPLETE**, the **post-M8 retrospective is DONE**, and **Milestone 9
-(real-deployment continuation, ADR-0006 — no new ADR) is now IN PROGRESS with M9.1 DONE.**
+(real-deployment continuation, ADR-0006 — no new ADR) is IN PROGRESS with M9.1 + M9.2 DONE.**
 
-M9.1 delivered the **continuous-operation evidence M8 could not produce.** M8's four
-real-I/O slices were **ephemeral** (spawn → assert → teardown in seconds) and built only
-the **server half**. M9.1 turns the ephemeral harness into a **standing, supervised node**:
-a **real supervisor** (`tests/m9-harness/supervisor.ts`, harness — not a `@paios/*`
-package) keeps a long-lived M8 node process up and drives the shipped **M7.1
-`@paios/service-lifecycle`** contract for real — the real-I/O analogue of M7.1, as M8.3 was
-of M3.6/M5.6, with **zero product-code change** (rule 9).
+M9.2 delivered the **client half** the retrospective named as the largest concrete gap. M8
+built and M9.1 made continuous the **server half** (a real node process serving
+`paios-node-protocol@1` over loopback mTLS), but **no client half had ever driven a real
+node** — every client-half package (`@paios/connection-manager` M3.3, `routing` M3.5,
+`projection-store` M3.4, `ui-runtime` M4.2, `conversation` M4.3–M4.8) was proven only
+**offline against fixtures**. M9.2 stands up the **real ADR-0003 gateway relay** between them
+and a real node and drives the shipped client-half **for real** — the real-I/O analogue of
+M3.3+M3.5+M4.2+M4.3, with **zero product-code change** (rule 9).
 
-**What M9.1 proved against real I/O:** boot → `ready` (`projectServiceHealth`); reconnect
-churn against one long-lived pid (bounded turns, replay-from-cursor, no gap/duplicate —
-M2.4); a **repeated crash → respawn loop** (2× SIGKILL → `failed` → fresh generation on the
-same file-backed DB via the M8.3 `resumeOnStart` rebuild — **extends** M8.3's one-shot); a
-**compressed cert/enrollment rotation** (fresh throwaway CA/leaf epoch → re-establish,
-durable session intact); and a **graceful drain → stop** (node exits 0; the M7.1
-no-abrupt-kill edge asserted). Reboot survival folds byte-identically from node-owned
-records (`foldServiceLifecycle` = `ServiceLifecycle.fromRecords`); retention is decided over
-a **real** log-segment accrual.
+**What M9.2 proved against real I/O:** a standing **two-sided gateway relay**
+(`tests/m9-harness/gateway-relay.ts`) — a **client-facing authenticated bearer web session**
++ a **node-facing mTLS `Gateway` peer** (one upstream per client session) — resolves
+session→node via `resolveRoute`, forwards the node's M2.4 stream frames **verbatim** (peeking
+only the coverage envelope), and holds **no canonical log or node credential** (ADR-0003). A
+real client (`tests/m9-harness/web-client.ts`), wired from the shipped packages (the M4.4
+`Device` wiring made real), connects through the relay, creates a session, drives a bounded
+turn, and **folds the real node's events into `@paios/projection-store` for the first time**
+(M8/M9.1 read only the replay *cursor*). The **mobile acceptance matrix re-enters over real
+I/O (rule 7):** narrow-screen (`layoutFor` compact/expanded), a **real socket-drop reconnect**
+(resume from the retained cursor, no gap/duplicate — a past-cursor batch refused fail-closed),
+a node-autonomous **suspension** (a **detached** turn completes durably with the client gone —
+rule 3), and **device-handoff** (a bounded `HandoffTicket` → a second device → a
+**byte-identical** activity fold — M4.4). A wrong bearer and an unroutable session are refused
+(rule 5).
 
-**Key finding (real-vs-offline):** the lifecycle authority is realized as the node's
-**local supervisor** — the only party that outlives a SIGKILLed process, holding **one**
-`ServiceLifecycle` so the node-owned record `seq` stays contiguous/rebuildable. This is an
-**implementation realization of M7.1, not an ADR-0003/0004 boundary change.** Cert rotation
-is a **graceful restart-with-new-material** (the node reads TLS material at startup).
+**Key finding (real-vs-offline):** the relay is a **verbatim frame forwarder** holding no
+log/credential; it dials **one 1:1 mTLS upstream per client session** (the node app-frame loop
+is single-flight); and **catch-up-from-cursor** is the single client primitive (serving initial
+load, reconnect, suspension-resume, and handoff). The first real event fold succeeds with **no
+adapter** because both M2.4 session-stream and M3.4 projection-store consume the shared
+`@paios/protocol` `ProtocolEvent`. These are **implementation realizations of
+ADR-0003/0004/0005, not boundary changes.** Client-facing auth is a **single-user bearer** — the
+explicit **M9.3/OIDC seam**.
 
-Baseline: **52 files / 561 tests pass** (+3 skips: the M8.4 success axis + the M9.1 soak &
+Baseline: **53 files / 564 tests pass** (+3 skips: the M8.4 success axis + the M9.1 soak &
 cost axes — all env-gated); dsh `0.1.1-rc.2` (M7.5 guard green); cordis `4.0.1`; 28
-`@paios/*` packages; toolchain unmoved. From the 51/559 (+1 skip) baseline: +1 test file,
-+2 passing tests, +2 env-gated skips.
+`@paios/*` packages (unchanged); toolchain unmoved. From the 52/561 (+3 skip) baseline: +1 test
+file, +3 passing tests, skips unchanged.
 
 ## What this session did
 
-1. **Confirmed the direction with the user** (per the retrospective): pursue **M9.1
-   continuous standing pilot** first (continuous-operation evidence before the client
-   renderer).
-2. **Wrote `plans/m9.1-continuous-standing-pilot.md`** (first action) — objective, non-goals,
-   the shipped seams reused, key decisions, ordered steps, acceptance evidence.
-3. **Extended `tests/m8-harness/turn-node-process.ts` additively** (harness, not a product
-   package): bounded `health` (node-core `NodeHealthSnapshot`), `log-segment` (M7.1
-   `LogSegmentRef` shape, per-process-nonce ids), and graceful `draining`/`stopped` SIGTERM
-   signals — **inert for M8.1–M8.4** (they still pass).
-4. **Wrote `tests/m9-harness/supervisor.ts`** — the supervisor: holds one `ServiceLifecycle`,
-   spawns/kills/signals the real node, captures health + accrued segments, drives
-   boot/churn/crash/respawn/rotate/drain-stop, folds reboot survival, plans retention. Plus a
-   reusable `Gateway` client (the M8.4 shape).
-5. **Wrote `tests/m9.1-continuous-standing-pilot.test.ts`** — the deterministic supervised
-   scenario + a pure no-abrupt-kill guard + the duration-gated **soak** and key-gated
-   **cost** axes.
-6. **Wrote `reference/findings/M9.1-continuous-standing-pilot.md`** and updated `ROADMAP.md`
-   (M9 → in progress, M9.1 done), `plans/README.md`, and this handoff.
+1. **Confirmed the direction** (per the M9.1 handoff decision point): build the **client half
+   (M9.2)** now, rather than accumulate more soak evidence.
+2. **Wrote `plans/m9.2-gateway-relay-client-renderer.md`** (first action) — objective,
+   non-goals, the shipped seams reused, key decisions, ordered steps, acceptance evidence.
+3. **Wrote `tests/m9-harness/gateway-relay.ts`** — the standing two-sided ADR-0003 relay
+   (client bearer web session + node mTLS upstream; routing; verbatim frame forwarding; the
+   reconnect reconcile), and **`tests/m9-harness/web-client.ts`** — the real client wired from
+   the shipped client-half packages, plus **`tests/m9-harness/snapshots.ts`** (shared M3
+   source snapshots).
+4. **Wrote `tests/m9.2-gateway-relay-client-renderer.test.ts`** — the deterministic real-I/O
+   scenario (auth, turn, render at phone/desktop, real reconnect no-gap/dup, suspension
+   catch-up, device-handoff byte-identity) + fail-closed negatives (wrong bearer, unroutable
+   session).
+5. **Wrote `reference/findings/M9.2-gateway-relay-client-renderer.md`** and updated `ROADMAP.md`
+   (M9.2 done), `plans/README.md`, the plan checklist, and this handoff.
 
 **No new ADR, `@paios/*` package, export, protocol event, dsh dependency, pin, or toolchain
-change** (rules 1, 2, 9). M9.1 is an evidence/harness slice (the M8.1/M8.3 precedent).
+change** (rules 1, 2, 9). M9.2 is an evidence/harness slice (the M8.1/M9.1 precedent): the
+relay + client are harness composing shipped contracts, like the M9.1 supervisor.
 
 ## Artifacts changed
 
-- **New:** `plans/m9.1-continuous-standing-pilot.md`; `tests/m9-harness/supervisor.ts`;
-  `tests/m9.1-continuous-standing-pilot.test.ts`;
-  `reference/findings/M9.1-continuous-standing-pilot.md`.
-- **Modified:** `tests/m8-harness/turn-node-process.ts` (additive harness emits);
-  `ROADMAP.md`; `plans/README.md`; this handoff.
-- **No `packages/` source, protocol, dsh dependency, pin, or toolchain change.**
+- **New:** `plans/m9.2-gateway-relay-client-renderer.md`; `tests/m9-harness/gateway-relay.ts`;
+  `tests/m9-harness/web-client.ts`; `tests/m9-harness/snapshots.ts`;
+  `tests/m9.2-gateway-relay-client-renderer.test.ts`;
+  `reference/findings/M9.2-gateway-relay-client-renderer.md`.
+- **Modified:** `ROADMAP.md`; `plans/README.md`; the M9.2 plan checklist; this handoff.
+- **No `packages/` source, protocol, dsh dependency, pin, or toolchain change** (the M9.1
+  supervisor + M8 node process are reused unchanged).
 
 ## Repository state to preserve
 
-Do not rewrite completed history. Prior milestone commits (through M8.4 + the post-M8
-retrospective) are on `codex/foundation`. This session's M9.1 commit lands on top.
+Do not rewrite completed history. Prior milestone commits (through M9.1) are on
+`codex/foundation`. This session's M9.2 commit lands on top.
 
 ## Validation
 
-- `pnpm test`: **52 files / 561 tests pass, 3 skipped** (the M8.4 success axis + M9.1 soak &
-  cost — all env-gated). M8.1–M8.4 unaffected by the additive harness emits.
+- `pnpm test`: **53 files / 564 tests pass, 3 skipped** (the M8.4 success axis + M9.1 soak &
+  cost — all env-gated). M8.1–M9.1 unaffected; M7.5 version guard green (dsh unmoved).
 - `pnpm typecheck` (root `tsc` over `tests/**` + per-package) / `pnpm build`: green.
-- `git diff --check` clean; no `.key`/`.crt`/`.csr`/`.db`/`$DSH_HOME`/runtime/scratch added;
-  secrets scan of the active change clean (throwaway material lives only in an OS temp dir,
-  regenerated per run and per rotation epoch, removed on teardown).
+- `git diff --check` clean; no `.key`/`.crt`/`.csr`/`.db`/bearer/`$DSH_HOME`/runtime/scratch
+  added; secrets scan of the active change clean (throwaway TLS + ed25519 + DB + bearer live
+  only in an OS temp dir, removed on teardown; no bearer/body/fingerprint/address crosses any
+  relayed frame, view, ticket, or summary).
 
-## Next task — M9.2 (the client half) is the next candidate
+## Next task — M9.3 (real OIDC user/device sessions) is the next candidate
 
-M9.1 delivered continuous-operation evidence; the remaining M9 gap is the **client half**
-(M9.2/M9.3), **implementing already-decided contracts** (ADR-0003/0004/0005), not a new
-abstraction. **First DECIDE:** confirm the client renderer is the highest-value next step vs.
-accumulating more standing-pilot/soak evidence (run the M9.1 soak/cost axes over a longer
-window). Then, if picking up M9.2, ORIENT and write `plans/m9.2-*.md` before implementation.
+M9.2 delivered the client half over a **single-user bearer** web session. The remaining M9
+gap is **M9.3** — replacing that bearer seam with **real OIDC user sessions + revocable device
+sessions** at the gateway (ADR-0004, already decided). It **implements an already-decided
+contract**, not a new abstraction. If picking up M9.3, ORIENT and write `plans/m9.3-*.md`
+before implementation. (M9.3, if it completes the M9 outcome — "the pilot runs continuously
+and its client half exists, end to end" — may be the M9 gate; decide at completion whether
+rule 13 applies.)
 
-### Paste-ready prompt for a FRESH session (M9.2 — the client half)
+### Paste-ready prompt for a FRESH session (M9.3 — real OIDC user/device sessions)
 
 ```
-The paios roadmap on branch codex/foundation is complete through M8, the post-M8
-retrospective is DONE, and Milestone 9 (real-deployment continuation, ADR-0006 — NO new ADR)
-is IN PROGRESS: M9.1 (continuous standing pilot) is DONE. M9.1 proved the shipped M7.1
-@paios/service-lifecycle contract runs for real under a real supervisor (a long-lived M8 node
-across reconnect churn, a repeated crash→respawn loop, a cert/enrollment rotation, and a
-graceful drain→stop; reboot survival folded from node-owned records; retention over a real
-accrual) — the real-I/O analogue of M7.1, zero product-code change. Baseline: 52 files / 561
-tests pass (+3 env-gated skips: M8.4 success axis, M9.1 soak & cost); dsh 0.1.1-rc.2; cordis
-4.0.1; toolchain unmoved.
+The paios roadmap on branch codex/foundation is complete through M8, the post-M8 retrospective
+is DONE, and Milestone 9 (real-deployment continuation, ADR-0006 — NO new ADR) is IN PROGRESS:
+M9.1 (continuous standing pilot) and M9.2 (client half) are DONE. M9.2 stood up the real
+ADR-0003 gateway relay — a two-sided relay (a client-facing authenticated BEARER web session +
+a node-facing mTLS Gateway peer, one upstream per client session) between a real M8/M9 node and
+the shipped client-half packages (@paios/connection-manager, routing, projection-store,
+ui-runtime, conversation), driven over real loopback sockets, with the mobile matrix
+(narrow-screen, a real socket-drop reconnect, a node-autonomous suspension, device-handoff)
+re-proven over real I/O — zero product-code change. The relay forwards the node's M2.4 stream
+frames verbatim and holds no canonical log or node credential (ADR-0003). Baseline: 53 files /
+564 tests pass (+3 env-gated skips); dsh 0.1.1-rc.2; cordis 4.0.1; toolchain unmoved.
 
-FIRST, DECIDE (do not default into building): is the highest-value next step to build the
-CLIENT HALF (M9.2) now, or to accumulate more continuous-operation evidence first by running
-the M9.1 soak/cost axes over a longer window (PAIOS_M91_SOAK_MS / DEEPSEEK_API_KEY against
-tests/m9.1-continuous-standing-pilot.test.ts)? The retrospective and M9.1 finding point to the
-client half as the remaining concrete gap. Confirm the choice with the user, then proceed.
+FIRST, DECIDE (do not default into building): is the highest-value next step to build M9.3
+(REAL OIDC user + revocable device sessions, replacing M9.2's single-user bearer seam at the
+gateway), or to deepen the M9.2 client half further first (e.g. more of the mobile matrix, a
+second workspace surface, or the operator soak/cost axes)? The retrospective and the M9.2
+finding point to M9.3 as the remaining concrete client-half gap (ADR-0004 is already decided).
+Confirm the choice with the user, then proceed.
 
-If picking up M9.2 (the client half): ORIENT FIRST — (1) AGENTS.md hard rules (esp. rule 6 no
-unauthenticated exposure, rule 3 node autonomy, rule 7 MOBILE IS AN ACCEPTANCE TARGET — M9.2 is
-where the mobile matrix is re-entered, rule 9 keep-it-small, rules 2/11/13); (2) HANDOFF.md;
-(3) docs/decisions/0003-ui-node-transport.md (the gateway-relayed transport), 0004 (OIDC
-users/devices), 0005 (dsh UI composition), and 0006 (the deployment boundary this continues);
-(4) the M9.1 supervisor + M8 spine — tests/m9-harness/supervisor.ts,
-tests/m8-harness/turn-node-process.ts, reference/findings/M9.1-* and M8.1..M8.4-* (the real-I/O
-transport the client half connects to); (5) the shipped UI packages M9.2 renders — @paios/ui-runtime
-(M4.2), @paios/conversation (M4.3–M4.8), and the M5.x coding surfaces — plus M4.1/ADR-0005 (the dsh
-composition kernel reuse). THEN write plans/m9.2-<slug>.md BEFORE implementation. Deliver one
-independently-verifiable slice with real-I/O acceptance evidence under reference/findings/M9.2-*,
-and DEFINE + TEST the mobile matrix (narrow-screen, reconnect, suspension, device-handoff) for the
-real renderer (rule 7).
+If picking up M9.3: ORIENT FIRST — (1) AGENTS.md hard rules (esp. rule 6 no unauthenticated
+exposure, rule 4 local authority stays local / no centralized credentials, rule 5 security
+stays on, rule 3 node autonomy, rule 7 MOBILE IS AN ACCEPTANCE TARGET — carry the device-session
+matrix, rules 2/9/11/13); (2) HANDOFF.md; (3) docs/decisions/0004-identity-authentication.md
+(OIDC Authorization-Code/PKCE users, mTLS nodes/services, node-local grants, revocable device
+sessions — THE contract M9.3 implements), plus 0003 (the gateway relay carrying
+caller/device/grant context) and 0006 (the deployment boundary this continues); (4) the M9.2
+relay + client + the M8/M9.1 spine — tests/m9-harness/gateway-relay.ts (the BEARER seam M9.3
+replaces), web-client.ts, supervisor.ts, tests/m8-harness/turn-node-process.ts, and
+reference/findings/M9.2-* + M9.1-* + M8.1..M8.4-* (the real transport M9.3 authenticates); (5)
+@paios/identity (M2.2 enrollment) and any user/device/session identity seams already shipped.
+THEN write plans/m9.3-<slug>.md BEFORE implementation. Deliver one independently-verifiable
+slice with real-I/O acceptance evidence under reference/findings/M9.3-*, carrying the mobile
+device-session matrix (a revoked device is refused; a user session drop reconnects; rule 7).
 
-HARD BOUNDARIES (unchanged): loopback/private only, no unauthenticated exposure (rule 6); no new
-@paios/* abstraction or protocol surface without a measured need + ADR (rule 9); the client half
-IMPLEMENTS already-decided contracts (ADR-0003/0004/0005) — it opens no new authority/protocol
-boundary without a superseding ADR; no dsh fork/patch (rule 1); no side-effect dsh pin move (rule 2
-— dsh stays 0.1.1-rc.2); single-user (multi-user stays ADR-gated); security stays on (rule 5);
-throwaway key/cert/DB material only, nothing tracked (rules 4, 12).
+HARD BOUNDARIES (unchanged): loopback/private only, no unauthenticated exposure (rule 6);
+local authority stays local — no centralized node/user credentials for convenience (rule 4); no
+new @paios/* abstraction or protocol surface without a measured need + ADR (rule 9); M9.3
+IMPLEMENTS the already-decided ADR-0004 — it opens no new authority/protocol boundary without a
+superseding ADR; no dsh fork/patch (rule 1); no side-effect dsh pin move (rule 2 — dsh stays
+0.1.1-rc.2); single-user product scope stays as decided (multi-user separation stays
+ADR-gated); security stays on (rule 5); throwaway key/cert/DB/token material only, nothing
+tracked (rules 4, 12).
 ```

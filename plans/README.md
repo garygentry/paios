@@ -5,19 +5,42 @@ is defined in [`docs/execution.md`](../docs/execution.md).
 
 ## Next plan
 
-**Milestone 9 is IN PROGRESS — M9.1 (continuous standing pilot) is DONE.** The post-M8
-retrospective concluded the remaining gaps are **deployment gaps, not abstraction gaps**
-(rule 9): continuous operation + the unbuilt client half, held in Milestone 9 (real-deployment
-continuation under ADR-0006 — **no new ADR**). **M9.1 delivered the continuous-operation
-evidence M8 could not produce** — a real supervisor keeps a long-lived node standing and drives
-the shipped M7.1 `@paios/service-lifecycle` contract for real across churn, a repeated
-crash→respawn loop, a cert/enrollment rotation, and a graceful drain→stop, with reboot survival
-folded from node-owned records and retention over a real accrual (52 files / 561 tests, +3
-env-gated skips). The next candidate is **M9.2 — the client half** (the standing ADR-0003 gateway
-relay process + a minimal web-shell renderer; re-enters the mobile matrix). See
-[`../HANDOFF.md`](../HANDOFF.md).
+**Milestone 9 is IN PROGRESS — M9.1 (continuous standing pilot) + M9.2 (client half) are DONE.**
+The post-M8 retrospective concluded the remaining gaps are **deployment gaps, not abstraction
+gaps** (rule 9): continuous operation + the unbuilt client half, held in Milestone 9
+(real-deployment continuation under ADR-0006 — **no new ADR**). **M9.1 delivered the
+continuous-operation evidence** (a real supervisor drives the shipped M7.1 lifecycle across churn,
+crash→respawn, rotation, and graceful stop). **M9.2 stood up the client half** — a real two-sided
+ADR-0003 gateway relay between a real node and the shipped client-half packages
+(connection-manager, routing, projection-store, ui-runtime, conversation) over real sockets, with
+the **mobile matrix re-proven over real I/O** (narrow-screen, a real socket-drop reconnect, a
+node-autonomous suspension, device-handoff) — zero product-code change (53 files / 564 tests, +3
+env-gated skips). The remaining slice is **M9.3 — real OIDC user/device sessions** replacing
+M9.2's single-user bearer seam (ADR-0004, already decided). See [`../HANDOFF.md`](../HANDOFF.md).
 
 ## Completed plans
+
+- [`m9.2-gateway-relay-client-renderer.md`](./m9.2-gateway-relay-client-renderer.md) — the second
+  **Milestone 9** slice (**the client half**, under ADR-0006, **no new ADR**): the standing
+  **ADR-0003 gateway relay** — a real two-sided relay (a client-facing authenticated **bearer**
+  web session + a node-facing **mTLS** `Gateway` peer, one upstream per client session) — between a
+  **real** M8/M9 node and the **shipped client-half packages** (`@paios/connection-manager`,
+  `routing`, `projection-store`, `ui-runtime`, `conversation`), driven over real loopback sockets:
+  the real-I/O analogue of M3.3+M3.5+M4.2+M4.3, **zero product-code change** (rule 9). The relay
+  resolves session→node (`resolveRoute`), forwards the node's M2.4 stream frames **verbatim**
+  (peeking only the coverage envelope), and holds **no canonical log or node credential**
+  (ADR-0003). The client folds **real node events** into `@paios/projection-store` for the first
+  time; the **mobile matrix re-enters over real I/O (rule 7)** — narrow-screen, a **real socket-drop
+  reconnect** (resume from the retained cursor, no gap/duplicate), a node-autonomous **suspension**
+  (a detached turn completes durably with the client gone — rule 3), and **device-handoff** (a
+  `HandoffTicket` → a second device → **byte-identical** fold — M4.4). **Key finding:** the relay is
+  a verbatim forwarder holding no log/credential, one 1:1 mTLS upstream per client session (the node
+  channel is single-flight), catch-up-from-cursor the single client primitive — realizations of
+  ADR-0003/0004/0005, not boundary changes; client auth is a single-user bearer, the explicit
+  **M9.3/OIDC seam**. Harness (`tests/m9-harness/gateway-relay.ts` + `web-client.ts`), not a package;
+  fail-closed on a wrong bearer / unroutable session; throwaway material, nothing tracked (rules 4,
+  6, 12); skips on `EPERM`/openssl. **53 files / 564 tests, +3 skips.** Finding:
+  [`../reference/findings/M9.2-gateway-relay-client-renderer.md`](../reference/findings/M9.2-gateway-relay-client-renderer.md).
 
 - [`m9.1-continuous-standing-pilot.md`](./m9.1-continuous-standing-pilot.md) — the first
   **Milestone 9** slice (real-deployment continuation under ADR-0006, **no new ADR**):
